@@ -56,6 +56,7 @@
             });
         }
         if (window.renderMath) window.renderMath(node);
+        if (window.renderMermaid) window.renderMermaid(node);
     }
     // The list and the note side by side, split by a handle that can be dragged or moved with the arrow keys.
     function splitHandle(bin, sash, start) {

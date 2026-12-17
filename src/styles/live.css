@@ -50,6 +50,7 @@ html[data-live] #markdown-editor, html[data-live] .editor-highlight { display: n
 .live-host .cm-fence-mark { color: var(--syn-mark); }
 .live-host .cm-math { cursor: text; }
 .live-host .cm-math-block { padding: .4em var(--live-pad, 28px); text-align: center; overflow-x: auto; cursor: text; }
+.live-host .cm-mermaid { padding: .2em var(--live-pad, 28px); overflow-x: auto; cursor: text; }
 .live-host .cm-math-block .math-block:not(.math-done), .live-host .cm-math .math:not(.math-done) { font-family: var(--mono-font); font-size: .9em; color: var(--text-muted); }
 .live-host .cm-table.preview-content { padding: .3em var(--live-pad, 28px); overflow-x: auto; font-size: .94em; cursor: text; }
 [data-view="live"] .live-host .cm-table.preview-content { padding-left: max(32px, calc((100% - 780px) / 2)); padding-right: max(32px, calc((100% - 780px) / 2)); }

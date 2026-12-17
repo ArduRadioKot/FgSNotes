@@ -55,6 +55,13 @@ test('js-cell info string may carry the auto flag', () => {
     assert.doesNotMatch(parseMarkdown('```js-cell\n1+1\n```'), /data-auto/);
 });
 
+test('a mermaid fence becomes a diagram block, and the source stays escaped', () => {
+    const html = parseMarkdown('```mermaid\nflowchart LR\n  A-->B\n  X["<b>"]\n```');
+    assert.match(html, /<div class="mermaid-block" data-code="flowchart LR\n  A--&gt;B\n  X\[&quot;&lt;b&gt;&quot;\]">/);
+    assert.doesNotMatch(html, /<pre>/);
+    assert.doesNotMatch(parseMarkdown('```js\nflowchart\n```'), /mermaid-block/);
+});
+
 test('embedded base64 pictures are allowed, other data URLs are not', () => {
     assert.match(parseMarkdown('![x](data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=)'), /<img src="data:image\/svg\+xml;base64,PHN2Zz48L3N2Zz4="/);
     assert.doesNotMatch(parseMarkdown('![x](data:text/html;base64,PGI+)'), /<img/);

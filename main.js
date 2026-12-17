@@ -264,6 +264,37 @@ ipcMain.handle('calendar-fetch-ics', async (event, address) => {
   return response.text();
 });
 
+// A web page added as a NotebookLM source. The page runs from file://, so the request has to leave from here.
+function pageAddress(value) {
+  let url;
+  try { url = new URL(String(value || '').trim()); }
+  catch { return ''; }
+  if ((url.protocol !== 'http:' && url.protocol !== 'https:') || url.username || url.password) return '';
+  return url.href;
+}
+ipcMain.handle('fetch-page', async (event, address) => {
+  const url = pageAddress(address);
+  if (!url) throw new Error('bad address');
+  const response = await fetch(url, {
+    redirect: 'follow',
+    signal: AbortSignal.timeout(20000),
+    headers: {
+      Accept: 'text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.1',
+      'User-Agent': 'Mozilla/5.0 (compatible; FgSNotes/3.2; +https://github.com/ArduRadioKot/FgSNotes)'
+    }
+  });
+  if (!response.ok) throw new Error('HTTP ' + response.status);
+  const finalUrl = pageAddress(response.url);
+  if (!finalUrl) throw new Error('bad address');
+  const type = String(response.headers.get('content-type') || '').split(';')[0].trim();
+  if (type && !/^(?:text\/|application\/(?:xhtml\+xml|xml|json))/i.test(type)) throw new Error('not text');
+  const declared = Number(response.headers.get('content-length') || 0);
+  if (declared > 2 * 1024 * 1024) throw new Error('too big');
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (bytes.length > 2 * 1024 * 1024) throw new Error('too big');
+  return { html: new TextDecoder('utf-8').decode(bytes), url: finalUrl };
+});
+
 const fallbackConfig = {
   'theme': 'dark',
   'font-size': 'medium',

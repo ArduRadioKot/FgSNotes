@@ -17,6 +17,8 @@ FgSNotes is a desktop Markdown editor built with Electron. The application combi
 - switch the interface and preview themes;
 - resize the editor and preview panels;
 - write formulas in LaTeX (`$E=mc^2$` inline, `$$ ... $$` as a block), typeset locally by KaTeX;
+- draw diagrams with Mermaid: a fenced block whose language is `mermaid` is rendered in the preview and in the live editor;
+- build a NotebookLM note from files, open notes and web pages (see below);
 - rewrite, fix, translate or continue text with an AI chat: a local model (Ollama, LM Studio; desktop only) or your own key for OpenAI, Claude, Gemini, OpenRouter, Groq or a custom server.
 
 ## AI assistant
@@ -44,6 +46,27 @@ Ollama has a guided installer (download link, one-click start, model download wi
 - **In the cloud**: OpenAI, Claude, Gemini, OpenRouter, Groq or an `https` server, with your own key (kept in the app's storage, without system encryption).
 
 Ollama and LM Studio are desktop-only: the phone does not connect to a computer over the network.
+
+## Diagrams
+
+A fenced block with the language `mermaid` is a diagram, not a code sample. The preview and the live editor draw it locally (Mermaid, loaded on the first diagram):
+
+````markdown
+```mermaid
+flowchart LR
+  Note --> Preview
+```
+````
+
+## NotebookLM
+
+The book button on the sidebar opens a notebook of sources. On a phone it is «Заметка NotebookLM» in the action menu. A new notebook starts empty. Open notes are not attached on their own.
+
+- Drop `.md` and `.txt` files, or drop a note tab onto the notebook.
+- **Добавить заметки** picks open notes.
+- **Добавить сайт** takes a page address (`http://` or `https://`). The desktop app fetches the page and keeps its text as a source. In the browser build the site has to allow the request.
+
+Chat and Studio answer only from those sources and cite them as `[1]`, `[2]`. Studio writes a new Markdown note: a briefing, a study guide, an FAQ, a timeline, key insights, or an outline.
 
 ## Runnable JavaScript cells
 
@@ -149,6 +172,8 @@ src/theme.js            Interface themes
 src/resize.js           Panel resizing
 src/highlight.js        Syntax highlighting
 src/math.js             LaTeX formulas (KaTeX, src/vendor/katex)
+src/mermaid.js          Mermaid diagrams (src/vendor/mermaid)
+src/notebooklm.js       Notebook of sources: files, notes and web pages
 src/ai.js               AI assistant panel and its settings
 src/shortcuts.js        Keyboard shortcuts: actions, defaults, the settings editor
 src/about.js            About page, external links

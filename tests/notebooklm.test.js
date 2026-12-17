@@ -81,6 +81,30 @@ test('a source tab starts empty and only keeps the files and notes that were han
     assert.equal(withFile[1].text, 'hello');
 });
 
+test('a web page becomes a source, and the same address is not added twice', () => {
+    const { addWeb, webAddress, pageSource, packSources, assemble } = require('../src/notebooklm');
+    assert.equal(webAddress('https://example.com/a'), 'https://example.com/a');
+    assert.equal(webAddress('javascript:alert(1)'), '');
+    assert.equal(webAddress('https://user:pass@example.com'), '');
+    const page = pageSource('<html><head><title>Статья &amp; обзор</title><script>secret()</script><style>.x{}</style></head><body><nav>меню</nav><article><h2>Глава</h2><p>Текст &lt;страницы&gt;.</p></article></body></html>', 'https://example.com/post');
+    assert.equal(page.title, 'Статья & обзор');
+    assert.equal(page.url, 'https://example.com/post');
+    assert.match(page.text, /Адрес: https:\/\/example\.com\/post/);
+    assert.match(page.text, /## Глава/);
+    assert.match(page.text, /Текст <страницы>/);
+    assert.doesNotMatch(page.text, /secret|меню|\.x\{/);
+    assert.throws(() => pageSource('<html><body>   </body></html>', 'https://example.com'), /empty/);
+    assert.throws(() => pageSource('<p>hi</p>', 'file:///etc/passwd'), /bad address/);
+    const once = addWeb([], [page]);
+    assert.equal(once.length, 1);
+    assert.equal(once[0].kind, 'web');
+    assert.equal(addWeb(once, [page]).length, 1);
+    assert.equal(addWeb(once, [{ url: 'not a url', title: 'x', text: 'y' }]).length, 1);
+    const packed = packSources(once.map(source => ({ id: 1, title: source.title, content: source.text, url: source.url })));
+    const note = assemble({ kind: 'briefing', title: 'Сеть', body: 'Факт [1].', sources: packed, when: '1 января 2026' });
+    assert.match(note.markdown, /1\. Статья & обзор — https:\/\/example\.com\/post\n$/);
+});
+
 test('thinking tags and a missing title line still leave a usable body', () => {
     const taken = takeTitle('<think>draft</think>\n\nПросто текст [1].');
     assert.equal(taken.title, '');

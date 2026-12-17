@@ -265,6 +265,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     });
                 }
                 if (window.renderMath) window.renderMath(preview);
+                if (window.renderMermaid) window.renderMermaid(preview);
                 if (document.documentElement.dataset.tasks !== 'off') {
                     preview.querySelectorAll('.todo-item input[type="checkbox"]').forEach((box, index) => { box.disabled = false; box.dataset.task = String(index); });
                 }
@@ -580,6 +581,7 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         }
         if (window.renderMath) window.renderMath(node);
+        if (window.renderMermaid) window.renderMermaid(node);
         return node;
     }
     function dropTab(docId, hit) {

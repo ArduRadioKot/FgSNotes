@@ -43,6 +43,7 @@ function parseMarkdown(source) {
                 // ```js-cell is a runnable notebook cell (see notebook.js), not an ordinary code sample.
                 const escaped = escapeMarkdownHTML(code.join('\n'));
                 if (language === 'js-cell') result.push(`<div class="nb-cell"${words.slice(1).includes('auto') ? ' data-auto="1"' : ''} data-code="${escaped}"><pre><code class="language-js">${escaped}</code></pre></div>`);
+                else if (language === 'mermaid') result.push(`<div class="mermaid-block" data-code="${escaped}">${escaped}</div>`);
                 else result.push(`<pre><code${language ? ` class="language-${language}"` : ''}>${escaped}</code></pre>`);
                 continue;
             }

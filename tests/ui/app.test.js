@@ -231,6 +231,17 @@ test('NotebookLM tab starts empty, then takes a file and a chosen note', async (
     await board.locator('.lm-picker-list input:not(:disabled)').first().check();
     await board.locator('[data-lm="confirm"]').click();
     assert.equal(await board.locator('.lm-source').count(), 1);
+    await page.route('https://example.com/article', route => route.fulfill({
+        status: 200,
+        contentType: 'text/html',
+        body: '<html><head><title>Статья</title></head><body><article><p>Текст страницы про клетки.</p></article></body></html>'
+    }));
+    await board.locator('[data-lm="web"]').click();
+    await board.locator('[data-lm="url"]').fill('https://example.com/article');
+    await board.locator('[data-lm="url-form"]').evaluate(form => form.requestSubmit());
+    await page.waitForFunction(() => document.querySelectorAll('.lm-board:not([hidden]) .lm-source').length === 2);
+    assert.match(await board.locator('.lm-source').nth(1).textContent(), /Статья/);
+    assert.match(await board.locator('.lm-source').nth(1).textContent(), /Сайт/);
     await page.keyboard.press('Escape');
     assert.equal(await boards(), 1);
     assert.deepEqual(errors, []);
@@ -354,6 +365,15 @@ test('FrogeeSoft is the default dark and light theme, the previous palettes stay
     assert.equal(await token('--card-bg'), '#fff');
     await page.click('#theme-button');
     assert.equal(await page.locator('.theme-menu [data-kind="mode"]').count(), 4);
+    assert.deepEqual(errors, []);
+    await context.close();
+});
+
+test('a mermaid block is drawn in the preview', async () => {
+    const { context, page, errors } = await open();
+    await page.fill('#markdown-editor', '```mermaid\nflowchart LR\n  A-->B\n```');
+    await page.waitForSelector('.preview-content .mermaid-block svg');
+    assert.match(await page.locator('.preview-content .mermaid-block svg').innerHTML(), /A/);
     assert.deepEqual(errors, []);
     await context.close();
 });

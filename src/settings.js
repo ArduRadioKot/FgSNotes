@@ -173,6 +173,7 @@ function applySettings(settings) {
     // Formulas are typeset by math.js (KaTeX); this flag turns it on and off.
     document.documentElement.dataset.math = settings['math-support'] === 'on' ? 'on' : 'off';
     if (window.renderMath) window.renderMath(preview);
+    if (window.renderMermaid) window.renderMermaid(preview);
     document.documentElement.dataset.toc = settings['table-of-contents'] === 'off' ? 'off' : 'on';
     const tasks = settings['todo-list'] === 'off' ? 'off' : 'on';
     if (document.documentElement.dataset.tasks !== tasks) {

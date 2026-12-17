@@ -120,6 +120,7 @@
             .map(note => ({
                 id: note.id,
                 title: String(note.title || tr('Без названия')).replace(/\.(md|markdown|txt)$/i, '').trim() || tr('Без названия'),
+                url: note.url || '',
                 text: String(note.content || '').trim()
             }))
             .filter(note => note.text);
@@ -127,7 +128,7 @@
         const share = Math.max(2000, Math.floor(budget / ready.length));
         return ready.map((note, index) => {
             const clipped = clip(note.text, share);
-            return { n: index + 1, id: note.id, title: note.title, text: clipped.text, cut: clipped.cut };
+            return { n: index + 1, id: note.id, title: note.title, url: note.url, text: clipped.text, cut: clipped.cut };
         });
     }
 
@@ -197,7 +198,7 @@
         const banner = tr('{kind}. Источников: {n}. {when}. Номер в квадратных скобках указывает на источник в конце заметки.', {
             kind: kindTitle, n: sources.length, when
         });
-        const list = sources.map(source => `${source.n}. ${source.title}`).join('\n');
+        const list = sources.map(source => `${source.n}. ${source.title}${source.url ? ` — ${source.url}` : ''}`).join('\n');
         const markdown = `# ${heading}\n\n> ${banner}\n\n${String(body || '').trim()}\n\n## ${tr('Источники')}\n\n${list}\n`;
         return { title: heading, markdown };
     }
@@ -217,6 +218,83 @@
         }
         return next;
     }
+    // http(s) only, and no userinfo, so a pasted address cannot smuggle credentials or another scheme.
+    function webAddress(value) {
+        let url;
+        try { url = new URL(String(value || '').trim()); }
+        catch { return ''; }
+        if ((url.protocol !== 'http:' && url.protocol !== 'https:') || url.username || url.password) return '';
+        return url.href;
+    }
+
+    function decodeEntities(text) {
+        const point = code => (Number.isFinite(code) && code >= 0 && code <= 0x10FFFF && (code < 0xD800 || code > 0xDFFF)) ? String.fromCodePoint(code) : '';
+        return String(text || '')
+            .replace(/&#(\d+);/g, (_, n) => point(Number(n)))
+            .replace(/&#x([0-9a-f]+);/gi, (_, n) => point(parseInt(n, 16)))
+            .replace(/&nbsp;/gi, ' ')
+            .replace(/&quot;/gi, '"')
+            .replace(/&#39;|&apos;/gi, "'")
+            .replace(/&lt;/gi, '<')
+            .replace(/&gt;/gi, '>')
+            .replace(/&amp;/gi, '&');
+    }
+
+    function visibleText(fragment) {
+        return decodeEntities(String(fragment || '')
+            .replace(/<(?:script|style|noscript|svg|canvas)[\s\S]*?<\/(?:script|style|noscript|svg|canvas)>/gi, ' ')
+            .replace(/<br\s*\/?>/gi, '\n')
+            .replace(/<\/(?:p|div|section|article|h[1-6]|li|tr|blockquote|pre|table)>/gi, '\n')
+            .replace(/<li[^>]*>/gi, '\n- ')
+            .replace(/<h([1-6])[^>]*>/gi, (_, level) => '\n' + '#'.repeat(Number(level)) + ' ')
+            .replace(/<[^>]+>/g, ' '))
+            .replace(/\u00a0/g, ' ')
+            .replace(/[ \t]+\n/g, '\n')
+            .replace(/[ \t]{2,}/g, ' ')
+            .replace(/\n{3,}/g, '\n\n')
+            .trim();
+    }
+
+    // A fetched page becomes one source: the title, the address, and the readable text. Scripts never come along.
+    function pageSource(html, url) {
+        const address = webAddress(url);
+        if (!address) throw new Error('bad address');
+        const raw = String(html || '')
+            .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+            .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+            .replace(/<noscript[\s\S]*?<\/noscript>/gi, ' ')
+            .replace(/<!--[\s\S]*?-->/g, ' ');
+        const titleMatch = raw.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+        const title = titleMatch ? decodeEntities(titleMatch[1]).replace(/\s+/g, ' ').trim() : '';
+        const main = raw.match(/<(?:article|main)[^>]*>([\s\S]*?)<\/(?:article|main)>/i);
+        const body = raw.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+        const readable = fragment => visibleText(String(fragment || '').replace(/<(?:nav|header|footer|aside|form)[\s\S]*?<\/(?:nav|header|footer|aside|form)>/gi, ' '));
+        let text = readable(main ? main[1] : (body ? body[1] : raw));
+        if (main && text.length < 80) {
+            const wider = readable(body ? body[1] : raw);
+            if (wider.length > text.length) text = wider;
+        }
+        if (!text) throw new Error('empty');
+        if (text.length > 400000) text = text.slice(0, 400000).replace(/\s+\S*$/, '') + '\n\n[…текст страницы обрезан]';
+        let host = address;
+        try { host = new URL(address).hostname.replace(/^www\./, ''); } catch { /* webAddress already checked the URL */ }
+        return { url: address, title: (title || host).slice(0, 180), text: `Адрес: ${address}\n\n${text}` };
+    }
+
+    function addWeb(sources, pages) {
+        const next = sources.slice();
+        const seen = new Set(next.map(item => item.url).filter(Boolean));
+        for (const page of pages || []) {
+            const url = webAddress(page.url);
+            const text = String(page.text || '').replace(/\r\n?/g, '\n').trim();
+            if (!url || !text || seen.has(url)) continue;
+            seen.add(url);
+            const title = String(page.title || '').replace(/\s+/g, ' ').trim() || url;
+            next.push({ id: 'web:' + next.length + ':' + Math.random().toString(36).slice(2), kind: 'web', url, title: title.slice(0, 180), text });
+        }
+        return next;
+    }
+
     function addNotes(sources, notes) {
         const next = sources.slice();
         const seen = new Set(next.filter(item => item.noteId != null).map(item => item.noteId));
@@ -255,7 +333,7 @@
         const touch = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
 
         function openBoard() {
-            const state = { sources: addNotes([], []), messages: [], kind, busy: false, generation: 0, picking: false };
+            const state = { sources: addNotes([], []), messages: [], kind, busy: false, fetching: false, generation: 0, picking: false, linking: false };
             const index = document.querySelectorAll('.lm-board').length + 1;
             const boardTitle = () => (index === 1 ? tr('Подборка') : tr('Подборка {n}', { n: index }));
             const element = el('div', 'plugin-view-body lm-board');
@@ -271,7 +349,12 @@
                 <section class="lm-col lm-sources-pane" data-pane="sources">
                     <header class="lm-col-head"><h3 class="lm-col-title" data-col="sources"></h3><span class="lm-source-count" data-i18n-skip>0</span></header>
                     <div class="lm-drop" role="button" tabindex="0"><span class="lm-drop-mark" aria-hidden="true">${icon('plus')}</span><span class="lm-drop-label"></span></div>
-                    <div class="lm-actions">${iconButton('files', 'plus')}${iconButton('notes', 'book')}</div>
+                    <div class="lm-actions">${iconButton('files', 'plus')}${iconButton('notes', 'book')}${iconButton('web', 'link')}</div>
+                    <form class="lm-url" data-lm="url-form" hidden>
+                        <p class="lm-picker-title"></p>
+                        <input type="url" class="lm-url-field" data-lm="url" inputmode="url" spellcheck="false" autocomplete="off" placeholder="https://">
+                        <div class="lm-actions"><button type="button" class="button-secondary" data-lm="url-cancel"><span class="lm-btn-label"></span></button><button type="submit" class="button-primary" data-lm="url-add"><span class="lm-btn-label"></span></button></div>
+                    </form>
                     <div class="lm-sources"></div>
                     <div class="lm-picker" hidden>
                         <p class="lm-picker-title"></p>
@@ -362,18 +445,19 @@
                 box.replaceChildren();
                 if (!state.sources.length) {
                     const empty = el('p', 'lm-empty');
-                    empty.textContent = tr('Пока пусто. Файлы и заметки появятся здесь, когда вы их добавите.');
+                    empty.textContent = tr('Пока пусто. Файлы, заметки и сайты появятся здесь, когда вы их добавите.');
                     box.append(empty);
                 } else state.sources.forEach(source => {
                     const row = el('div', 'lm-source');
-                    const mark = el('span', 'lm-mark', icon(source.kind === 'note' ? 'book' : 'file'));
+                    const mark = el('span', 'lm-mark', icon(source.kind === 'note' ? 'book' : source.kind === 'web' ? 'link' : 'file'));
                     mark.setAttribute('aria-hidden', 'true');
                     const text = el('div', 'lm-source-text');
                     const name = el('span');
                     name.dataset.i18nSkip = '';
                     name.textContent = source.title;
                     const meta = el('small', 'lm-kind');
-                    meta.textContent = `${tr(source.kind === 'note' ? 'Заметка' : 'Файл')} · ${source.text.length} ${tr('симв.')}`;
+                    const kindLabel = source.kind === 'note' ? 'Заметка' : source.kind === 'web' ? 'Сайт' : 'Файл';
+                    meta.textContent = `${tr(kindLabel)} · ${source.text.length} ${tr('симв.')}`;
                     text.append(name, meta);
                     const remove = el('button', 'icon-button');
                     remove.type = 'button';
@@ -429,6 +513,11 @@
                 label('[data-lm="confirm"]', tr('Добавить выбранные'));
                 label('[data-lm="files"]', tr('Добавить файлы'));
                 label('[data-lm="notes"]', tr('Добавить заметки'));
+                label('[data-lm="web"]', tr('Добавить сайт'));
+                element.querySelector('.lm-url .lm-picker-title').textContent = tr('Адрес страницы');
+                element.querySelector('[data-lm="url"]').setAttribute('aria-label', tr('Адрес страницы'));
+                label('[data-lm="url-cancel"]', tr('Отмена'));
+                label('[data-lm="url-add"]', tr('Добавить'));
                 label('[data-lm="go"]', tr(state.busy ? 'Остановить' : 'Собрать заметку'));
                 element.querySelector('[data-lm="ask"]').placeholder = tr('Спросите по источникам');
                 element.querySelector('.lm-privacy').textContent = window.FgsAi.privacy();
@@ -445,6 +534,60 @@
                 paintSources();
                 paintMessages();
             }
+            function closeUrl() {
+                state.linking = false;
+                element.querySelector('.lm-url').hidden = true;
+            }
+            function openUrl() {
+                if (state.busy || state.fetching) return;
+                closePicker();
+                state.linking = true;
+                const form = element.querySelector('.lm-url');
+                form.hidden = false;
+                const field = form.querySelector('[data-lm="url"]');
+                field.focus();
+            }
+            function pageError(error) {
+                const message = error && error.message;
+                if (message === 'bad address') return tr('Нужен адрес страницы, начинающийся с http:// или https://');
+                if (message === 'empty') return tr('На странице не нашлось текста.');
+                if (message === 'too big') return tr('Страница слишком большая.');
+                if (message === 'not text') return tr('По этому адресу не страница с текстом.');
+                if (message && /^HTTP \d+/.test(message)) return tr('Страница не открылась') + ' (' + message + ')';
+                return tr('Страница не открылась');
+            }
+            async function loadPage(address) {
+                const url = webAddress(address);
+                if (!url) throw new Error('bad address');
+                if (window.electron && window.electron.fetchPage) {
+                    const loaded = await window.electron.fetchPage(url);
+                    return pageSource(loaded && loaded.html, (loaded && loaded.url) || url);
+                }
+                const response = await fetch(url, { headers: { Accept: 'text/html, text/plain;q=0.9, */*;q=0.1' } });
+                if (!response.ok) throw new Error('HTTP ' + response.status);
+                return pageSource(await response.text(), response.url || url);
+            }
+            async function addSite(address) {
+                if (state.busy || state.fetching) return;
+                const url = webAddress(address);
+                if (!url) { setStatus(tr('Нужен адрес страницы, начинающийся с http:// или https://')); return; }
+                if (state.sources.some(source => source.url === url)) { setStatus(tr('Этот сайт уже в подборке.')); closeUrl(); return; }
+                state.fetching = true;
+                setStatus(tr('Открываю страницу…'));
+                try {
+                    const page = await loadPage(url);
+                    if (!element.isConnected) return;
+                    const before = state.sources.length;
+                    state.sources = addWeb(state.sources, [page]);
+                    closeUrl();
+                    paintSources();
+                    setStatus(state.sources.length === before ? tr('Этот сайт уже в подборке.') : '');
+                } catch (error) {
+                    if (element.isConnected) setStatus(pageError(error));
+                } finally {
+                    state.fetching = false;
+                }
+            }
             function closePicker() {
                 state.picking = false;
                 element.querySelector('.lm-picker').hidden = true;
@@ -452,6 +595,7 @@
             }
             function openPicker() {
                 if (state.busy) return;
+                closeUrl();
                 const notes = window.FgsActions.notes();
                 const list = element.querySelector('.lm-picker-list');
                 list.replaceChildren();
@@ -500,7 +644,7 @@
                 }
                 state.sources = addFiles(state.sources, loaded);
                 paintSources();
-                if (!loaded.length) setStatus(tr('Добавьте файл или заметку.'));
+                if (!loaded.length) setStatus(tr('Добавьте файл, заметку или сайт.'));
                 else setStatus(texts.length < files.length ? tr('Открыты только файлы .md и .txt') : '');
             }
             function pickFiles() {
@@ -530,8 +674,8 @@
             }
             async function go() {
                 if (state.busy) { window.FgsAi.abortNote(); return; }
-                const sources = packSources(state.sources.map((source, n) => ({ id: n + 1, title: source.title, content: source.text })));
-                if (!sources.length) { setStatus(tr('Добавьте файл или заметку.')); return; }
+                const sources = packSources(state.sources.map((source, n) => ({ id: n + 1, title: source.title, content: source.text, url: source.url })));
+                if (!sources.length) { setStatus(tr('Добавьте файл, заметку или сайт.')); return; }
                 const token = ++state.generation;
                 const preview = element.querySelector('.lm-preview');
                 preview.hidden = false;
@@ -578,9 +722,9 @@
             async function ask(question) {
                 if (state.busy) { window.FgsAi.abortNote(); return; }
                 const q = String(question || '').trim();
-                const sources = packSources(state.sources.map((source, n) => ({ id: n + 1, title: source.title, content: source.text })));
+                const sources = packSources(state.sources.map((source, n) => ({ id: n + 1, title: source.title, content: source.text, url: source.url })));
                 if (!q) return;
-                if (!sources.length) { setStatus(tr('Добавьте файл или заметку.')); return; }
+                if (!sources.length) { setStatus(tr('Добавьте файл, заметку или сайт.')); return; }
                 state.messages.push({ role: 'user', text: q });
                 state.messages.push({ role: 'assistant', text: '' });
                 const askBox = element.querySelector('[data-lm="ask"]');
@@ -619,6 +763,7 @@
                 if (document.querySelector('.modal.show, .ais-overlay, .plugin-modal-back, .lm-model-menu:not([hidden])')) return;
                 event.preventDefault();
                 event.stopPropagation();
+                if (state.linking) { closeUrl(); return; }
                 if (state.picking) { closePicker(); return; }
                 if (event.target.closest && event.target.closest('textarea, input')) return;
                 if (state.busy) window.FgsAi.abortNote();
@@ -640,6 +785,8 @@
                 if (event.target.closest('[data-lm="model"]')) { if (window.FgsAi.openModelList) window.FgsAi.openModelList(event.target.closest('[data-lm="model"]')); }
                 else if (event.target.closest('[data-lm="files"], .lm-drop')) { if (!state.busy) pickFiles(); }
                 else if (event.target.closest('[data-lm="notes"]')) openPicker();
+                else if (event.target.closest('[data-lm="web"]')) openUrl();
+                else if (event.target.closest('[data-lm="url-cancel"]')) closeUrl();
                 else if (event.target.closest('[data-lm="cancel"]')) closePicker();
                 else if (event.target.closest('[data-lm="confirm"]')) confirmNotes();
                 else if (event.target.closest('[data-lm="go"]')) go();
@@ -655,6 +802,10 @@
                     state.sources = state.sources.filter(source => source.id !== id);
                     paintSources();
                 }
+            });
+            element.querySelector('[data-lm="url-form"]').addEventListener('submit', event => {
+                event.preventDefault();
+                addSite(element.querySelector('[data-lm="url"]').value);
             });
             element.querySelector('.lm-ask').addEventListener('submit', event => {
                 event.preventDefault();
@@ -832,7 +983,7 @@
         opener.addEventListener('click', () => openBoard());
     }
 
-    const api = { FORMATS, packSources, promptFor, chatPrompt, takeTitle, assemble, stamp, addFiles, addNotes };
+    const api = { FORMATS, packSources, promptFor, chatPrompt, takeTitle, assemble, stamp, addFiles, addNotes, addWeb, webAddress, pageSource };
     let markedBoard = null, markedTab = null;
     api.boardAt = (x, y) => {
         if (typeof document === 'undefined') return null;

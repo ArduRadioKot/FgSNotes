@@ -167,7 +167,7 @@ button.nl-open:hover { background: var(--hover-color); }
 .lm-go-icon .icon { width: 15px; height: 15px; }
 .lm-studio.is-empty .lm-go:not(:hover) { opacity: .7; }
 @container (max-width: 230px) { .lm-studio .lm-formats { grid-template-columns: 1fr; } .lm-studio .lm-format { min-height: 0; flex-direction: row; align-items: center; justify-content: flex-start; } }
-.lm-board.is-busy .lm-format, .lm-board.is-busy .lm-drop, .lm-board.is-busy .lm-ghost { opacity: .55; pointer-events: none; }
+.lm-board.is-busy .lm-format, .lm-board.is-busy .lm-drop, .lm-board.is-busy .lm-ghost, .lm-board.is-busy .lm-url { opacity: .55; pointer-events: none; }
 
 /* The pane switcher is for phones, where one pane fills the screen */
 .lm-tabs { display: none; }
@@ -210,6 +210,7 @@ button.nl-open:hover { background: var(--hover-color); }
     .lm-drop-mark { width: 32px; height: 32px; border-radius: 10px; }
     .lm-drop-mark .icon { width: 16px; height: 16px; }
     .lm-board .lm-actions { display: grid; grid-template-columns: 1fr 1fr; }
+    .lm-sources-pane > .lm-actions > :nth-child(3) { grid-column: 1 / -1; }
     .lm-ghost { justify-content: center; min-height: 42px; padding: 0 12px; border-radius: 21px; font-size: 14px; }
     .lm-sources > .lm-source { min-height: 58px; padding: 8px 6px 8px 10px; border-radius: 14px; }
     .lm-mark { width: 34px; height: 34px; border-radius: 10px; }
@@ -236,7 +237,10 @@ button.nl-open:hover { background: var(--hover-color); }
 }
 .lm-chat-lead { margin: 0; color: var(--text-muted); font-size: 13px; line-height: 1.55; }
 .lm-picker { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: var(--radius-lg); background: color-mix(in srgb, var(--text-color) 5%, transparent); }
-.lm-picker[hidden] { display: none; }
+.lm-picker[hidden], .lm-url[hidden] { display: none; }
+.lm-url { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: var(--radius-lg); background: color-mix(in srgb, var(--text-color) 5%, transparent); }
+.lm-url-field { width: 100%; height: 32px; padding: 0 10px; border: 1px solid var(--border-color); border-radius: var(--radius-md); background: transparent; color: var(--text-color); font: inherit; font-size: 13px; }
+.lm-url-field:focus { outline: none; border-color: var(--accent-color); }
 .lm-picker-title { margin: 0; font-size: 13px; font-weight: 600; }
 .lm-picker-list { max-height: 180px; overflow: auto; display: flex; flex-direction: column; gap: 2px; }
 .lm-kind { color: var(--text-muted); font-size: 12px; }

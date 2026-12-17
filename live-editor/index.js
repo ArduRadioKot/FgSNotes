@@ -169,6 +169,23 @@ class TableWidget extends WidgetType {
     }
     ignoreEvent() { return true; }
 }
+class MermaidWidget extends WidgetType {
+    constructor(code) { super(); this.code = code; }
+    eq(other) { return other.code === this.code; }
+    toDOM(view) {
+        const wrap = document.createElement('div');
+        wrap.className = 'cm-mermaid';
+        const node = document.createElement('div');
+        node.className = 'mermaid-block';
+        node.dataset.code = this.code;
+        node.textContent = this.code;
+        wrap.append(node);
+        Promise.resolve().then(() => { if (window.renderMermaid) window.renderMermaid(wrap); });
+        editOnClick(view, wrap);
+        return wrap;
+    }
+    ignoreEvent() { return true; }
+}
 const INLINE_MATH = /(?<![\\$])\$(?![\s$])((?:\\.|[^$\\\n])+?)(?<!\s)\$(?![\d$])/g;
 function inCode(state, pos) {
     for (let node = syntaxTree(state).resolveInner(pos, 1); node; node = node.parent) {
@@ -217,6 +234,21 @@ function mathDecorations(state) {
                 if (node.name !== 'Table') return;
                 const first = doc.lineAt(node.from), last = doc.lineAt(node.to);
                 if (!near(first.from, last.to)) ranges.push(Decoration.replace({ widget: new TableWidget(doc.sliceString(first.from, last.to)), block: true }).range(first.from, last.to));
+                return false;
+            }
+        });
+        syntaxTree(state).iterate({
+            enter(node) {
+                if (node.name !== 'FencedCode') return;
+                const info = node.node.getChild('CodeInfo');
+                if (!info) return false;
+                const language = doc.sliceString(info.from, info.to).trim().split(/\s+/)[0];
+                if (language !== 'mermaid') return false;
+                const text = node.node.getChild('CodeText');
+                if (!text || near(node.from, node.to)) return false;
+                const code = doc.sliceString(text.from, text.to).replace(/\n$/, '');
+                if (!code.trim()) return false;
+                ranges.push(Decoration.replace({ widget: new MermaidWidget(code), block: true }).range(node.from, node.to));
                 return false;
             }
         });

@@ -86,6 +86,7 @@ contextBridge.exposeInMainWorld(
       remove: (request) => ipcRenderer.invoke('google-remove', request)
     },
     fetchCalendarIcs: (address) => ipcRenderer.invoke('calendar-fetch-ics', address),
+    fetchPage: (address) => ipcRenderer.invoke('fetch-page', address),
     // Sync over the local network
     syncStart: (identity) => ipcRenderer.invoke('sync-start', identity),
     syncStop: () => ipcRenderer.invoke('sync-stop'),

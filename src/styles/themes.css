@@ -59,3 +59,7 @@ html[data-native] .native-only { display: block; }
 .math.math-error, .math-block.math-error { color: var(--danger-color, #e5534b); }
 .math .katex { font-size: 1.06em; }
 .math-block .katex-display { margin: 0; }
+.mermaid-block { margin: 1em 0; overflow-x: auto; }
+.mermaid-block:not(.mermaid-done) { white-space: pre-wrap; font-family: var(--font-mono, ui-monospace, monospace); font-size: .92em; color: var(--text-muted); padding: 14px 16px; background: var(--code-bg); border-radius: var(--radius-lg); }
+.mermaid-block.mermaid-error { color: var(--danger-color, #e5534b); }
+.mermaid-block svg { display: block; max-width: 100%; height: auto; }

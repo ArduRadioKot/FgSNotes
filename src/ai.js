@@ -75,6 +75,7 @@ const md = text => parseMarkdown(text).replace(/<img [^>]*?alt="([^"]*)"[^>]*>/g
             });
         }
         if (window.renderMath) window.renderMath(root);
+        if (window.renderMermaid) window.renderMermaid(root);
     }
     window.FgsChat = {
         waiting: WAITING_HTML,
@@ -616,6 +617,7 @@ const md = text => parseMarkdown(text).replace(/<img [^>]*?alt="([^"]*)"[^>]*>/g
             const stick = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 80;
             node.outerHTML = messageHtml(message, chat.messages.length - 1);
             if (window.renderMath) window.renderMath(scroll.lastElementChild);
+            if (window.renderMermaid) window.renderMermaid(scroll.lastElementChild);
             if (stick) scroll.scrollTop = scroll.scrollHeight;
         };
         const update = () => {
