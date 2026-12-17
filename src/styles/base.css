@@ -214,19 +214,15 @@ button:focus-visible, select:focus-visible, [tabindex]:focus-visible { outline: 
 :is(.button-primary, .button-secondary, .icon-button, .tool-button, .sidebar-button) { transition: scale .15s var(--ease-out); }
 :is(.button-primary, .button-secondary, .icon-button, .tool-button, .sidebar-button):not(:disabled):active { scale: .96; }
 
-/* Tab row stays on the window. Only the open tab is filled, the same way as in FrogeeCode:
-   the document colour, round on top, with two concave ears where it meets the page. */
-:root { --tab-ear: 8px; --tab-radius: 10px; --tab-fill: var(--editor-bg, var(--card-bg)); }
+/* The open tab is a document-coloured cap: round on top, flat along the bottom.
+   The first and last tabs stay that way. A tab across the gap between two cards is a capsule. */
+:root { --tab-radius: 10px; --tab-fill: var(--editor-bg, var(--card-bg)); }
 .document-bar { gap: 8px; padding: 0 4px; display: flex; align-items: flex-end; min-width: 0; flex-shrink: 0; height: 40px; background: transparent; }
-.tab-bar { position: relative; display: flex; align-items: flex-end; gap: 0; min-width: 0; flex: 1; height: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; padding: 0 var(--tab-ear); }
+.tab-bar { position: relative; display: flex; align-items: flex-end; gap: 0; min-width: 0; flex: 1; height: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; padding: 0 2px; }
 .tab-bar::-webkit-scrollbar { display: none; }
-.tab-glass { position: absolute; z-index: 2; left: 0; top: 0; width: 0; height: 0; border-radius: var(--tab-radius) var(--tab-radius) 0 0; background: var(--tab-fill); pointer-events: none; }
-/* Quarter-circle fillet. The circle sits on the outer top corner, so the curve
-   meets the tab side upright and the baseline flat. One extra pixel tucks under
-   the pill so the join has no seam and no spike past the baseline. */
-.tab-glass.is-on::before, .tab-glass.is-on::after { content: ''; position: absolute; bottom: 0; width: calc(var(--tab-ear) + 1px); height: var(--tab-ear); background: var(--tab-fill); pointer-events: none; }
-.tab-glass.is-on::before { left: calc(var(--tab-ear) * -1); -webkit-mask: radial-gradient(circle at 0 0, transparent var(--tab-ear), #000 var(--tab-ear)); mask: radial-gradient(circle at 0 0, transparent var(--tab-ear), #000 var(--tab-ear)); }
-.tab-glass.is-on::after { right: calc(var(--tab-ear) * -1); -webkit-mask: radial-gradient(circle at 100% 0, transparent var(--tab-ear), #000 var(--tab-ear)); mask: radial-gradient(circle at 100% 0, transparent var(--tab-ear), #000 var(--tab-ear)); }
+.tab-glass { position: absolute; z-index: 0; left: 0; top: 0; width: 0; height: 0; border-radius: var(--tab-radius) var(--tab-radius) 0 0; background: var(--tab-fill); pointer-events: none; }
+.tab-glass.is-capsule { border-radius: 999px; }
+@media (prefers-reduced-motion: no-preference) { .tab-glass { transition: border-radius .32s var(--ease-out); } }
 .tab-item { z-index: 1; flex: 0 0 auto; display: flex; align-items: center; gap: 6px; position: relative; max-width: 220px; height: calc(100% - 6px); padding: 0 4px 0 11px; border-radius: var(--tab-radius) var(--tab-radius) 0 0; background: transparent; color: var(--text-muted); font-size: 12.5px; cursor: grab; touch-action: pan-y; }
 .tab-item.is-dragging { opacity: .45; z-index: 4; }
 .tab-item.is-notebook-drop { box-shadow: inset 0 0 0 1.5px var(--accent-color); }
@@ -237,13 +233,8 @@ button:focus-visible, select:focus-visible, [tabindex]:focus-visible { outline: 
 .tab-item.is-drop-before::before { left: 0; }
 .tab-item.is-drop-after::after { right: 0; }
 @media (hover: hover) { .tab-item:not(.active):hover { background: color-mix(in srgb, var(--text-color) 5%, transparent); color: var(--text-color); } }
-.tab-item.active { z-index: 3; background: var(--tab-fill); color: var(--text-color); font-weight: 600; box-shadow: none; }
-.tab-item.active::before, .tab-item.active::after { content: ''; opacity: 1; position: absolute; bottom: 0; top: auto; width: calc(var(--tab-ear) + 1px); height: var(--tab-ear); margin: 0; border-radius: 0; background: var(--tab-fill); pointer-events: none; }
-.tab-item.active:not(.is-drop-before)::before { left: calc(var(--tab-ear) * -1); -webkit-mask: radial-gradient(circle at 0 0, transparent var(--tab-ear), #000 var(--tab-ear)); mask: radial-gradient(circle at 0 0, transparent var(--tab-ear), #000 var(--tab-ear)); }
-.tab-item.active:not(.is-drop-after)::after { right: calc(var(--tab-ear) * -1); -webkit-mask: radial-gradient(circle at 100% 0, transparent var(--tab-ear), #000 var(--tab-ear)); mask: radial-gradient(circle at 100% 0, transparent var(--tab-ear), #000 var(--tab-ear)); }
+.tab-item.active { z-index: 1; background: var(--tab-fill); color: var(--text-color); font-weight: 600; box-shadow: none; }
 .tab-bar:has(> .tab-glass) .tab-item.active { background: transparent; }
-.tab-bar:has(> .tab-glass) .tab-item.active:not(.is-drop-before)::before,
-.tab-bar:has(> .tab-glass) .tab-item.active:not(.is-drop-after)::after { content: none; }
 .tab-select { height: 100%; min-width: 0; padding: 0; gap: 7px; background: transparent; font-size: inherit; font-weight: inherit; }
 .tab-select .icon { width: 14px; height: 14px; color: var(--text-muted); }
 .tab-item.active .tab-select .icon { color: var(--accent-color); }

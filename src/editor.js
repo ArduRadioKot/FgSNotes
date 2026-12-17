@@ -1,9 +1,9 @@
 // The open tab's fill. On a switch it stretches over both tabs and settles on the new one.
-function createLens(container, lens, itemSelector) {
+function createLens(container, lens, itemSelector, onPlace) {
     let rect = null;
     function place(from) {
         const active = container.querySelector(itemSelector);
-        if (!active || getComputedStyle(lens).display === 'none') { lens.classList.remove('is-on'); rect = null; return; }
+        if (!active || getComputedStyle(lens).display === 'none') { lens.classList.remove('is-on'); rect = null; if (onPlace) onPlace(); return; }
         const next = { left: active.offsetLeft, top: active.offsetTop, width: active.offsetWidth, height: active.offsetHeight };
         lens.classList.add('is-on');
         Object.assign(lens.style, { left: next.left + 'px', top: next.top + 'px', width: next.width + 'px', height: next.height + 'px' });
@@ -17,6 +17,7 @@ function createLens(container, lens, itemSelector) {
             ], { duration: 460, easing: 'cubic-bezier(.3, .9, .3, 1)' });
         }
         rect = next;
+        if (onPlace) onPlace();
     }
     new ResizeObserver(() => place()).observe(container);
     new MutationObserver(() => place()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-liquid-glass'] });
@@ -391,7 +392,46 @@ document.addEventListener('DOMContentLoaded', () => {
     const tabGlass = document.createElement('span');
     tabGlass.className = 'tab-glass';
     tabGlass.setAttribute('aria-hidden', 'true');
-    const tabLens = createLens(tabBar, tabGlass, '.tab-item.active');
+    // A cap on a card stays flat along the bottom, including the first and last tab.
+    // Only a tab that sits across the gap between two cards becomes a capsule.
+    function fitTabShape() {
+        const active = tabBar.querySelector('.tab-item.active');
+        if (!active || !tabGlass.classList.contains('is-on')) {
+            if (!tabGlass.dataset.shape) return;
+            delete tabGlass.dataset.shape;
+            tabGlass.classList.remove('is-capsule');
+            return;
+        }
+        const tab = active.getBoundingClientRect();
+        const shown = selector => [...document.querySelectorAll(selector)].filter(el => {
+            if (getComputedStyle(el).display === 'none') return false;
+            const box = el.getBoundingClientRect();
+            return box.width > 8 && box.height > 8;
+        });
+        const columns = shown('.editor-column, .preview-column');
+        const cards = (columns.length >= 2 ? columns : shown('.pane-leaf').length >= 2 ? shown('.pane-leaf') : columns)
+            .map(el => el.getBoundingClientRect()).sort((a, b) => a.left - b.left);
+        const items = [...tabBar.querySelectorAll('.tab-item')];
+        const edge = items.length < 2 || active === items[0] || active === items[items.length - 1];
+        let overCenter = false;
+        if (!edge) {
+            for (let i = 0; i < cards.length - 1; i++) {
+                const a = cards[i], b = cards[i + 1];
+                const share = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+                if (share < Math.min(a.height, b.height) * 0.5) continue;
+                const overlap = Math.min(tab.right, b.left) - Math.max(tab.left, a.right);
+                if (overlap > 1) overCenter = true;
+            }
+        }
+        const shape = overCenter ? 'capsule' : 'cap';
+        if (tabGlass.dataset.shape === shape) return;
+        tabGlass.dataset.shape = shape;
+        tabGlass.classList.toggle('is-capsule', shape === 'capsule');
+    }
+    const tabLens = createLens(tabBar, tabGlass, '.tab-item.active', fitTabShape);
+    tabBar.addEventListener('scroll', () => fitTabShape(), { passive: true });
+    const cardObserver = new ResizeObserver(() => fitTabShape());
+    document.querySelectorAll('.editor-column, .preview-column').forEach(el => cardObserver.observe(el));
     function switchTab(index) {
         if (index === activeDocumentIndex) return;
         saveCurrentDocument();
@@ -494,9 +534,8 @@ document.addEventListener('DOMContentLoaded', () => {
     // Keep the tab strip where it was; only nudge when the active tab sits outside the visible range.
     // replaceChildren resets scrollLeft, and scrollIntoView would jump the whole page/bar from that reset.
     function ensureTabVisible(bar, tab) {
-        const ear = parseFloat(getComputedStyle(bar).getPropertyValue('--tab-ear')) || 0;
-        const left = tab.offsetLeft - ear;
-        const right = tab.offsetLeft + tab.offsetWidth + ear;
+        const left = tab.offsetLeft;
+        const right = left + tab.offsetWidth;
         const viewLeft = bar.scrollLeft;
         const viewRight = viewLeft + bar.clientWidth;
         if (left < viewLeft) bar.scrollLeft = Math.max(0, left);
@@ -681,6 +720,7 @@ document.addEventListener('DOMContentLoaded', () => {
         workspace.dataset.view = view;
         document.querySelectorAll('.view-switch button').forEach(button => button.setAttribute('aria-pressed', button.dataset.view === view));
         viewLens.place(from);
+        fitTabShape();
         document.querySelectorAll('[data-format]').forEach(button => { button.disabled = view === 'preview'; });
         localStorage.setItem('editorView', view);
         // Preview was skipped while hidden; rebuild when the pane becomes visible again.
