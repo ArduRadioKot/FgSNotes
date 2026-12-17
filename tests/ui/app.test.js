@@ -297,18 +297,53 @@ test('split view scrolls the note and the preview together', async () => {
     await context.close();
 });
 
+test('switching tabs keeps the place in the note and the tab strip', async () => {
+    const { context, page, errors } = await open();
+    const lines = ['START', ...Array.from({ length: 60 }, (_, index) => 'line ' + index), 'END'];
+    await page.fill('#markdown-editor', lines.join('\n\n'));
+    const back = await page.evaluate(() => {
+        const editor = document.getElementById('markdown-editor');
+        editor.focus();
+        editor.scrollTop = 800;
+        editor.setSelectionRange(120, 140);
+        const top = editor.scrollTop;
+        document.querySelector('.new-tab-button').click();
+        editor.value = 'second note';
+        editor.dispatchEvent(new Event('input', { bubbles: true }));
+        document.querySelector('.tab-item .tab-select').click();
+        return { top, back: editor.scrollTop, start: editor.selectionStart, end: editor.selectionEnd };
+    });
+    assert.equal(back.back, back.top);
+    assert.equal(back.start, 120);
+    assert.equal(back.end, 140);
+    for (let i = 0; i < 12; i++) await page.click('.new-tab-button');
+    const strip = await page.evaluate(() => {
+        const bar = document.querySelector('.pane-leaf.is-active .tab-bar');
+        bar.scrollLeft = 500;
+        const kept = bar.scrollLeft;
+        const tabs = [...bar.querySelectorAll('.tab-item')];
+        const visible = tabs.findIndex(tab => tab.offsetLeft >= kept + 40 && tab.offsetLeft + tab.offsetWidth <= kept + bar.clientWidth - 40);
+        tabs[visible].querySelector('.tab-select').click();
+        return { kept, after: bar.scrollLeft, visible };
+    });
+    assert.ok(strip.visible > 0, JSON.stringify(strip));
+    assert.ok(Math.abs(strip.after - strip.kept) < 2, JSON.stringify(strip));
+    assert.deepEqual(errors, []);
+    await context.close();
+});
+
 test('FrogeeSoft is the default dark and light theme, the previous palettes stay as old choices', async () => {
     const { context, page, errors } = await open();
     const token = name => page.evaluate(prop => getComputedStyle(document.documentElement).getPropertyValue(prop).trim().toLowerCase(), name);
     assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark');
-    assert.equal(await token('--window-bg'), '#0c110e');
-    assert.equal(await token('--card-bg'), '#131a16');
-    assert.equal(await token('--accent-color'), '#2bb5c8');
+    assert.equal(await token('--window-bg'), '#080b09');
+    assert.equal(await token('--card-bg'), '#181f1b');
+    assert.equal(await token('--accent-color'), '#21aabe');
     assert.equal(await token('--text-color'), '#f1f5ef');
     // The theme list lives in a closed settings panel, so the choice is applied without waiting for it to be shown.
     const choose = value => page.selectOption('#theme', value, { force: true });
     await choose('light');
-    assert.equal(await token('--window-bg'), '#eef1ea');
+    assert.equal(await token('--window-bg'), '#e6ebe3');
     assert.equal(await token('--accent-color'), '#127587');
     assert.equal(await token('--text-color'), '#121713');
     await choose('legacy-dark');

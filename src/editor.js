@@ -1,10 +1,11 @@
-// A glass lens behind the active item of a group. On a switch it stretches over both items and settles on the new one.
+// The open tab's fill. On a switch it stretches over both tabs and settles on the new one.
 function createLens(container, lens, itemSelector) {
     let rect = null;
     function place(from) {
         const active = container.querySelector(itemSelector);
-        if (!active || getComputedStyle(lens).display === 'none') { rect = null; return; }
+        if (!active || getComputedStyle(lens).display === 'none') { lens.classList.remove('is-on'); rect = null; return; }
         const next = { left: active.offsetLeft, top: active.offsetTop, width: active.offsetWidth, height: active.offsetHeight };
+        lens.classList.add('is-on');
         Object.assign(lens.style, { left: next.left + 'px', top: next.top + 'px', width: next.width + 'px', height: next.height + 'px' });
         if (from && lens.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
             const start = Math.min(from.left, next.left), end = Math.max(from.left + from.width, next.left + next.width);
@@ -327,7 +328,34 @@ document.addEventListener('DOMContentLoaded', () => {
             error => { status.textContent = t('Не удалось сохранить черновик'); console.error('Draft storage failed:', error); }
         );
     }
+    // Where the reader was in each note. Kept off the saved document, so sync does not carry a scroll position.
+    const places = new Map();
+    function rememberPlace() {
+        const doc = documents[activeDocumentIndex];
+        if (!doc || isView(doc)) return;
+        const pane = activeEditor();
+        places.set(doc.id, { start: editor.selectionStart, end: editor.selectionEnd, top: pane.scrollTop, left: pane.scrollLeft });
+    }
+    function restorePlace(doc) {
+        const place = places.get(doc.id);
+        const length = editor.value.length;
+        const start = place ? Math.min(place.start, length) : 0;
+        const end = place ? Math.min(Math.max(place.end, start), length) : 0;
+        editor.setSelectionRange(start, end);
+        const top = place ? place.top : 0;
+        const left = place ? place.left : 0;
+        const apply = () => {
+            const pane = activeEditor();
+            pane.scrollTop = top;
+            pane.scrollLeft = left;
+            if (pane === editor) syncMirror();
+        };
+        apply();
+        // The caret's own scroll-into-view runs after this turn and would pull a long note upward.
+        requestAnimationFrame(() => requestAnimationFrame(apply));
+    }
     function saveCurrentDocument() {
+        rememberPlace();
         const doc = documents[activeDocumentIndex];
         if (doc && !isView(doc) && doc.content !== editor.value) { doc.content = editor.value; doc.updatedAt = Date.now(); doc.ver = nextVersion(doc.ver); }
     }
@@ -345,9 +373,7 @@ document.addEventListener('DOMContentLoaded', () => {
         delete workspace.dataset.pluginView;
         lastNoteId = shown.id;
         editor.value = documents[index].content;
-        editor.setSelectionRange(0, 0);
-        editor.scrollTop = 0;
-        preview.scrollTop = 0;
+        restorePlace(shown);
         updatePreview();
         document.title = `${documents[index].title} - FgSNotes`;
     }
@@ -457,19 +483,29 @@ document.addEventListener('DOMContentLoaded', () => {
         tab.append(select, close);
         return tab;
     }
+    // Scroll of each tab strip, keyed by pane. paint() detaches the bar, and a fresh read then comes back as 0.
+    const tabScroll = new Map();
+    function captureTabScroll() {
+        document.querySelectorAll('.pane-leaf').forEach(leaf => {
+            const bar = leaf.querySelector('.tab-bar');
+            if (bar && leaf.dataset.pane) tabScroll.set(leaf.dataset.pane, bar.scrollLeft);
+        });
+    }
     // Keep the tab strip where it was; only nudge when the active tab sits outside the visible range.
     // replaceChildren resets scrollLeft, and scrollIntoView would jump the whole page/bar from that reset.
     function ensureTabVisible(bar, tab) {
-        const left = tab.offsetLeft;
-        const right = left + tab.offsetWidth;
+        const ear = parseFloat(getComputedStyle(bar).getPropertyValue('--tab-ear')) || 0;
+        const left = tab.offsetLeft - ear;
+        const right = tab.offsetLeft + tab.offsetWidth + ear;
         const viewLeft = bar.scrollLeft;
         const viewRight = viewLeft + bar.clientWidth;
-        if (left < viewLeft) bar.scrollLeft = left;
+        if (left < viewLeft) bar.scrollLeft = Math.max(0, left);
         else if (right > viewRight) bar.scrollLeft = right - bar.clientWidth;
     }
     function fillTabs(bar, group) {
         const primary = bar === tabBar;
-        const keep = bar.scrollLeft;
+        const keep = tabScroll.has(group.id) ? tabScroll.get(group.id) : 0;
+        pendingScroll.push({ bar, keep });
         if (primary) bar.replaceChildren(tabGlass);
         else bar.replaceChildren();
         group.tabs.forEach(id => {
@@ -482,9 +518,16 @@ document.addEventListener('DOMContentLoaded', () => {
             plus.addEventListener('click', () => { activePane = group.id; addNewTab(); });
             bar.append(plus);
         }
-        bar.scrollLeft = keep;
-        const current = bar.querySelector('.tab-item.active');
-        if (current) ensureTabVisible(bar, current);
+    }
+    // paint() builds the strip before it is in the document, where scrollLeft cannot be set. Apply it once the strip is attached.
+    const pendingScroll = [];
+    function settleTabScroll() {
+        pendingScroll.splice(0).forEach(({ bar, keep }) => {
+            if (!bar.isConnected) return;
+            if (keep > 0) { void bar.offsetWidth; bar.scrollLeft = keep; }
+            const current = bar.querySelector('.tab-item.active');
+            if (current && bar.clientWidth) ensureTabVisible(bar, current);
+        });
     }
     function snapshotOf(doc) {
         const node = document.createElement('div');
@@ -554,6 +597,7 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         }
         const documentBar = document.querySelector('.document-bar:has(.view-switch)');
+        captureTabScroll();
         window.FgsPanes.paint(paneGrid, layout, {
             activePane,
             documentBar,
@@ -569,7 +613,7 @@ document.addEventListener('DOMContentLoaded', () => {
             fillTabs,
             onFocus: id => { const index = documents.findIndex(doc => doc.id === id); if (index >= 0) switchTab(index); },
             onResize: (id, ratio, save) => { layout = window.FgsPanes.setRatio(layout, id, ratio); if (save) persistWorkspace(); },
-            filled: () => tabLens.place()
+            filled: () => { settleTabScroll(); tabLens.place(); }
         });
     }
     // A file from the picker or dropped on the window becomes a new tab.

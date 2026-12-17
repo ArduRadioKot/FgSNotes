@@ -49,15 +49,9 @@
     box-shadow: inset 0 1.5px 4px rgb(var(--lg-shadow-rgb) / .32), inset 0 0 0 .5px rgb(var(--lg-rim-rgb) / .06);
 }
 [data-liquid-glass]:not([data-liquid-glass="off"]) .view-switch { background: rgb(var(--lg-shadow-rgb) / .14); box-shadow: inset 0 1px 2px rgb(var(--lg-shadow-rgb) / .2); }
-[data-liquid-glass]:not([data-liquid-glass="off"]) .tab-item { z-index: 1; }
-[data-liquid-glass]:not([data-liquid-glass="off"]) .tab-item.active { background: transparent; }
+[data-liquid-glass]:not([data-liquid-glass="off"]) { --tab-fill: color-mix(in srgb, var(--card-bg) calc(var(--lg-island, .68) * 100%), transparent); }
 [data-liquid-glass]:not([data-liquid-glass="off"]) .tab-item:hover:not(.active) { background: var(--lg-hover-fill); }
-
-/* One glass lens that flows between tabs (positioned by editor.js, animated only on tab switches). */
-.tab-bar { position: relative; }
-.tab-glass { display: none; position: absolute; z-index: 0; left: 0; top: 0; width: 0; height: 0; border-radius: var(--radius-md); pointer-events: none; }
-[data-liquid-glass]:not([data-liquid-glass="off"]) .tab-glass { display: block; }
-[data-liquid-glass]:not([data-liquid-glass="off"]) :is(.tab-glass, .view-glass) {
+[data-liquid-glass]:not([data-liquid-glass="off"]) .view-glass {
     background: var(--lg-selected-fill);
     box-shadow: inset 0 .5px 0 rgb(var(--lg-rim-rgb) / .24), inset 0 -.5px 0 rgb(var(--lg-shadow-rgb) / .16), inset 0 0 0 .5px rgb(var(--lg-rim-rgb) / .09), 0 1px 4px rgb(var(--lg-shadow-rgb) / .16);
 }
