@@ -29,11 +29,11 @@ can replace the selection, be inserted or copied, and chats are kept in a histor
 
 **Providers** (Settings → ИИ):
 
-| Where | Providers | Needs |
-| --- | --- | --- |
-| On this computer | [Ollama](https://ollama.com), LM Studio | nothing (no key, no internet after the model is downloaded) |
-| Hosted | OpenAI, Anthropic Claude, Google Gemini, OpenRouter, Groq | your API key |
-| Anything else | custom server speaking the OpenAI API (vLLM, llama.cpp, a proxy...) | address, optional key |
+| Where            | Providers                                                           | Needs                                                       |
+| ---------------- | ------------------------------------------------------------------- | ----------------------------------------------------------- |
+| On this computer | [Ollama](https://ollama.com), LM Studio                             | nothing (no key, no internet after the model is downloaded) |
+| Hosted           | OpenAI ChatGPT, Anthropic Claude, Google Gemini, OpenRouter, Groq   | your API key                                                |
+| Anything else    | custom server speaking the OpenAI API (vLLM, llama.cpp, a proxy...) | address, optional key                                       |
 
 Local providers keep your text on the computer. Hosted ones send the attached text to the provider: the settings say which is which.
 API keys are stored in the main process only, encrypted with the system keychain (Electron `safeStorage`) when it is available, and are never
@@ -41,6 +41,7 @@ shown or sent back to the page. All requests go through the main process (`provi
 
 Ollama has a guided installer (download link, one-click start, model download with progress, a field for any model name).
 **On a phone** (the Capacitor app) the assistant is a full-screen sheet opened from the sparkles button in the bottom bar (`src/ai/web-backend.js`). It works two ways:
+
 - **On the device**: small models run inside the app with transformers.js and ONNX Runtime Web (WebGPU when the phone has it, WebAssembly otherwise): Qwen 3.5 0.8B and 2B, Mistral Ministral 3 3B, Phi-3.5 mini. A model is downloaded once (0.5-2.7 GB), then works offline and the text never leaves the phone.
   The engine (`device-engine/`, built by `npm run device:build`, which `npm run web:build` runs for you) is loaded only when a model is used. Not verified on real phones yet; the larger models need 6-8 GB of RAM.
 - **In the cloud**: OpenAI, Claude, Gemini, OpenRouter, Groq or an `https` server, with your own key (kept in the app's storage, without system encryption).
@@ -72,7 +73,7 @@ Chat and Studio answer only from those sources and cite them as `[1]`, `[2]`. St
 
 A fenced block with the language `js-cell` is a notebook cell, not a code sample. Run it with the ▶ button or `Shift+Enter`
 (`Ctrl/⌘+Shift+R` inserts a new cell); the result appears in a block right under the cell. Cells of one note share variables.
-Write ```` ```js-cell auto ```` (or press **Авто** on the cell) to run it again while you type. Cells work in the preview and in the live editor.
+Write ` ```js-cell auto ` (or press **Авто** on the cell) to run it again while you type. Cells work in the preview and in the live editor.
 
 ## Plugins
 
@@ -86,7 +87,11 @@ what you trust. A `.js` plugin is a function body that receives `fgs`:
 // @version     1.0
 // @description Adds a button that inserts today's date
 // ==/FgsPlugin==
-fgs.addButton({ title: 'Insert date', icon: 'history', run: editor => editor.insert(new Date().toLocaleDateString()) });
+fgs.addButton({
+  title: "Insert date",
+  icon: "history",
+  run: (editor) => editor.insert(new Date().toLocaleDateString()),
+});
 ```
 
 `fgs.addStyle(css)`, `fgs.addButton({ title, icon, run })` (a button on the left edge; extra ones fall into a "…" menu), `fgs.onPreview(el => …)`, `fgs.onChange(text => …)`,
@@ -143,16 +148,16 @@ All shortcuts can be changed in Settings → Горячие клавиши: clic
 A shortcut taken by another action is moved to the new one, and the old action is left without one. Keys are matched by position, so shortcuts also work on a Russian layout.
 (On Windows and Linux `Cmd` below is `Ctrl`.)
 
-| Action | Default |
-| ------ | ------- |
-| New document / Open / Save | `Cmd N` / `Cmd O` / `Cmd S` |
-| Close tab / next / previous | `Cmd Alt W` / `Ctrl Tab` / `Ctrl Shift Tab` |
-| Bold / italic / underline / strikethrough | `Cmd B` / `Cmd I` / `Cmd U` / `Cmd Shift X` |
-| Heading / list / task list / quote | `Cmd Shift H` / `Cmd Shift L` / `Cmd Shift T` / `Cmd Shift .` |
-| Link / code block | `Cmd K` / `Cmd Shift E` |
-| Editor / Live / Side by side / Preview | `Cmd 1` / `Cmd 2` / `Cmd 3` / `Cmd 4` |
-| Settings / light-dark theme | `Cmd ,` / `Cmd Shift D` |
-| AI assistant | `Cmd J` |
+| Action                                    | Default                                                       |
+| ----------------------------------------- | ------------------------------------------------------------- |
+| New document / Open / Save                | `Cmd N` / `Cmd O` / `Cmd S`                                   |
+| Close tab / next / previous               | `Cmd Alt W` / `Ctrl Tab` / `Ctrl Shift Tab`                   |
+| Bold / italic / underline / strikethrough | `Cmd B` / `Cmd I` / `Cmd U` / `Cmd Shift X`                   |
+| Heading / list / task list / quote        | `Cmd Shift H` / `Cmd Shift L` / `Cmd Shift T` / `Cmd Shift .` |
+| Link / code block                         | `Cmd K` / `Cmd Shift E`                                       |
+| Editor / Live / Side by side / Preview    | `Cmd 1` / `Cmd 2` / `Cmd 3` / `Cmd 4`                         |
+| Settings / light-dark theme               | `Cmd ,` / `Cmd Shift D`                                       |
+| AI assistant                              | `Cmd J`                                                       |
 
 `Tab` and `Shift Tab` in the editor indent and outdent (the current line on a list, every selected line otherwise); `Esc`, then `Tab` leaves the field.
 
