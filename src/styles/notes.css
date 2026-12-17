@@ -93,8 +93,14 @@ button.nl-open:hover { background: var(--hover-color); }
     .nl-bin-sash::after { left: 8px; right: 8px; top: 3px; bottom: auto; width: auto; height: 2px; }
 }
 
-/* Notebook: three columns, like NotebookLM. Sources, chat, studio. The pane itself is the background: no second plate behind the columns. */
+/* Notebook: three columns, like NotebookLM. On a phone the columns sit on the window.
+   On a desktop the notebook is the open document, so the tab cap lands on it the same way it lands on a note. */
 .plugin-view:has(.lm-board) { display: flex; flex-direction: column; overflow: hidden; background: transparent; border-radius: 0; }
+@media (hover: hover) and (pointer: fine) {
+    .plugin-view:has(.lm-board) { background: var(--tab-fill); border-radius: var(--radius-lg); }
+    .plugin-view:has(.lm-board) .lm-board { gap: 8px; padding: 8px; }
+    .plugin-view:has(.lm-board) .lm-col { background: color-mix(in srgb, var(--window-bg) 36%, var(--card-bg)); }
+}
 .lm-board { flex: 1; height: 100%; min-width: 0; min-height: 0; gap: 4px; padding: 0; overflow: hidden; background: transparent; }
 .lm-top { flex: none; display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 0 2px; }
 .lm-top-copy { min-width: 0; }

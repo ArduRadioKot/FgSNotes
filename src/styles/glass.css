@@ -50,6 +50,13 @@
 }
 [data-liquid-glass]:not([data-liquid-glass="off"]) .view-switch { background: rgb(var(--lg-shadow-rgb) / .14); box-shadow: inset 0 1px 2px rgb(var(--lg-shadow-rgb) / .2); }
 [data-liquid-glass]:not([data-liquid-glass="off"]) { --tab-fill: color-mix(in srgb, var(--card-bg) calc(var(--lg-island, .68) * 100%), transparent); }
+/* The chat column is an .ai-panel, which would otherwise take the island fill and disappear into the document. */
+@media (hover: hover) and (pointer: fine) {
+    [data-liquid-glass]:not([data-liquid-glass="off"]) .plugin-view:has(.lm-board) .lm-col {
+        background: color-mix(in srgb, var(--card-bg) 86%, transparent);
+        box-shadow: none;
+    }
+}
 [data-liquid-glass]:not([data-liquid-glass="off"]) .tab-item:hover:not(.active) { background: var(--lg-hover-fill); }
 [data-liquid-glass]:not([data-liquid-glass="off"]) .view-glass {
     background: var(--lg-selected-fill);
