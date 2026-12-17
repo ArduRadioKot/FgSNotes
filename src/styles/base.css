@@ -218,7 +218,7 @@ button:focus-visible, select:focus-visible, [tabindex]:focus-visible { outline: 
    The first and last tabs stay that way. A tab across the gap between two cards is a capsule. */
 :root { --tab-radius: 10px; --tab-fill: var(--editor-bg, var(--card-bg)); }
 .document-bar { gap: 8px; padding: 0 4px; display: flex; align-items: flex-end; min-width: 0; flex-shrink: 0; height: 40px; background: transparent; }
-.tab-bar { position: relative; display: flex; align-items: flex-end; gap: 0; min-width: 0; flex: 1; height: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; padding: 0 2px; }
+.tab-bar { position: relative; display: flex; align-items: flex-end; gap: 0; min-width: 0; flex: 1; height: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; padding: 0 2px 0 calc(var(--radius-lg) - 4px); }
 .tab-bar::-webkit-scrollbar { display: none; }
 .tab-glass { position: absolute; z-index: 0; left: 0; top: 0; width: 0; height: 0; border-radius: var(--tab-radius) var(--tab-radius) 0 0; background: var(--tab-fill); pointer-events: none; }
 .tab-glass.is-capsule { border-radius: 999px; }
