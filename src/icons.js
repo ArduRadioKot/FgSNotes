@@ -17,6 +17,7 @@ const iconPaths = {
     'book': '<path d="M3 2.5h7.2A2.3 2.3 0 0 1 12.5 4.8V13.5H5.2A2.2 2.2 0 0 0 3 15.5z"/><path d="M3 2.5v13M6.2 5.5h4M6.2 8h4"/>',
     'windows': '<rect x="5" y="2" width="9.5" height="8.5" rx="1.7"/><path d="M2 5.5V12a1.7 1.7 0 0 0 1.7 1.7h7.1M7.5 4.5h.2M9.6 4.5h.2"/>',
     'plus': '<path d="M8 3v10M3 8h10"/>',
+    'sliders': '<path d="M1.5 4.5h2.25m3.5 0h7.25m-13 7h7.25m3.5 0h2.25"/><circle cx="5.5" cy="4.5" r="1.75"/><circle cx="10.5" cy="11.5" r="1.75"/>',
     'close': '<path d="M4 4l8 8M12 4l-8 8"/>',
     'check': '<path d="M3 8.5l3.25 3L13 4.5"/>',
     'edit': '<path d="M10.5 2.5l3 3-8 8H2.5v-3z"/><path d="M9 4l3 3"/>',

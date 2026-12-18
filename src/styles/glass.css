@@ -132,3 +132,11 @@
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
     [data-liquid-glass]:not([data-liquid-glass="off"]) :is(.tool-lens, .settings-window, .theme-menu, .model-menu) { background: var(--card-bg); }
 }
+
+/* WebGL replaces the painted edge only when the first frame is ready. */
+.glass-surface { position: absolute; z-index: -1; pointer-events: none; width: 0; height: 0; max-width: none; }
+:is(.sidebar-main-buttons, .sidebar-bottom-buttons, .tool-lens, .settings-main-header .close-modal):has(> .glass-surface) { position: relative; isolation: isolate; }
+:root[data-liquid-glass] [data-glass-ready] { background: transparent; box-shadow: none; }
+:root[data-liquid-glass] .tool-lens[data-glass-ready]::before,
+:root[data-liquid-glass] .tool-lens[data-glass-ready]::after { display: none; }
+.tool-lens > .glass-surface { opacity: .8; }

@@ -1,5 +1,6 @@
 // Adapt Liquid Glass UI's shared WebGL renderer to existing native form controls.
 // The browser still owns value, pointer capture, focus, keyboard and form events.
+import { bindSurfaces } from './surfaces'
 import { drawTrack, scaleOptics } from './components/controls/glass/draw'
 import { pressedLens, saturate, sliderOptics, stepSpring, PRESS } from './components/controls/glass/physics'
 import { getGlassRuntime, type GlassViewSpec } from './components/controls/glass/runtime'
@@ -84,6 +85,7 @@ async function mount(input: HTMLInputElement, runtime: Runtime): Promise<Mounted
 
 // One renderer for the visible section. An async renderer may finish after a section closes.
 export function bindSettings(modal: HTMLElement) {
+    bindSurfaces()
     const root = document.documentElement
     const motion = matchMedia('(prefers-reduced-motion: reduce)')
     const active = new Map<HTMLInputElement, Promise<Mounted>>()
@@ -92,7 +94,7 @@ export function bindSettings(modal: HTMLElement) {
         const enabled = !unavailable && !motion.matches && modal.classList.contains('show') &&
             root.dataset.liquidGlass && root.dataset.liquidGlass !== 'off' && root.dataset.lgQuality !== 'low'
         const inputs = new Set(enabled ? modal.querySelectorAll<HTMLInputElement>(
-            '.settings-panel.is-active :is(.setting-toggle, .glass-range) > input:enabled'
+            '.settings-panel.is-active :is(.setting-toggle, .glass-range) > input:enabled:not([hidden] *)'
         ) : [])
         for (const [input, pending] of active) {
             if (inputs.has(input)) continue
@@ -116,7 +118,7 @@ export function bindSettings(modal: HTMLElement) {
     }
     const observer = new MutationObserver(sync)
     observer.observe(modal, { attributes: true, attributeFilter: ['class'] })
-    modal.querySelectorAll('.settings-panel').forEach(section =>
+    modal.querySelectorAll('.settings-panel, #glass-details').forEach(section =>
         observer.observe(section, { attributes: true, attributeFilter: ['hidden'] }))
     // Installing or toggling a plugin replaces its entire row, including the input.
     const plugins = modal.querySelector('#plugin-manager')

@@ -21,7 +21,747 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
-"use strict";var FgsGlassControls=(()=>{var W=Object.defineProperty;var me=Object.getOwnPropertyDescriptor;var be=Object.getOwnPropertyNames;var ge=Object.prototype.hasOwnProperty;var pe=(a,s)=>{for(var e in s)W(a,e,{get:s[e],enumerable:!0})},xe=(a,s,e,d)=>{if(s&&typeof s=="object"||typeof s=="function")for(let i of be(s))!ge.call(a,i)&&i!==e&&W(a,i,{get:()=>s[i],enumerable:!(d=me(s,i))||d.enumerable});return a};var we=a=>xe(W({},"__esModule",{value:!0}),a);var Be={};pe(Be,{bindSettings:()=>ke});function Q(a,s,e,d,i,n){let r=Math.max(0,Math.min(n,d/2,i/2));a.beginPath(),a.roundRect(s,e,Math.max(d,0),Math.max(i,0),r)}function Z(a,s){let{x:e,y:d,length:i,height:n,fillEnd:r}=s;Q(a,e,d-n/2,i,n,n/2),a.fillStyle=s.track,a.fill();let g=Math.max(e+n,r);r<=e||(s.fillOpacity??1)<=0||(a.save(),a.globalAlpha=s.fillOpacity??1,Q(a,e,d-n/2,g-e,n,n/2),a.fillStyle=s.accent,a.fill(),a.restore())}function ee(a,s){return{...a,refraction:a.refraction*s,restRefraction:a.restRefraction*s,bevelWidth:a.bevelWidth*s,shadowSoftness:a.shadowSoftness*s,shadowOffset:a.shadowOffset*s}}function V(a,s,e,d,i){let n=a.x-s;if(d>.9995){let g=a.v+e*n,p=Math.exp(-e*i);a.x=s+(n+g*i)*p,a.v=(a.v-e*g*i)*p}else{let g=e*Math.sqrt(1-d*d),p=(a.v+d*e*n)/g,y=Math.exp(-d*e*i),f=Math.cos(g*i),E=Math.sin(g*i),S=(n*f+p*E)*y;a.x=s+S,a.v=y*g*(p*f-n*E)-d*e*S}let r=Math.abs(a.x-s)<5e-4*Math.max(1,Math.abs(s))&&Math.abs(a.v)<.005;return r&&(a.x=s,a.v=0),!r}var q={omega:16,zeta:.6};var L=(a,s,e)=>a+(s-a)*e,H=a=>Math.max(0,Math.min(1,a)),Y={refraction:37,restRefraction:6,bevelWidth:62,cornerRadius:126,magnification:0,dispersion:.12,blurCenter:.35,blurEdge:2.2,frostBlur:4,rimIntensity:.55,topReflection:.3,innerShading:.1,causticStrength:.08,shadowOpacity:.12,shadowSoftness:34,shadowOffset:22};function te(a,s,e,d,i=Y){let n=Math.max(-.12,Math.min(1.15,a)),r=H(a),g=L(s.w/2,e.w/2,n),p=L(s.h/2,e.h/2,n),y=d*(1-r),f=1-y;return{hx:g,hy:p,radius:Math.min(L(s.h/2,i.cornerRadius,r),Math.min(g,p)-1),bevel:Math.max(L(s.h*.42,i.bevelWidth,r),2),refract:L(i.restRefraction,i.refraction,r)*L(.06,1,f),mag:i.magnification*r,disp:i.dispersion*f,blurCenter:L(i.blurCenter,i.frostBlur,y),blurEdge:L(i.blurEdge,i.frostBlur,y),frost:y,rim:i.rimIntensity*L(.04,1,f),caustic:i.causticStrength*f,inner:i.innerShading*f,topRefl:i.topReflection*f,shadowOpacity:i.shadowOpacity*L(.55,1,r)*f,shadowSoftness:i.shadowSoftness*L(.6,1,r),shadowOffset:i.shadowOffset*L(.5,1,r)}}function oe(a,s,{omega:e,zeta:d},i){let n=a.x-s;if(d>.9995){let p=a.v+e*n,y=Math.exp(-e*i);a.x=s+(n+p*i)*y,a.v=(a.v-e*p*i)*y}else{let p=e*Math.sqrt(1-d*d),y=(a.v+d*e*n)/p,f=Math.exp(-d*e*i),E=Math.cos(p*i),S=Math.sin(p*i),M=(n*E+y*S)*f;a.x=s+M,a.v=f*p*(y*E-n*S)-d*e*M}let r=Math.max(1,Math.abs(s)),g=Math.abs(a.x-s)<5e-4*r&&Math.abs(a.v)<.005*r;return g&&(a.x=s,a.v=0),!g}var ne={amount:3.55,stack:3,select:.45,selectReach:1.6,selectSpread:1.2,selectLeave:.5,reach:1.65,spread:3,hold:.2,riseSpeed:60,fadeSpeed:5.5,spreadSpeed:5,cover:.9,coverUntil:.1,coverFadeSpeed:10,halo:.35};var ve={...ne,reach:.7,spread:.7,riseSpeed:24,coverUntil:.5};var ae={...ne,stack:3.5,hold:.5},Ge={...ve,stack:ae.stack,hold:ae.hold},R={on:!0,strength:.3,strengthDark:.16,press:1,size:.9,sizeMin:36,sizeMax:180,rise:.24,riseBounce:.2,fade:.42};var re=new WeakSet;var se={light:{surface:"#dedfe2",track:"#c6c5c9",accent:"#3291FF",accentDeep:"#02458f",frostCenter:"#f9fafc",frostEdge:"#e2e4e9",text:"#1d1d1f",textMuted:"#6e6e75",well:"rgba(0, 0, 0, 0.055)"},dark:{surface:"#17181c",track:"#34353b",accent:"#3291FF",accentDeep:"#02458f",frostCenter:"#2a2c31",frostEdge:"#1c1d21",text:"#f5f5f7",textMuted:"#8d8d95",well:"rgba(255, 255, 255, 0.06)"}};function ie(a){let s=a.replace("#",""),e=parseInt(s.length===3?s.replace(/./g,"$&$&"):s.slice(0,6),16);return[(e>>16&255)/255,(e>>8&255)/255,(e&255)/255]}var ye=2.27;function Me(){return{size:[1,1],unit:1,devicePx:1,blurShift:0,center:[0,0],half:[1,1],radius:1,bevel:1,refract:0,mag:0,disp:0,blurC:.35,blurE:2.2,frost:0,rim:.55,caustic:.08,inner:.1,topRefl:.3,shOp:.12,shSoft:34,shOff:22,stretch:[1,1],shift:[0,0],frostCenter:[.98,.98,.99],frostEdge:[.89,.89,.91],surface:[.87,.87,.89],lensOn:1,lightDir:[0,-1],lightMix:0,light:[0,0,1,0],fgHide:0}}var Ee=new Float32Array([-1,1,0,1,-1,-1,0,0,1,1,1,1,-1,-1,0,0,1,-1,1,0,1,1,1,1]),Se=`#version 300 es
+"use strict";var FgsGlassControls=(()=>{var jt=Object.defineProperty;var vn=Object.getOwnPropertyDescriptor;var yn=Object.getOwnPropertyNames;var Mn=Object.prototype.hasOwnProperty;var En=(l,t)=>{for(var o in t)jt(l,o,{get:t[o],enumerable:!0})},Sn=(l,t,o,E)=>{if(t&&typeof t=="object"||typeof t=="function")for(let x of yn(t))!Mn.call(l,x)&&x!==o&&jt(l,x,{get:()=>t[x],enumerable:!(E=vn(t,x))||E.enumerable});return l};var Tn=l=>Sn(jt({},"__esModule",{value:!0}),l);var zn={};En(zn,{bindSettings:()=>_n});function _e(l,t,{omega:o,zeta:E},x){let f=l.x-t;if(E>.9995){let N=l.v+o*f,X=Math.exp(-o*x);l.x=t+(f+N*x)*X,l.v=(l.v-o*N*x)*X}else{let N=o*Math.sqrt(1-E*E),X=(l.v+E*o*f)/N,R=Math.exp(-E*o*x),W=Math.cos(N*x),z=Math.sin(N*x),q=(f*W+X*z)*R;l.x=t+q,l.v=R*N*(X*W-f*z)-E*o*q}let w=Math.max(1,Math.abs(t)),A=Math.abs(l.x-t)<5e-4*w&&Math.abs(l.v)<.005*w;return A&&(l.x=t,l.v=0),!A}var gt={amount:3.55,stack:3,select:.45,selectReach:1.6,selectSpread:1.2,selectLeave:.5,reach:1.65,spread:3,hold:.2,riseSpeed:60,fadeSpeed:5.5,spreadSpeed:5,cover:.9,coverUntil:.1,coverFadeSpeed:10,halo:.35},O={line:1,band:.7,depth:.58,fall:1,soft:1,gain:1.8,dim:.65,under:.08,underFull:.24,reach:.55,reachMin:24,reachMax:96,near:.25,mid:.35,far:.4,bounce:.6,tint:1,fade:600},Jt={...gt,reach:.7,spread:.7,riseSpeed:24,coverUntil:.5},Rn={hold:.05,riseSpeed:90,fadeSpeed:11,spreadSpeed:10},Pa={...gt,stack:3.5,hold:.5},Xn={...Jt,stack:Pa.stack,hold:Pa.hold},_={on:!0,strength:.3,strengthDark:.16,press:1,size:.9,sizeMin:36,sizeMax:180,rise:.24,riseBounce:.2,fade:.42},Qt={press:{omega:16,zeta:.6},hoverX:{omega:17,zeta:.42},hoverY:{omega:12,zeta:.34},dropletOut:{omega:5,zeta:.72},dropletIn:{omega:13,zeta:.7},budBody:{omega:9,zeta:.6},budOut:{omega:10.8,zeta:.75},budIn:{omega:31.46,zeta:1},slide:{omega:14,zeta:.75},drag:{omega:40,zeta:.999}},te={on:!0,smallUntil:72,smallReach:4,smallReachPerPx:.15,reach:3,reachPerPx:.04,reachMax:10,resistance:.55,follow:.18,followPerPx:5e-4,release:.5,releaseBounce:.42,stretch:.5,stretchPerSpeed:7e-5,stretchPerDrift:5e-5,smallStretchMax:.2,stretchMax:.12,driftIn:12,driftOut:10},ze={on:!0,reach:1.2,reachMin:2,reachMax:6,light:.07,lightFade:1};function Ln(l){return ze.on?Math.min(Math.max(ze.reach*l,ze.reachMin),Math.max(ze.reachMin,ze.reachMax)):0}var pt=new WeakSet;function Oa(l,t,o=.55){return t>0?Math.sign(l)*t*(1-1/(Math.abs(l)*o/t+1)):0}var xt=(l,t,o)=>l+(t-l)*o,U=(l,t=0,o=1)=>Math.max(t,Math.min(o,l)),Gt=(l,t,o)=>{let E=U((o-l)/(t-l));return E*E*(3-2*E)},Ha=(l,t,o)=>[xt(l[0],t[0],o),xt(l[1],t[1],o),xt(l[2],t[2],o)];var Nt=120,Ua=["uDrops[0]","uDrops[1]","uDrops[2]","uDrops[3]"],kn=`#version 300 es
+in vec2 a;
+void main() { gl_Position = vec4(a, 0.0, 1.0); }
+`,Bn=`#version 300 es
+precision highp float;
+uniform sampler2D uWas, uNext;
+uniform vec4 uMix;
+out vec4 o;
+void main() {
+  vec2 st = gl_FragCoord.xy / vec2(textureSize(uNext, 0)) + uMix.xy;
+  o = mix(textureLod(uWas, st, 0.0), texelFetch(uNext, ivec2(gl_FragCoord.xy), 0), uMix.z);
+}
+`,Cn=`#version 300 es
+precision highp float;
+uniform vec2 uSize, uCenter, uHalf, uLightDir, uRoom;
+uniform float uUnit, uDevicePx, uRadius, uBevel, uBodyX, uBand, uFieldRadius;
+// The body's four corners, where they differ (GlassLens.corners): top left, top right, bottom
+// right, bottom left. uCorners is their radius, uFieldCorners the radius the bend follows at each
+// (as uRadius and uFieldRadius, which all four equal on every other glass).
+uniform vec4 uCorners, uFieldCorners;
+uniform vec3 uDrop;
+// More droplets (GlassLens.droplets), four at most: centre, radius, bridge softness.
+uniform vec4 uDrops[4];
+uniform float uDropCount;
+uniform vec4 uBlob;
+uniform vec2 uBlobShape, uBlobNeck, uBlobFade;
+uniform float uRim, uCaustic, uInner, uTopRefl, uTopBase, uRimWidth, uFresnel;
+uniform float uShadow, uShadowSoft, uShadowOffset, uShadowFlush;
+uniform float uLightMix, uEdgeClear;
+uniform vec3 uSurface, uColor, uBorder;
+uniform float uBorderWidth, uBorderAlpha;
+// An outline (GlassLens.outline): its colour and opacity, and its width.
+uniform vec4 uOutline;
+uniform float uOutlineWidth;
+uniform sampler2D uBack, uFront;
+uniform float uTextured, uRefract, uMag, uDisp, uBlurCenter, uBlurEdge, uBlurShift, uFrost, uFrostBlur, uFrostMix;
+uniform float uFrostEdge, uSaturation, uBendCurve, uEdgeBand;
+uniform vec2 uRadial;
+uniform vec4 uBezel;
+uniform float uBezelShine;
+uniform vec4 uGlow;
+uniform vec2 uGlowHalo;
+uniform float uGlowBlob;
+uniform vec4 uLight;
+uniform vec4 uBlobMat;
+uniform vec4 uBlobLine;
+uniform vec4 uBlobLook;
+// The frost of large glass, worked out beforehand at a fraction of the size (FROST_PASS in the
+// engine). uFrostPass.x: 0 = no such picture, the frost is worked out here as ever; 1 = this draw
+// is that picture; 2 = this draw reads it. Then how many pixels one of its texels covers each
+// way, and 1 / (that x the picture's size), to find a pixel in it.
+uniform sampler2D uFrostPic;
+uniform vec4 uFrostPass;
+// How many halvings smaller the picture of the page was painted (BACK_SKIP in the engine): its
+// mip levels are read that many lower.
+uniform float uBackSkip;
+uniform float uCssPx;
+uniform sampler2D uAround;
+uniform vec4 uAroundBox;
+uniform float uAroundScale, uReach;
+uniform vec4 uMirror, uSeen;
+uniform vec2 uBounce;
+uniform float uFall, uSoft;
+uniform vec2 uUnder;
+// The glass this one melts into (COHESION), up to four, in this glass's design units. uNear: centre
+// (from the lens centre) and half size. uNearShape: corner radius, the radius its bend follows (as
+// uFieldRadius), the bridge's softness, bevel. What the two share across the bridge: uNearTint
+// (tint colour and how much of it covers clear glass, or the colour of tinted glass), uNearLine
+// (rim line colour and opacity), uNearLook (bend, 1 = clear, rim line width, cursor light angle),
+// uNearShade (shadow, its softness and offset, its design unit in this glass's), uNearMirror (as
+// uMirror.z, uReach and uSoft, and how much it mirrors, \xD7 this glass's) and the light of a press,
+// uNearGlow and uNearLight (as uGlow and uLight).
+// uNearPair: 1 = that glass's canvas lies over this one's; how joined the two are (0 = apart, 1 =
+// the bridge between them has some body: the light of a press on either fills both).
+uniform float uNearCount;
+uniform vec4 uNear[4], uNearShape[4], uNearTint[4], uNearLine[4], uNearLook[4], uNearShade[4], uNearMirror[4], uNearGlow[4], uNearLight[4];
+uniform vec2 uNearPair[4];
+// How far the light of a press runs into the glass it reaches before it has faded (\xD7 its half height).
+uniform float uNearFade;
+out vec4 outColor;
+
+// design units -> texture uv (textures are uploaded flipped: top row at v = 1)
+vec2 toUv(vec2 d) {
+  vec2 q = d * uUnit;
+  return clamp(vec2(q.x / uSize.x, 1.0 - q.y / uSize.y), vec2(0.0005), vec2(0.9995));
+}
+vec3 backdrop(vec2 st, float lod) {
+  vec4 c = textureLod(uBack, st, max(lod - uBackSkip, 0.0));
+  return c.rgb + (1.0 - c.a) * uSurface;
+}
+// What surrounds the glass (GlassLens.reflection), at a point of the canvas in design units and
+// blurred over spread. Where the picture is empty, or there is none, it is the surface colour.
+vec3 around(vec2 d, float spread) {
+  vec2 st = clamp((d - uAroundBox.xy) / uAroundBox.zw, vec2(0.002), vec2(0.998));
+  vec4 c = textureLod(uAround, vec2(st.x, 1.0 - st.y), log2(max(spread * uAroundScale, 1.0)));
+  return c.rgb + (1.0 - c.a) * uSurface;
+}
+// Frosted glass: the backdrop under a gaussian blur of deviation sigma (design units),
+// gathered from 32 taps on a golden-angle spiral out to 2.5 deviations. Each tap reads a
+// mip about as wide as the gap between taps, so the frost stays smooth while the backdrop moves.
+vec3 frosted(vec2 p, float sigma) {
+  float lod = max(log2(sigma * 0.8 * uUnit) - 0.5, 0.0);
+  vec3 sum = vec3(0.0);
+  float total = 0.0;
+  for (int i = 0; i < 32; i++) {
+    float f = float(i) + 0.5;
+    float r = sqrt(f / 32.0) * 2.5 * sigma;
+    float a = f * 2.39996323;
+    float w = exp(-0.5 * r * r / (sigma * sigma));
+    sum += backdrop(toUv(p + r * vec2(cos(a), sin(a))), lod) * w;
+    total += w;
+  }
+  return sum / total;
+}
+// The sharp bend: the backdrop at p pushed by bend, its colours split slightly.
+vec3 bent(vec2 p, vec2 bend, float split, float lod) {
+  return vec3(
+    backdrop(toUv(p + bend * (1.0 + split)), lod).r,
+    backdrop(toUv(p + bend), lod).g,
+    backdrop(toUv(p + bend * (1.0 - split)), lod).b);
+}
+float roundRect(vec2 p, vec2 b, float r) {
+  vec2 q = abs(p) - b + r;
+  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+}
+// The body: a rounded box with a radius of its own in each corner. (The four distances agree
+// where the quadrants meet: away from a corner, a rounded box does not depend on its radius.)
+float bodyRect(vec2 p, vec4 r) {
+  return roundRect(p, uHalf, p.x < 0.0 ? (p.y < 0.0 ? r.x : r.w) : (p.y < 0.0 ? r.y : r.z));
+}
+float melt(float a, float b, float k) {
+  float h = clamp(0.5 + 0.5 * (a - b) / k, 0.0, 1.0);
+  return mix(a, b, h) - k * h * (1.0 - h);
+}
+// The glass shape: a pill body, smoothly unioned with a separating droplet.
+float bodyShape(vec2 p) {
+  float body = bodyRect(p - vec2(uBodyX, 0.0), uCorners);
+  if (uDrop.y > 0.0) {
+    float d = length(p - vec2(uDrop.x, 0.0)) - uDrop.y;
+    float k = max(uDrop.z, 1e-3);
+    float h = clamp(0.5 + 0.5 * (d - body) / k, 0.0, 1.0);
+    body = mix(d, body, h) - k * h * (1.0 - h);
+  }
+  // A row of droplets: each melts into the body and the droplets before it, so they leave as a chain.
+  for (int i = 0; i < 4; i++) {
+    if (float(i) >= uDropCount) break;
+    body = melt(length(p - uDrops[i].xy) - uDrops[i].z, body, max(uDrops[i].w, 1e-3));
+  }
+  return body;
+}
+// ...and with the optional second box (uBlobShape.y = its bridge softness, 0 = none).
+float blobSoft(vec2 p) {
+  float k = uBlobShape.y;
+  if (uBlobNeck.y > 0.0) {
+    float n = (p.x - uBlobNeck.x) / uBlobNeck.y;
+    // A peaked falloff: as the softness drops, the bridge thins into a thread before it breaks.
+    k *= exp(0.2 - sqrt(n * n + 0.04));
+  }
+  // On a small body the bridge belongs to the side that faces the second box: towards the far
+  // edge the softness fades out (uBlobFade: how much, and how far in), or it raises a ridge there.
+  if (uBlobFade.x > 0.0) {
+    float back = smoothstep(-uHalf.y, -uHalf.y + 2.0 * uHalf.y * max(uBlobFade.y, 0.01), p.y * sign(uBlob.y));
+    k *= mix(1.0, back, uBlobFade.x);
+  }
+  return max(k, 1e-3);
+}
+// The glass's own shape: the body, its droplet and its blob.
+float selfShape(vec2 p) {
+  float s = bodyShape(p);
+  if (uBlobShape.y <= 0.0) return s;
+  return melt(roundRect(p - uBlob.xy, uBlob.zw, uBlobShape.x), s, blobSoft(p));
+}
+// A glass this one melts into (COHESION): a rounded box.
+float nearBox(int i, vec2 p) {
+  return roundRect(p - uNear[i].xy, uNear[i].zw, uNearShape[i].x);
+}
+// The shape: its own, melted into every glass within reach.
+float shape(vec2 p) {
+  float s = selfShape(p);
+  for (int i = 0; i < 4; i++) {
+    if (float(i) >= uNearCount) break;
+    s = melt(nearBox(i, p), s, max(uNearShape[i].z, 1e-3));
+  }
+  return s;
+}
+// What casts the drop shadow: the body alone once a blob has a glass of its own.
+float caster(vec2 p) {
+  return uBlobShape.y > 0.0 && uBlobLine.z > 0.5 ? bodyShape(p) : shape(p);
+}
+// The body with corners at least as round as the bend is deep (see uBand in main).
+float field(vec2 p) {
+  float f = bodyRect(p - vec2(uBodyX, 0.0), uFieldCorners);
+  if (uBlobShape.y > 0.0) f = melt(roundRect(p - uBlob.xy, uBlob.zw, uBlobShape.x), f, blobSoft(p));
+  for (int i = 0; i < 4; i++) {
+    if (float(i) >= uNearCount) break;
+    f = melt(roundRect(p - uNear[i].xy, uNear[i].zw, uNearShape[i].y), f, max(uNearShape[i].z, 1e-3));
+  }
+  return f;
+}
+// The reference darkens linear colour; on sRGB values the same factor is k^(1/2.2).
+float dim(float k) { return pow(clamp(k, 0.0, 1.0), 1.0 / 2.2); }
+vec3 dim(vec3 k) { return pow(clamp(k, 0.0, 1.0), vec3(1.0 / 2.2)); }
+float height(vec2 p, float bevel) {
+  float t = pow(clamp(-shape(p) / bevel, 0.0, 1.0), 1.0 / 1.4);
+  return sqrt(1.0 - (1.0 - t) * (1.0 - t));
+}
+// Radial bend (the SVG card's): towards the centre, strongest at the rim, fading over the
+// half size. uRadial is the full bend per axis (design units); uEdgeBand / 0.35 = bendDepth.
+float radialRatio(float d) {
+  return clamp(1.0 - abs(d) / (min(uHalf.x, uHalf.y) * uEdgeBand / 0.35), 0.0, 1.0);
+}
+// d = shape(q): the caller has it already.
+vec2 radialBend(vec2 q, float d) {
+  vec2 c = q - vec2(uBodyX, 0.0);
+  float k = pow(radialRatio(d), uBendCurve) * smoothstep(1.5 * uCssPx, -0.5 * uCssPx, d);
+  return -c / max(length(c), 1e-4) * k * uRadial;
+}
+// Frost after the bend: every tap is bent on its own, and taps outside the glass are left
+// out (the SVG filter saw nothing beyond the card), so the rim keeps its colour.
+vec3 frostedRadial(vec2 q, float dq, float sigma) {
+  float lod = max(log2(sigma * 0.8 * uUnit) - 0.5, 0.0);
+  vec3 sum = vec3(0.0);
+  float total = 0.0;
+  for (int i = 0; i < 32; i++) {
+    float f = float(i) + 0.5;
+    float r = sqrt(f / 32.0) * 2.5 * sigma;
+    float a = f * 2.39996323;
+    vec2 t = q + r * vec2(cos(a), sin(a));
+    // One shape per tap: it masks the tap and bends it.
+    float dt = shape(t);
+    float w = exp(-0.5 * r * r / (sigma * sigma)) * step(dt, 0.0);
+    sum += backdrop(toUv(uCenter + t + radialBend(t, dt)), lod) * w;
+    total += w;
+  }
+  return total > 1e-4 ? sum / total : backdrop(toUv(uCenter + q + radialBend(q, dq)), lod);
+}
+// How much of the frost this deep in the glass is read from the picture (0 = worked out here).
+// Within four of the picture's texels of the rim it is worked out in full: it changes too fast
+// there for a smaller picture. The picture fades in over the inner half of that band.
+float frostDeep(float d) {
+  if (uFrostPass.x < 1.5) return 0.0;
+  float band = 4.0 * uFrostPass.y * uDevicePx;
+  return 1.0 - smoothstep(-band, -0.5 * band, d);
+}
+vec3 frostPicture() {
+  return texture(uFrostPic, gl_FragCoord.xy * uFrostPass.zw).rgb;
+}
+
+void main() {
+  // The frost's own pass draws one texel for every uFrostPass.y pixels each way, and a little
+  // past the rim, so that a pixel on the rim finds its neighbours in the picture.
+  bool pre = uFrostPass.x > 0.5 && uFrostPass.x < 1.5;
+  vec2 fc = pre ? gl_FragCoord.xy * uFrostPass.y : gl_FragCoord.xy;
+  float frostReach = pre ? 1.0 + 2.0 * uFrostPass.y * uDevicePx : 1.0;
+  vec2 px = vec2(fc.x, uSize.y - fc.y);
+  vec2 local = px / uUnit - uCenter;
+  float dist = shape(local);
+
+  // Melted into other glass (COHESION), both canvases draw one body: each its own side of the line
+  // where the two glasses are as near (side: how much nearer the nearest neighbour is here). What
+  // the look depends on is shared across the bridge: a neighbour takes r / (1 + \u03A3 r) of it, none
+  // deep in this glass, half on that line, all of it deep in its own glass. Both canvases work out
+  // the same values on the line, so it does not show. Without neighbours, each is this glass's own.
+  float side = -1.0;
+  float share = 1.0;
+  float mine = dist;
+  float nearTotal = 1.0;
+  float nearT[4] = float[4](0.0, 0.0, 0.0, 0.0);
+  float nearD[4] = float[4](0.0, 0.0, 0.0, 0.0);
+  float scale = 1.0;
+  float bevel = uBevel;
+  float refract = uRefract;
+  float blurShift = uBlurShift;
+  float shadowAmount = uShadow;
+  float shadowSoft = uShadowSoft;
+  float shadowOffset = uShadowOffset;
+  float ny = local.y / uHalf.y;
+  float nx = (local.x - uBodyX) / uHalf.x;
+  float ly = local.y;
+  vec2 lightDir = uLightDir;
+  vec3 lineColor = uBorder;
+  float lineAlpha = step(1e-4, uBorderWidth) * uBorderAlpha;
+  float lineWidth = uBorderWidth;
+  vec3 mirrorShape = vec3(uMirror.z, uReach, uSoft);
+  float glowNear = 0.0;
+  float lightNear = 0.0;
+  float ownLight = 1.0;
+  if (uNearCount > 0.0) {
+    mine = selfShape(local);
+    float nearest = 1e9;
+    float sumScale = 1.0;
+    float sumBevel = uBevel;
+    float sumRefract = uRefract;
+    vec3 sumShadow = vec3(uShadow, uShadowSoft, uShadowOffset);
+    vec3 sumPlace = vec3(ny, nx, ly);
+    vec2 sumDir = uLightDir;
+    vec3 sumLine = uBorder * lineAlpha;
+    float sumAlpha = lineAlpha;
+    float sumWidth = uBorderWidth * lineAlpha;
+    vec3 sumMirror = mirrorShape;
+    float apartAll = 0.0;
+    float glowJoined = 0.0;
+    float lightJoined = 0.0;
+    for (int i = 0; i < 4; i++) {
+      if (float(i) >= uNearCount) break;
+      float d = nearBox(i, local);
+      nearD[i] = d;
+      nearest = min(nearest, d);
+      // How far this point has gone over to the neighbour: 0 to 1 across the bridge's softness.
+      float t = clamp(0.5 + (mine - d) / max(uNearShape[i].z, 1e-3), 0.0, 1.0);
+      nearT[i] = t;
+      float r = t / max(1.0 - t, 1e-4);
+      nearTotal += r;
+      vec4 n = uNear[i];
+      sumScale += r * uNearShade[i].w;
+      sumBevel += r * uNearShape[i].w;
+      sumRefract += r * uNearLook[i].x;
+      sumShadow += r * uNearShade[i].xyz;
+      sumPlace += r * vec3((local.y - n.y) / n.w, (local.x - n.x) / n.z, local.y - n.y);
+      sumDir += r * vec2(cos(uNearLook[i].w), sin(uNearLook[i].w));
+      float a = uNearLine[i].w;
+      sumLine += r * a * uNearLine[i].rgb;
+      sumAlpha += r * a;
+      sumWidth += r * a * uNearLook[i].z;
+      sumMirror += r * uNearMirror[i].xyz;
+      // The light of a press on either glass: shared like the rest while they are apart, and all of
+      // it everywhere once they are joined, so it runs on through the whole body.
+      // ...fading as it goes deeper into this glass from the line between them, as a reflection would.
+      float join = uNearPair[i].y * exp(-max(d - mine, 0.0) / max(uHalf.y * uNearFade, 0.5));
+      float apart = r * (1.0 - join);
+      apartAll += apart;
+      vec2 gd = (local - uNearGlow[i].xy) / max(uNearGlow[i].z, 1.0);
+      float glow = uNearGlow[i].w * exp(-dot(gd, gd));
+      float light = uNearLight[i].w * max(1.0 - length(local - uNearLight[i].xy) / max(uNearLight[i].z, 1e-3), 0.0);
+      glowNear += apart * glow;
+      lightNear += apart * light;
+      glowJoined += join * glow;
+      lightJoined += join * light;
+    }
+    side = mine - nearest;
+    share = clamp(0.5 - side / (4.0 * uDevicePx), 0.0, 1.0);
+    // Lengths built into the look (in design units) follow the shared design unit.
+    scale = sumScale / nearTotal;
+    bevel = sumBevel / nearTotal;
+    refract = sumRefract / nearTotal;
+    blurShift = uBlurShift + log2(max(scale, 1e-3));
+    shadowAmount = sumShadow.x / nearTotal;
+    shadowSoft = sumShadow.y / nearTotal;
+    shadowOffset = sumShadow.z / nearTotal;
+    ny = sumPlace.x / nearTotal;
+    nx = sumPlace.y / nearTotal;
+    ly = sumPlace.z / nearTotal;
+    if (dot(sumDir, sumDir) > 1e-6) lightDir = normalize(sumDir);
+    lineAlpha = sumAlpha / nearTotal;
+    if (sumAlpha > 1e-4) {
+      lineColor = sumLine / sumAlpha;
+      lineWidth = sumWidth / sumAlpha;
+    }
+    mirrorShape = sumMirror / nearTotal;
+    glowNear = glowNear / nearTotal + glowJoined;
+    lightNear = lightNear / nearTotal + lightJoined;
+    ownLight = 1.0 - apartAll / nearTotal;
+  }
+
+  // Drop shadow: tight + ambient, kept near the glass, faded before the canvas edge.
+  float vFade = smoothstep(-0.1, 0.9, ny) * 0.92 + 0.08;
+  // (uShadowFlush: the shadow is whole from the edge on, with no lighter band between it and the glass.)
+  float outside = mix(smoothstep(-4.0 * scale, 14.0 * scale, dist), 1.0, uShadowFlush);
+  float near = 1.0 - smoothstep(-6.0 * scale, shadowSoft, caster(local - vec2(0.0, shadowOffset)));
+  float far = 1.0 - smoothstep(-10.0 * scale, shadowSoft * 1.5, caster(local - vec2(0.0, shadowOffset * 1.6)));
+  // (uRoom: what the canvas keeps at its sides and top for the glass alone. The shadow ends before it.)
+  float border = min(min(px.x - uRoom.x, px.y - uRoom.y), min(uSize.x - px.x - uRoom.x, uSize.y - px.y));
+  float sh = clamp((near + far) * shadowAmount * vFade * outside, 0.0, 0.85) * smoothstep(0.0, 14.0, border);
+  // One glass over the other, the upper one's shadow falls across the line between the two, onto
+  // the lower one's side, and the shared place (ny) there says "above my middle: no shadow": the
+  // shadow would stop at the line. So stacked glasses each cast their own shadow whole, on both
+  // sides of the line, as two that have not melted do (see share below). stacked: 0 for glasses
+  // side by side, where nothing of this is done, to 1 for one right over the other.
+  float stacked = 0.0;
+  if (uNearCount > 0.0) {
+    for (int i = 0; i < 4; i++) {
+      if (float(i) >= uNearCount) break;
+      vec4 n = uNear[i];
+      float gapX = abs(n.x - uBodyX) - uHalf.x - n.z;
+      float gapY = abs(n.y) - uHalf.y - n.w;
+      stacked = max(stacked, smoothstep(0.0, 1.0, (gapY - gapX) / max(min(uHalf.y, n.w), 1e-3)));
+    }
+    if (stacked > 0.0) {
+      bool alone = uBlobShape.y > 0.0 && uBlobLine.z > 0.5;
+      vec2 nearAt = local - vec2(0.0, uShadowOffset);
+      vec2 farAt = local - vec2(0.0, uShadowOffset * 1.6);
+      float ownNear = 1.0 - smoothstep(-6.0, uShadowSoft, alone ? bodyShape(nearAt) : selfShape(nearAt));
+      float ownFar = 1.0 - smoothstep(-10.0, uShadowSoft * 1.5, alone ? bodyShape(farAt) : selfShape(farAt));
+      float ownFade = smoothstep(-0.1, 0.9, local.y / uHalf.y) * 0.92 + 0.08;
+      float ownOutside = mix(smoothstep(-4.0, 14.0, mine), 1.0, uShadowFlush);
+      float own = clamp((ownNear + ownFar) * uShadow * ownFade * ownOutside, 0.0, 0.85) * smoothstep(0.0, 14.0, border);
+      sh = mix(sh, own, stacked);
+    }
+  }
+  vec4 outsideCol = vec4(0.0, 0.0, 0.0, 1.0 - dim(1.0 - sh));
+
+  // Glow (see below): its strength here. It stays inside the glass unless a halo is asked for
+  // (uGlowHalo: 1 = around the body, 2 = around the blob; and how much).
+  float glowAt = 0.0;
+  if (uGlow.w > 0.0) {
+    vec2 gd = (local - uGlow.xy) / max(uGlow.z, 1.0);
+    glowAt = uGlow.w * exp(-dot(gd, gd));
+    if (uGlowHalo.x > 0.5) {
+      // Past that edge it brightens the page the same way: the page's own colour at its
+      // brightest, laid over just thick enough to lift the surface colour to L^(1 / (1 + halo)).
+      float edgeDist = uGlowHalo.x > 1.5 ? roundRect(local - uBlob.xy, uBlob.zw, uBlobShape.x) : bodyRect(local - vec2(uBodyX, 0.0), uCorners);
+      float halo = glowAt * uGlowHalo.y * exp(-max(edgeDist, 0.0) / 28.0) * smoothstep(0.0, 14.0, border);
+      float pageL = max(dot(uSurface, vec3(0.2126, 0.7152, 0.0722)), 1e-4);
+      float pageMax = max(max(uSurface.r, uSurface.g), uSurface.b);
+      float cover = clamp((pow(pageL, 1.0 / (1.0 + halo)) / pageL - 1.0) * pageMax / max(1.0 - pageMax, 1e-3), 0.0, 1.0);
+      outsideCol = vec4(uSurface / max(pageMax, 1e-3) * cover, cover + outsideCol.a * (1.0 - cover));
+    }
+  }
+
+  // Outside the glass the shadow (and the halo) is the whole pixel: about half of every canvas
+  // stops here, before the bevel, the bend and the light are worked out.
+  float aa = max(fwidth(dist), 1e-4);
+  float mask = 1.0 - smoothstep(-aa, aa, dist);
+  // Past the line, the neighbour's own canvas draws the body: here only this glass's share of the
+  // shadow the two cast together. Along the line the two canvases cross-fade over a few px: the
+  // one beneath draws its glass a little past the line, and the one above fades in over it, so
+  // what little the two pictures differ by (each blurs its own picture of the page) does not show
+  // as a line. cover: how much of the glass this canvas draws here.
+  float cover = 1.0;
+  if (uNearCount > 0.0) {
+    // (Stacked, each casts its own shadow on both sides: see stacked above.)
+    outsideCol *= stacked > 0.0 ? mix(share, 1.0, stacked) : share;
+    float fade = 4.0 * uCssPx;
+    for (int i = 0; i < 4; i++) {
+      if (float(i) >= uNearCount) break;
+      float s = mine - nearD[i];
+      if (uNearPair[i].x > 0.5) cover *= step(s, fade + 2.0 * uDevicePx);
+      else cover *= smoothstep(fade, -fade, s);
+    }
+    if (cover <= 0.0 && !pre) {
+      outColor = outsideCol * (1.0 - mask);
+      return;
+    }
+  }
+  if (mask <= 0.0 && !pre) {
+    outColor = outsideCol;
+    return;
+  }
+
+  // The lighting belongs to the body. A melted blob takes none of it (no reflection, inner
+  // shading, rim light or caustic): its face stays flat, and the light fades out where it begins.
+  float lit = 1.0;
+  if (uBlobShape.y > 0.0) lit = 1.0 - smoothstep(-2.0, 8.0, bodyRect(local - vec2(uBodyX, 0.0), uCorners));
+  // A blob with a glass of its own: its tint, frost and bend take over where the light leaves.
+  float own = (1.0 - lit) * uBlobLine.z;
+  float frostCover = mix(uFrost, uBlobMat.x, own);
+  float frostBlur = mix(uFrostBlur, uBlobMat.y, own);
+  float bendCurve = mix(uBendCurve, uBlobMat.z, own);
+  float edgeBand = mix(uEdgeBand, uBlobMat.w, own);
+
+  // Surface normal from the bevel height field.
+  float e = 1.25 * scale;
+  float h = height(local, bevel);
+  vec2 grad = vec2(height(local + vec2(e, 0.0), bevel) - h, height(local + vec2(0.0, e), bevel) - h) / e;
+  vec3 normal = normalize(vec3(-grad * 42.0 * scale, 1.0));
+  float depth = clamp(1.0 - h, 0.0, 1.0);
+  float edge = 1.0 - smoothstep(0.0, bevel * edgeBand, -dist);
+  vec2 dir = normalize(vec2(shape(local + vec2(e, 0.0)) - dist, shape(local + vec2(0.0, e)) - dist) + 1e-6);
+
+  vec3 glass;
+  if (uTextured > 0.5 && uBezel.x > 0.0) {
+    // Bezel bend (Glisse's optics, MIT). uBezel: the bevel's width, the pull at the very edge
+    // (design units), the zoom, and how far apart the colours are read along the pull.
+    // The way in from the rim turns smoothly round each corner: that of a shape whose corners
+    // are at least as round as the bevel is wide (the field; see uFieldRadius).
+    float fd = field(local);
+    vec2 way = normalize(vec2(field(local + vec2(e, 0.0)) - fd, field(local + vec2(0.0, e)) - fd) + 1e-6);
+    float x = clamp(-dist / uBezel.x, 0.0, 1.0);
+    float pull = uBezel.y * (1.0 - sqrt((2.0 - x) * x));
+    vec2 middle = uCenter + vec2(uBodyX, 0.0);
+    vec2 base = middle + (local - vec2(uBodyX, 0.0)) / uBezel.z - way * pull;
+    vec2 spread = way * pull * uBezel.w;
+    // (Read apart by under a fifth of a device px, the colours are one reading.)
+    bool split = dot(spread, spread) * uUnit * uUnit >= 0.04;
+    if (frostBlur > 0.0 && dist < frostReach) {
+      // Frosted: each colour gathers its own patch, where the weight of its readings lies.
+      // (Deep in large glass it is read from the frost's own picture, as on every other bend.)
+      float deep = frostDeep(dist);
+      vec3 frost = deep > 0.0 ? frostPicture() : vec3(0.0);
+      if (deep < 1.0) {
+        vec3 here = split
+          ? vec3(frosted(base + spread * 0.7778, frostBlur).r, frosted(base, frostBlur).g, frosted(base - spread * 0.7778, frostBlur).b)
+          : frosted(base, frostBlur);
+        frost = mix(here, frost, deep);
+      }
+      if (pre) {
+        outColor = vec4(frost, 1.0);
+        return;
+      }
+      glass = frost;
+    } else if (split) {
+      // Seven readings along the bend: red weighted to the far end, blue to the near, green
+      // between, each as soft as the readings are apart, so the colours run into each other.
+      float wide = max(log2(max(length(spread) * uUnit / 3.0, 1.0)), 0.0);
+      vec3 a = backdrop(toUv(base + spread), wide);
+      vec3 b = backdrop(toUv(base + spread * 0.6667), wide);
+      vec3 c = backdrop(toUv(base + spread * 0.3333), wide);
+      vec3 d = backdrop(toUv(base), wide);
+      vec3 f = backdrop(toUv(base - spread * 0.3333), wide);
+      vec3 g = backdrop(toUv(base - spread * 0.6667), wide);
+      vec3 k = backdrop(toUv(base - spread), wide);
+      glass = vec3(
+        (a.r + b.r * 0.6667 + c.r * 0.3333) * 0.5,
+        (b.g * 0.3333 + c.g * 0.6667 + d.g + f.g * 0.6667 + g.g * 0.3333) / 3.0,
+        (f.b * 0.3333 + g.b * 0.6667 + k.b) * 0.5);
+    } else {
+      glass = backdrop(toUv(base), 0.0);
+    }
+    if (uSaturation != 1.0) glass = max(mix(vec3(dot(glass, vec3(0.2126, 0.7152, 0.0722))), glass, uSaturation), 0.0);
+  } else if (uTextured > 0.5 && (uRadial.x > 0.0 || uRadial.y > 0.0)) {
+    // Radial bend, then frost: the old SVG card's rim.
+    float ratio = radialRatio(dist);
+    float sharpLod = max(uBlurShift, 0.0);
+    if (uFrostBlur > 0.0 && dist < frostReach) {
+      float deep = frostDeep(dist);
+      vec3 frost = deep > 0.0 ? frostPicture() : vec3(0.0);
+      if (deep < 1.0) frost = mix(frostedRadial(local, dist, uFrostBlur * mix(1.0, uFrostEdge, pow(ratio, 1.3))), frost, deep);
+      if (pre) {
+        outColor = vec4(frost, 1.0);
+        return;
+      }
+      glass = uFrostMix < 1.0 ? mix(bent(uCenter + local, radialBend(local, dist), uDisp * 0.35, sharpLod), frost, uFrostMix) : frost;
+    } else {
+      glass = bent(uCenter + local, radialBend(local, dist), uDisp * 0.35, sharpLod);
+    }
+    if (uSaturation != 1.0) glass = max(mix(vec3(dot(glass, vec3(0.2126, 0.7152, 0.0722))), glass, uSaturation), 0.0);
+  } else if (uTextured > 0.5) {
+    // Refraction: magnify the middle, bend inwards at the rim, split colours slightly.
+    // A lens with square corners (uBand > 0) bends deeper than its corner radius. The
+    // bend then follows a shape whose corners are at least that round: on the real
+    // shape its direction would break along the diagonals. Mask and light keep the real shape.
+    float bendEdge = edge;
+    vec2 bendDir = dir;
+    if (uBand > 0.0) {
+      float fd = field(local);
+      bendDir = normalize(vec2(field(local + vec2(e, 0.0)) - fd, field(local + vec2(0.0, e)) - fd) + 1e-6);
+      bendEdge = 1.0 - smoothstep(0.0, uBand, -fd);
+    }
+    vec2 magnified = local / (uMag * h + 1.0);
+    vec2 bend = -bendDir * refract * pow(bendEdge, bendCurve);
+    float split = uDisp * 0.35 * (1.0 - own);
+    float lod = max(mix(uBlurCenter, uBlurEdge, pow(bendEdge, 1.3)) + blurShift, 0.0);
+    vec2 at = uCenter + magnified;
+    if (frostBlur > 0.0 && dist < frostReach) {
+      // Frosted (inside the glass only: outside, nothing of it shows). The frost hides the
+      // colour split, so one bent point is enough; uFrostMix lets the sharp bend show through.
+      float deep = frostDeep(dist);
+      vec3 frost = deep > 0.0 ? frostPicture() : vec3(0.0);
+      if (deep < 1.0) frost = mix(frosted(at + bend, frostBlur * mix(1.0, uFrostEdge, pow(bendEdge, 1.3))), frost, deep);
+      if (pre) {
+        outColor = vec4(frost, 1.0);
+        return;
+      }
+      glass = uFrostMix < 1.0 ? mix(bent(at, bend, split, lod), frost, uFrostMix) : frost;
+    } else {
+      glass = bent(at, bend, split, lod);
+    }
+    // Vibrancy: what shows through, more (or less) saturated; a blob's own glass has its own.
+    float vivid = mix(uSaturation, uBlobLook.w, own);
+    if (vivid != 1.0) glass = max(mix(vec3(dot(glass, vec3(0.2126, 0.7152, 0.0722))), glass, vivid), 0.0);
+  } else {
+    // Tinted glass: its own colour in the middle, thinning towards the rim.
+    glass = mix(uSurface, uColor, 1.0 - edge * uEdgeClear);
+  }
+
+  // (The frost's own pass ends here: where there is no frost, its picture is empty.)
+  if (pre) {
+    outColor = vec4(0.0);
+    return;
+  }
+
+  // Top reflection.
+  float top = ((1.0 - smoothstep(-0.05, 0.75, ny)) * (1.0 - nx * 0.12) * uTopRefl * 0.6 + uTopBase) * lit;
+  vec3 topDim = dim(1.0 - vec3(1.0, 1.0, 0.72) * top);
+  glass *= topDim;
+  vec3 seenThrough = glass;
+
+  // Frosted resting state: a still lens is the flat highlight colour.
+  glass = mix(glass, mix(uColor, uBlobLook.rgb, own), frostCover * step(0.5, uTextured));
+  // Melted into a neighbour (COHESION), the glass turns into that one's tint or colour across the
+  // bridge. Clear glass beside tinted turns all the way by the line, for the tinted side cannot
+  // draw what lies behind: that one keeps its own look, and the clear side meets it there.
+  float mirrorShare = 1.0;
+  if (uNearCount > 0.0) {
+    vec3 sumLook = glass;
+    float sumW = 1.0;
+    float sumMirrors = 1.0;
+    for (int i = 0; i < 4; i++) {
+      if (float(i) >= uNearCount) break;
+      bool clearNear = uNearLook[i].y > 0.5;
+      float t = clearNear == (uTextured > 0.5) ? nearT[i] : (clearNear ? 0.0 : min(1.0, 2.0 * nearT[i]));
+      float w = t / max(1.0 - t, 1e-4);
+      vec3 look = clearNear ? mix(seenThrough, uNearTint[i].rgb, uNearTint[i].a) : mix(uSurface, uNearTint[i].rgb, 1.0 - edge * uEdgeClear) * topDim;
+      sumLook += w * look;
+      sumW += w;
+      sumMirrors += w * uNearMirror[i].w;
+    }
+    glass = sumLook / sumW;
+    // What it mirrors is shared the same way: towards tinted glass, which mirrors nothing, it fades
+    // out. Each canvas mirrors its own picture of the surroundings, so the mirror fades out across
+    // the bridge too, to nothing on the line: the middle of one body mirrors nothing anyway.
+    mirrorShare = sumMirrors / sumW;
+    for (int i = 0; i < 4; i++) {
+      if (float(i) >= uNearCount) break;
+      mirrorShare *= 1.0 - 4.0 * nearT[i] * (1.0 - nearT[i]);
+    }
+  }
+
+  // Inner shading: just inside the rim, a wide band on the left, a deep ring.
+  float up = clamp(-dir.y, 0.0, 1.0);
+  float right = clamp(dir.x, 0.0, 1.0);
+  float left = clamp(-dir.x, 0.0, 1.0);
+  float down = clamp(dir.y, 0.0, 1.0);
+  float inner = uInner * lit;
+  float innerBand = smoothstep(bevel * -0.19, bevel * -0.024, dist);
+  glass *= dim(1.0 - innerBand * (up + left * 0.6 + right * 0.3 + down * 0.15) * inner * 2.2);
+  float deepBand = smoothstep(bevel * -0.73, bevel * -0.13, dist);
+  glass *= dim(1.0 - deepBand * left * inner * 2.0);
+  float hx = (dist + bevel * 0.45) / (bevel * 0.26);
+  float ring = exp(-hx * hx);
+  glass *= dim(1.0 - ring * (right * 0.9 + up * 0.5 + left * 0.4 + down * 0.3) * inner * 1.5);
+
+  // Rim light + fresnel; leans a little towards the cursor when there is one.
+  float fresnel = pow(clamp(1.0 - normal.z, 0.0, 1.0), 6.0);
+  float rimW = max(uDevicePx * 1.1, scale) * uRimWidth;
+  float rimLine = 1.0 - smoothstep(0.0, rimW * 1.6, abs(dist + rimW * 1.8));
+  float fall = exp(-(ly / (30.0 * scale)) * (ly / (30.0 * scale)));
+  float studio = right * right * fall * 0.9 + down * down * 0.2 + left * left * 0.55;
+  float lightCos = dot(dir, lightDir);
+  float facing = clamp(lightCos, 0.0, 1.0);
+  float away = clamp(-lightCos, 0.0, 1.0);
+  float aimed = facing * facing * 0.9 + away * away * 0.55;
+  float lean = uLightMix * 0.4;
+  float rimDir = mix(studio, aimed, lean);
+  float front = mix(right, facing, lean);
+  float back = mix(left, away, lean);
+  // What this point of the glass mirrors. The bevel is a curved mirror: its very edge looks far
+  // out, the way the rim faces there, and the look shortens with depth, down to nothing at the
+  // band's inner end (uMirror.z). So a neighbour's picture is squeezed into the rim, deepest
+  // where it is nearest and thinner as the rim turns away from it: a crescent on a round glass,
+  // on a pill a band that tapers round the ends. Each point gathers a soft patch of the
+  // surroundings (uSoft wide) at three places along its look, so the picture has no hard edge.
+  // What the glass lies on is gathered the same way on the rim's inner side, as far in as the
+  // look goes out (no further than the glass's shorter half): the mirror shows what differs from
+  // that, so a picture the glass lies on is not taken for a neighbour. It counts once it differs
+  // from the page's surface by more than a neighbour's colour can reach in through those soft
+  // patches (uUnder: from where, and where in full): on a plain page it is the surface itself.
+  float into = clamp(-dist / mirrorShape.x, 0.0, 1.0);
+  float look = mirrorShape.y * (1.0 - into);
+  vec2 rimAt = uCenter + local - dir * dist;
+  vec2 across = vec2(-dir.y, dir.x) * mirrorShape.z * 0.7;
+  bool mirrors = uMirror.x + uMirror.y > 0.0 && into < 1.0;
+  float inside = min(uHalf.x, uHalf.y);
+  vec3 seen = vec3(0.0);
+  vec3 under = mirrors ? vec3(0.0) : uSurface;
+  for (int i = 0; i < 3; i++) {
+    float ahead = look * (0.4 + 0.3 * float(i));
+    vec2 at = rimAt + dir * ahead;
+    seen += (around(at, mirrorShape.z) * 0.4 + around(at + across, mirrorShape.z) * 0.3 + around(at - across, mirrorShape.z) * 0.3) * uSeen[i];
+    if (mirrors) {
+      vec2 below = rimAt - dir * min(ahead, inside);
+      under += (around(below, mirrorShape.z) * 0.4 + around(below + across, mirrorShape.z) * 0.3 + around(below - across, mirrorShape.z) * 0.3) * uSeen[i];
+    }
+  }
+  vec3 lies = abs(under - uSurface);
+  under = mix(uSurface, under, smoothstep(uUnder.x, uUnder.y, max(max(lies.r, lies.g), lies.b)));
+  // The light is white where it lands; the far side and the bottom are lit by what bounces back
+  // from the surroundings, and take their colour (white from anything dark or grey).
+  float seenMax = max(max(seen.r, seen.g), seen.b);
+  vec3 bounce = mix(vec3(1.0), seen / max(seenMax, 1e-3), smoothstep(0.08, 0.5, seenMax) * uBounce.y);
+  vec3 rimCol = mix(vec3(1.0), bounce, down * 0.6);
+  rimCol = mix(rimCol, bounce * uBounce.x, back * 0.85);
+  glass += rimCol * (rimLine * rimDir * uRim + fresnel * front * uFresnel * step(0.001, uRim)) * lit;
+
+  // Reflection: the rim mirrors what differs from what the glass lies on (the page's surface, or
+  // the picture under it). A neighbour of another colour shows on the rim that faces it; a darker
+  // one dims it a little. What lies under the glass itself shows through it and is mirrored
+  // nowhere: the tint covers the glass to its edge.
+  // (uMirror: on the line, in the band inside it, that band's depth, the dimming. uSeen.w: the gain.)
+  // much: how far what is seen differs from what is under; hue: that difference at full strength.
+  vec3 differs = (seen - under) * uSeen.w;
+  float much = max(max(abs(differs.r), abs(differs.g)), abs(differs.b));
+  vec3 hue = differs / max(much, 1e-4);
+  much = min(much, 1.0);
+  // On the rim it is the rim light's own line, no thicker; the band begins inside that line.
+  float band = pow(1.0 - into, uFall) * uMirror.y * smoothstep(0.0, rimW * 1.8, -dist);
+  float mirror = min(lit * max(rimLine * uMirror.x, band), 1.0) * much * mirrorShare;
+  // What it lacks of the colour under the glass is taken out of the glass; then the glass is
+  // lifted towards the neighbour's colour: dark glass mirrors it on any page.
+  glass *= 1.0 - max(-hue, 0.0) * mirror * uMirror.w;
+  glass += max(clamp(under + hue, 0.0, 1.0) - glass, 0.0) * mirror;
+
+  // Glow: light let in at one point, fading smoothly with distance. It brightens whatever glass
+  // is near, evenly from the middle to the rim, a melted blob included (the halo is above),
+  // unless the light is kept to the body (uGlowBlob: how much of it the blob takes).
+  // Melted, the light of a press on a neighbour runs on into this side of the bridge.
+  float glassL = max(dot(glass, vec3(0.2126, 0.7152, 0.0722)), 1e-4);
+  float glowHere = glowAt * mix(uGlowBlob, 1.0, lit);
+  if (uNearCount > 0.0) glowHere = glowHere * ownLight + glowNear;
+  glass *= pow(glassL, 1.0 / (1.0 + glowHere)) / glassL;
+
+  // Pointer light (LIGHT): white laid over the glass, strongest where the press landed and falling
+  // off evenly to nothing at its radius. (uLight: its centre, its radius, how white.)
+  float white = uLight.w > 0.0 ? uLight.w * max(1.0 - length(local - uLight.xy) / max(uLight.z, 1e-3), 0.0) : 0.0;
+  if (uNearCount > 0.0) white = white * ownLight + lightNear;
+  if (white > 0.0) glass = mix(glass, vec3(1.0), min(white, 1.0));
+
+  // Caustic: warm light gathering inside the bottom edge.
+  glass += vec3(1.0, 0.92, 0.86) * smoothstep(0.72, 0.98, depth) * down * uCaustic * lit;
+
+  // Bordered body (outline buttons): a flat line just inside the edge.
+  glass = mix(glass, lineColor, smoothstep(-lineWidth - aa, -lineWidth + aa, dist) * lineAlpha);
+  // An outline on the very edge, over that line: what is left of the line shows just inside it.
+  if (uOutlineWidth > 0.0) glass = mix(glass, uOutline.rgb, smoothstep(-uOutlineWidth - aa, -uOutlineWidth + aa, dist) * uOutline.a);
+  // The light on a bezel's rim (Glisse's, as iOS draws it): a line brightest at the very edge
+  // and gone 1.22px in, slightly bowed. A light from the upper left lights the left side and the
+  // top, its echo the right side and the bottom; it fades out over the corners between and is a
+  // little wider on the two it faces.
+  if (uBezelShine > 0.0) {
+    float toLight = abs(dir.x + dir.y);
+    float along = max(-dist, 0.0) / (1.22 * uCssPx * sqrt(max(1.0, toLight)));
+    if (along < 1.0) glass = mix(glass, vec3(1.0), uBezelShine * pow(min(1.0, toLight), 1.5) * (1.0 - pow(along, 1.5)));
+  }
+  // ...and the line of a blob with its own glass, in its own shade.
+  glass = mix(glass, vec3(uBlobLine.w), smoothstep(-uBlobLine.x - aa, -uBlobLine.x + aa, dist) * uBlobLine.y * own);
+  vec4 col = mix(outsideCol, vec4(clamp(glass, 0.0, 1.0), 1.0), mask * cover);
+  // Front layer (selected labels) sits on the frosted pill and fades as the lens clears.
+  vec4 fg = texture(uFront, gl_FragCoord.xy / uSize) * mask * cover * uFrost * step(0.5, uTextured);
+  outColor = fg + col * (1.0 - fg.a);
+}
+`;function Fn(){let l=document.createElement("canvas"),t=l.getContext("webgl2",{alpha:!0,premultipliedAlpha:!0,antialias:!1,depth:!1,stencil:!1});if(!t)return null;let o=(e,a)=>{let r=t.createShader(e);return r?(t.shaderSource(r,a),t.compileShader(r),r):null},E=o(t.VERTEX_SHADER,kn),x=o(t.FRAGMENT_SHADER,Cn),f=t.createProgram();if(!E||!x||!f)return null;if(t.attachShader(f,E),t.attachShader(f,x),t.linkProgram(f),!t.getProgramParameter(f,t.LINK_STATUS)){for(let e of[E,x])t.getShaderParameter(e,t.COMPILE_STATUS)||console.warn("[liquid-glass] shader failed to compile",t.getShaderInfoLog(e));return null}t.useProgram(f),t.bindBuffer(t.ARRAY_BUFFER,t.createBuffer()),t.bufferData(t.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),t.STATIC_DRAW);let w=t.getAttribLocation(f,"a");t.enableVertexAttribArray(w),t.vertexAttribPointer(w,2,t.FLOAT,!1,0,0);let A=()=>{let e=document.createElement("canvas");return{canvas:e,ctx:e.getContext("2d")}},N=e=>{t.texParameteri(t.TEXTURE_2D,t.TEXTURE_WRAP_S,t.CLAMP_TO_EDGE),t.texParameteri(t.TEXTURE_2D,t.TEXTURE_WRAP_T,t.CLAMP_TO_EDGE),t.texParameteri(t.TEXTURE_2D,t.TEXTURE_MAG_FILTER,t.LINEAR),t.texParameteri(t.TEXTURE_2D,t.TEXTURE_MIN_FILTER,e?t.LINEAR_MIPMAP_LINEAR:t.LINEAR)},X=e=>{let a=t.createTexture();return t.bindTexture(t.TEXTURE_2D,a),t.texImage2D(t.TEXTURE_2D,0,t.RGBA,1,1,0,t.RGBA,t.UNSIGNED_BYTE,new Uint8Array(4)),N(e),e&&t.generateMipmap(t.TEXTURE_2D),a},R=A(),W=(e,a,r,i)=>e.tex&&e.w===a&&e.h===r?(t.bindTexture(t.TEXTURE_2D,e.tex),!1):(e.tex&&t.deleteTexture(e.tex),e.tex=t.createTexture(),t.bindTexture(t.TEXTURE_2D,e.tex),N(i),t.texStorage2D(t.TEXTURE_2D,i?Math.floor(Math.log2(Math.max(a,r)))+1:1,t.RGBA8,a,r),e.w=a,e.h=r,!0),z=(e,a,r,i)=>{let d=a.width,u=a.height;if(W(e,d,u,r)&&(i=null),i&&R.ctx){let n=Math.min(d,Math.max(R.canvas.width,i.w)),b=Math.min(u,Math.max(R.canvas.height,i.h));(R.canvas.width!==n||R.canvas.height!==b)&&(R.canvas.width=n,R.canvas.height=b),i={x:Math.min(i.x,d-n),y:Math.min(i.y,u-b),w:n,h:b};let p=R.ctx;p.globalCompositeOperation="copy",p.imageSmoothingEnabled=!1,p.drawImage(a,i.x,i.y,i.w,i.h,0,0,i.w,i.h),t.texSubImage2D(t.TEXTURE_2D,0,i.x,u-i.y-i.h,t.RGBA,t.UNSIGNED_BYTE,R.canvas)}else i=null,t.texSubImage2D(t.TEXTURE_2D,0,0,0,t.RGBA,t.UNSIGNED_BYTE,a);return r&&t.generateMipmap(t.TEXTURE_2D),i??null},q=A(),Ae=A();if(!q.ctx||!Ae.ctx)return null;let Ge=12,ie=new Map,V=0,H=(e,a)=>{let r=A();return r.canvas.width=e,r.canvas.height=a,r},De=(e,a,r,i)=>{let d=`${e}x${a}|${r}x${i}`,u=ie.get(d);if(!u){if(ie.size>=Ge){let n="",b=1/0;for(let[M,k]of ie)k.used<b&&([n,b]=[M,k.used]);let p=ie.get(n);for(let M of p?[p.back,p.front]:[])M&&(M.canvas.width=M.canvas.height=0);ie.delete(n)}ie.set(d,u={back:H(e,a),front:null,used:0})}return r&&!u.front&&(u.front=H(r,i)),u.used=++V,u},ye={most:2},Ne=(e,a)=>{let r=e.refraction;if(!r||e.blob?.material||U(r.blurMix??1)<1)return 0;let i=Math.max(0,r.blur??0)*Math.min(1,Math.max(.05,e.tune?.frostEdge??1))*a;return i>0?U(Math.floor(Math.log2(i*.8)-.5),0,ye.most):0},le=new Map,K=A();if(!K.ctx)return null;let ge=[],Y=new Map,ae=.5,s=new Set,g=.25,T=2,y=document.createElement("canvas"),C=y.getContext("2d",{willReadFrequently:!0}),I=e=>{if(!C)return null;let a=Math.max(1,Math.round(e.width*g)),r=Math.max(1,Math.round(e.height*g));return(y.width<a||y.height<r)&&(y.width=Math.max(y.width,a),y.height=Math.max(y.height,r)),C.globalCompositeOperation="copy",C.imageSmoothingQuality="high",C.drawImage(e,0,0,e.width,e.height,0,0,a,r),C.getImageData(0,0,a,r).data},P=(e,a)=>{if(e.length!==a.length)return!0;for(let r=0;r<e.length;r++)if(Math.abs(e[r]-a[r])>T)return!0;return!1},j,L=()=>{if(j!==void 0)return j;j=null;let e=o(t.FRAGMENT_SHADER,Bn),a=t.createProgram(),r=t.createFramebuffer();return!e||!a||!r||(t.attachShader(a,E),t.attachShader(a,e),t.bindAttribLocation(a,w,"a"),t.linkProgram(a),!t.getProgramParameter(a,t.LINK_STATUS))?null:(t.useProgram(a),t.uniform1i(t.getUniformLocation(a,"uWas"),4),t.uniform1i(t.getUniformLocation(a,"uNext"),5),t.useProgram(f),j={program:a,at:t.getUniformLocation(a,"uMix"),fbo:r,sure:!1})},B=e=>{[e.pic,e.next]=[e.next,e.pic],e.since=0},Se=(e,a,r,i)=>{let d=L();if(!d)return B(e);if(t.activeTexture(t.TEXTURE4),t.bindTexture(t.TEXTURE_2D,e.was.tex),t.activeTexture(t.TEXTURE5),t.bindTexture(t.TEXTURE_2D,e.next.tex),t.activeTexture(t.TEXTURE2),W(e.pic,e.w,e.h,!0),t.bindFramebuffer(t.FRAMEBUFFER,d.fbo),t.framebufferTexture2D(t.FRAMEBUFFER,t.COLOR_ATTACHMENT0,t.TEXTURE_2D,e.pic.tex,0),!d.sure&&(d.sure=!0,t.checkFramebufferStatus(t.FRAMEBUFFER)!==t.FRAMEBUFFER_COMPLETE))return t.bindFramebuffer(t.FRAMEBUFFER,null),j=null,B(e);t.viewport(0,0,e.w,e.h),t.useProgram(d.program),t.uniform4f(d.at,e.dx,e.dy,a,0),t.drawArrays(t.TRIANGLES,0,3),t.bindFramebuffer(t.FRAMEBUFFER,null),t.useProgram(f),t.viewport(0,0,r,i),t.generateMipmap(t.TEXTURE_2D)},rt=400,Ke=2e3,je=!1,Pe=!1,Ye={back:X(!0),front:X(!1)};t.activeTexture(t.TEXTURE3),t.bindTexture(t.TEXTURE_2D,Ye.front),t.activeTexture(t.TEXTURE0);let vt=120,Je={reach:48,after:600};t.pixelStorei(t.UNPACK_FLIP_Y_WEBGL,!0),t.pixelStorei(t.UNPACK_PREMULTIPLY_ALPHA_WEBGL,!0),t.uniform1i(t.getUniformLocation(f,"uBack"),0),t.uniform1i(t.getUniformLocation(f,"uFront"),1),t.uniform1i(t.getUniformLocation(f,"uAround"),2);let st={area:15e4,sigma:5,texel:2.5,most:3};t.uniform1i(t.getUniformLocation(f,"uFrostPic"),3);let Pt=t.getUniformLocation(f,"uFrostPass"),Ot=0,oe={tex:null,fbo:null,w:0,h:0,broken:!1},Za=(e,a)=>{if(oe.broken)return!1;if(oe.tex&&oe.w>=e&&oe.h>=a)return!0;let r=Math.max(oe.w,e),i=Math.max(oe.h,a);return oe.tex&&t.deleteTexture(oe.tex),oe.tex=t.createTexture(),t.activeTexture(t.TEXTURE3),t.bindTexture(t.TEXTURE_2D,oe.tex),N(!1),t.texStorage2D(t.TEXTURE_2D,1,t.RGBA8,r,i),oe.fbo??=t.createFramebuffer(),t.bindFramebuffer(t.FRAMEBUFFER,oe.fbo),t.framebufferTexture2D(t.FRAMEBUFFER,t.COLOR_ATTACHMENT0,t.TEXTURE_2D,oe.tex,0),oe.broken=t.checkFramebufferStatus(t.FRAMEBUFFER)!==t.FRAMEBUFFER_COMPLETE,t.bindFramebuffer(t.FRAMEBUFFER,null),oe.w=r,oe.h=i,!oe.broken},Ut=new Map,en=e=>(Ut.has(e)||Ut.set(e,t.getUniformLocation(f,e)),Ut.get(e)??null),Ie=[],et=[],it=[],m=(e,a,r,i,d)=>{et.push(e),it.push(r===void 0?1:i===void 0?2:d===void 0?3:4),Ie.push(a,r??0,i??0,d??0)},na=new Map,tn=()=>{for(let e=0;e<et.length;e++){let a=e*4,r=Ie[a],i=Ie[a+1],d=Ie[a+2],u=Ie[a+3],n=na.get(et[e]);if(n&&n[0]===r&&n[1]===i&&n[2]===d&&n[3]===u)continue;n?[n[0],n[1],n[2],n[3]]=[r,i,d,u]:na.set(et[e],n=[r,i,d,u]);let b=en(et[e]);it[e]===1?t.uniform1f(b,r):it[e]===2?t.uniform2f(b,r,i):it[e]===3?t.uniform3f(b,r,i,d):t.uniform4f(b,r,i,d,u)}},oa=new WeakMap,Oe=new Set,ra=window.matchMedia("(prefers-reduced-motion: reduce)"),yt=!1,Ht=document.createElement("canvas");Ht.width=Ht.height=1;let lt=Ht.getContext("2d",{willReadFrequently:!0}),an=/^(?:#[0-9a-f]{3,8}|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\([^()]*\)|black|white|transparent)$/i,Mt=new Map,nn=e=>{if(!lt)return[1,1,1,1];let a=an.test(e)&&!/currentcolor/i.test(e),r=a?Mt.get(e):void 0;if(r)return[r[0],r[1],r[2],r[3]];let i=document.createElement("span");i.style.color=e,document.body.appendChild(i);let d=getComputedStyle(i).color;i.remove(),lt.clearRect(0,0,1,1),lt.fillStyle=d,lt.fillRect(0,0,1,1);let[u,n,b,p]=lt.getImageData(0,0,1,1).data;return a&&(Mt.size>400&&Mt.clear(),Mt.set(e,[u/255,n/255,b/255,p/255])),[u/255,n/255,b/255,p/255]},Z={x:0,y:0,active:!1,moved:!1,mix:0},re={x:0,y:0,over:null,id:-1},Le=new Map,_t=!1,Me=e=>e.canvas.parentElement,sa=e=>!!e.blob&&Math.abs(re.x-(e.sx-e.bodyX+e.blob.x))<=e.blob.hx&&Math.abs(re.y-(e.sy+e.blob.y))<=e.blob.hy,ia=(e,a)=>{if((Math.abs(re.x-a.sx)>a.hx||Math.abs(re.y-a.sy)>a.hy)&&!sa(a))return!1;if(a.free)return!0;let r=Me(e);return!!r&&re.over instanceof Node&&r.contains(re.over)&&!r.matches(':disabled, [data-disabled], [aria-disabled="true"]')},on=e=>{let a=Me(e);for(let[r,i]of Le){let d=Me(r);if(r!==e&&!i.free&&r.visible&&a&&d&&d!==a&&a.contains(d)&&ia(r,i))return!1}return!0},rn=(e,a,r)=>{let i=Le.get(e);if(!i)return!1;let d=i.press||i.key,u=_.on&&d?_.press:0;if(r){let n=i.glow.x!==u;return i.glow.x=u,i.glow.v=0,n}return _e(i.glow,u,d?{omega:2*Math.PI/Math.max(_.rise,.01),zeta:U(1-_.riseBounce,.05,1)}:{omega:2*Math.PI/Math.max(_.fade,.01),zeta:1},a)},la=":is([role=option],[role=menuitem],[data-glass-item],[data-glass-pick])",Xe=new Map,Et=(e,a=!1)=>{if(a)return{...Et(e),...Rn};if(e<=0)return gt;if(e>=1)return Jt;let r={...gt};for(let i of Object.keys(r))r[i]=xt(gt[i],Jt[i],e);return r},ut=(e,a,r,i,d,u=!1,n=!1)=>{let b=Me(e);if(!b)return null;let p=Xe.get(e);p||Xe.set(e,p={glow:{x:0,v:0},spread:{x:0,v:0},x:0,y:0,hold:0,level:0,small:0,height:0,by:-1,key:!1,choice:!1,halo:!1,brief:!1});let M=b.getBoundingClientRect();p.glow.x<.08&&(p.spread.x=p.spread.v=0),p.x=a===void 0?0:U(a-(M.left+M.width/2),-M.width/2,M.width/2),p.y=r===void 0?0:U(r-(M.top+M.height/2),-M.height/2,M.height/2),p.choice=!!i,p.halo=u,p.brief=n,p.height=(i??d??b).offsetHeight,p.small=i?0:1-Gt(2,2.4,(d??b).offsetWidth/Math.max(p.height,1));let k=Et(p.small,p.brief);return p.level=Math.min(Math.max(p.glow.x,0)+(i?k.select:1),k.stack),p.hold=k.hold,ee(),p},sn=(e,a,r)=>{let i=Xe.get(e);if(!i)return!1;if(r){let M=i.glow.x!==0;return i.glow.x=i.glow.v=i.spread.x=i.spread.v=i.hold=0,M}let d=i.by!==-1||i.key||i.hold>0,u=i.hold>0;i.hold=Math.max(0,i.hold-a);let n=Et(i.small,i.brief),b=_e(i.glow,d?i.level:0,{omega:d?n.riseSpeed:n.fadeSpeed,zeta:1},a),p=_e(i.spread,d||i.glow.x>.004?1:0,{omega:n.spreadSpeed,zeta:1},a);return u||b||p&&i.glow.x>.004},ua=e=>{let a=Xe.get(e);if(!a||a.glow.x<=.004)return;let r=Et(a.small,a.brief),i=Math.max(.5,e.grow??1),d=U(a.spread.x),u=a.choice?r.selectReach+r.selectSpread*d:r.reach+r.spread*d;return{x:a.x/i,y:a.y/i,r:a.height*u,amount:Math.max(0,a.glow.x)*r.amount,blob:1,halo:a.halo?{around:"body",amount:r.halo}:void 0}},Ue=new Map,ca=e=>{let a=Ue.get(e);return a||Ue.set(e,a={x:{x:0,v:0},y:{x:0,v:0},by:null,driftX:0,driftY:0,own:null,moved:"",scaled:""}),a},da=(e,a)=>{let r=e.getBoundingClientRect();return{x:r.left+r.width/2-a.x.x,y:r.top+r.height/2-a.y.x}},ha=(e,a)=>{a.by=null,e.held=!1},ln=(e,a,r)=>{let i=Ue.get(e);if(!i&&e.grow===void 0)return!1;let d=Me(e);if(!d)return!1;let u=i??ca(e);u.by&&(e.pull!==!0||!te.on)&&ha(e,u);let n=1,b=1,p=!1;if(r)u.x.x=u.x.v=u.y.x=u.y.v=u.driftX=u.driftY=0;else if(u.by||u.x.x!==0||u.y.x!==0||u.x.v!==0||u.y.v!==0||u.driftX!==0||u.driftY!==0){let ue=Math.max(d.offsetWidth,1),$=Math.max(d.offsetHeight,1),de=Math.max(ue,$),he=de<=te.smallUntil,fe=0,ne=0,D=u.by;if(D){let ce=da(d,u),at=he?D.nowX-D.x-(ce.x-D.cx):D.nowX-U(D.nowX,ce.x-ue/2,ce.x+ue/2),nt=he?D.nowY-D.y-(ce.y-D.cy):D.nowY-U(D.nowY,ce.y-$/2,ce.y+$/2),mt=he?te.smallReach+te.smallReachPerPx*de:Math.min(te.reachMax,te.reach+te.reachPerPx*de);fe=Oa(at,mt,te.resistance),ne=Oa(nt,mt,te.resistance),a>0&&(u.driftX+=((ce.x-D.lastX)/a-u.driftX)*Math.min(1,a*te.driftIn),u.driftY+=((ce.y-D.lastY)/a-u.driftY)*Math.min(1,a*te.driftIn)),D.lastX=ce.x,D.lastY=ce.y}else u.driftX=Math.abs(u.driftX)<1?0:u.driftX*Math.exp(-a*te.driftOut),u.driftY=Math.abs(u.driftY)<1?0:u.driftY*Math.exp(-a*te.driftOut);let Be=D?{omega:2*Math.PI/(te.follow+te.followPerPx*D.size),zeta:1}:{omega:2*Math.PI/te.release,zeta:1-te.releaseBounce},Qe=_e(u.x,fe,Be,a),ht=_e(u.y,ne,Be,a),Ft=he?te.smallStretchMax:te.stretchMax,xe=(ce,at,nt)=>Math.min(Ft,te.stretch*Math.abs(ce.x)/at+te.stretchPerSpeed*Math.abs(ce.v)+te.stretchPerDrift*Math.abs(nt)),We=xe(u.x,ue,u.driftX),ft=xe(u.y,$,u.driftY);n=(1+We)/Math.sqrt(1+ft),b=(1+ft)/Math.sqrt(1+We),p=!!D||Qe||ht||u.driftX!==0||u.driftY!==0}let M=Math.abs(u.x.x)>.01||Math.abs(u.y.x)>.01,k=`${u.x.x.toFixed(3)}px`,F=`${u.y.x.toFixed(3)}px`,c=M?u.own?`calc(${u.own[0]} + ${k}) calc(${u.own[1]??"0px"} + ${F})`:`${k} ${F}`:"",S=e.grow??1,G=Math.abs(n-1)<1e-4&&Math.abs(b-1)<1e-4,v=G?S===1?"":S.toFixed(4):`${(S*n).toFixed(5)} ${(S*b).toFixed(5)}`;(c!==u.moved||v!==u.scaled)&&(p=!0),c!==u.moved&&(d.style.translate=u.moved=c),v!==u.scaled&&(d.style.scale=u.scaled=v);let J=e.pulled??(e.pulled={x:0,y:0,sx:1,sy:1});return J.x=M?u.x.x:0,J.y=M?u.y.x:0,J.sx=G?1:n,J.sy=G?1:b,p},fa=e=>{let a=Z.x-e.screenX,r=Z.y-e.screenY,i=Math.hypot(a,r),d=e.cursorLight?Z.mix:0;return{aim:d>0&&i>.5?Math.round(Math.atan2(r,a)*(360/Math.PI))*Math.PI/360:-Math.PI/2,mix:d}},ma=(e,a)=>{let r=_.on&&a.pointerLight!==!1?U(e.glow.x):0;if(r<=0)return null;let i=.2126*a.surface[0]+.7152*a.surface[1]+.0722*a.surface[2],d=e.onBlob&&e.blob?Math.max(e.blob.hx,e.blob.hy):Math.max(a.hx,a.hy),u=U(_.size*2*d,_.sizeMin,Math.max(_.sizeMin,_.sizeMax));return[e.x,e.y,u,r*U(xt(_.strengthDark,_.strength,Gt(.25,.6,i)))]},St=4,ba=Array.from({length:St},(e,a)=>["uNear","uNearShape","uNearTint","uNearLine","uNearLook","uNearShade","uNearMirror","uNearGlow","uNearLight"].map(r=>`${r}[${a}]`)),un=Array.from({length:St},(e,a)=>`uNearPair[${a}]`),tt=ba[0].length*4+2,zt=e=>e.refraction?e.strength*Math.max(0,e.tune?.mirror??1)*U((1-e.refraction.frost)/.4):0,cn=e=>{let a=e.reflection?U(e.reflection.height*O.reach,O.reachMin,Math.max(O.reachMin,O.reachMax)):0;return{deep:Math.max(.01,O.depth)*Math.max(1,Math.min(e.hx,e.hy,a||1/0)),reach:zt(e)>0&&e.reflection?a:0,soft:Math.max(0,O.soft)*a}},ke=new Map,It=new Set,Tt=!1,dn=(e,a)=>{let r=Me(e);if(!r||!a||a.width<2||a.height<2)return null;let i=a.scale&&a.scale>0?a.scale:1,d=Math.max(0,Math.min(a.radius,a.hx-.5,a.hy-.5)),u=a.refraction?(a.band??0)*a.unit:0;return{v:e,m:a,host:r,g:i,sx:a.screenX,sy:a.screenY,x:a.screenX+a.bodyX*i,y:a.screenY,hx:Math.max(a.hx,.5*a.unit)*i,hy:Math.max(a.hy,.5*a.unit)*i,r:d*i,fr:Math.min(Math.max(d,u),Math.max(0,Math.min(a.hx,a.hy)-.5))*i,rest:Nt*a.unit*i,du:a.unit*i}},ga=e=>Number.parseInt(getComputedStyle(e).zIndex)||0,hn=(e,a,r,i,d)=>{let u=1/e.du,n=a.m,b=n.refraction,p=n.border?Math.max(0,n.borderWidth??1):0,M=n.border??n.color;d.push((a.x-e.sx)*u,(a.y-e.sy)*u,a.hx*u,a.hy*u),d.push(a.r*u,a.fr*u,Math.max(r*u,.001),Math.max(n.bevel,2)*a.du*u),d.push(n.color[0],n.color[1],n.color[2],b?U(b.frost):0),d.push(M[0],M[1],M[2],p>0?U(n.borderAlpha??1):0),d.push((b?.refract??0)*a.du*u,b?1:0,p*a.g*u,fa(n).aim),d.push(n.shadow*n.strength,n.shadowSoftness*a.du*u,n.shadowOffset*a.du*u,a.du*u);let k=cn(n),F=zt(e.m);d.push(k.deep*a.g*u,k.reach*a.g*u,k.soft*a.g*u,F>0?zt(n)/F:0);let c=n.glow??ua(a.v);c?d.push((a.sx+c.x*a.g-e.sx)*u,(a.sy+c.y*a.g-e.sy)*u,c.r*a.g*u,Math.max(0,c.amount)):d.push(0,0,1,0);let S=Le.get(a.v),G=S?ma(S,n):null;G?d.push((a.sx+G[0]*a.g-e.sx)*u,(a.sy+G[1]*a.g-e.sy)*u,G[2]*a.g*u,G[3]):d.push(0,0,1,0);let[v,J]=[ga(e.host),ga(a.host)];d.push((v!==J?J>v:e.host.compareDocumentPosition(a.host)&Node.DOCUMENT_POSITION_FOLLOWING)?1:0,i)},fn=e=>{let a=[],r=new Set;for(let n of Oe){if(n.button!==!0||!n.visible)continue;r.add(n);let b=e.get(n);b===void 0&&e.set(n,b=n.lens(!1));let p=dn(n,b);p&&a.push(p)}It=r;let i=new Set,d=new Set,u=new Set;for(let n of a){let b=[];for(let c of a){if(c===n||n.host.contains(c.host)||c.host.contains(n.host))continue;let S=Ln(Math.min(n.rest,c.rest));if(S<=0)continue;let G=Math.max(Math.abs(c.x-n.x)-n.hx-c.hx,Math.abs(c.y-n.y)-n.hy-c.hy),v=S*(1-Gt(.5,1,G/S));v>.05&&b.push({b:c,gap:G,k:v,join:(1-Gt(S/4,S/2,G))*U(ze.light)})}b.sort((c,S)=>c.gap-S.gap);let p=[],M=[];for(let{b:c,k:S,join:G}of b.slice(0,St))hn(n,c,S,G,p),M.push(c.host);let k=ke.get(n.v);((k?.length??0)!==p.length||p.some((c,S)=>c!==k[S]))&&i.add(n.v),p.length?(ke.set(n.v,p),u.add(n.v)):ke.delete(n.v);let F=n.v.near??[];(F.length!==M.length||M.some(c=>!F.includes(c)))&&(n.v.near=M.length?M:void 0,d.add(n.v))}for(let n of[...ke.keys()])u.has(n)||(ke.delete(n),i.add(n));return{changed:i,regrouped:d}},Xt={grain:32,most:.85},mn=(e,a,r,i,d,u)=>{let n=a.refraction;if(!n?.part||u||(n.blur??0)>0||(n.radial??0)>0||n.bezel&&n.bezel.depth>0||n.magnify<=-1||a.blob||a.droplet&&a.droplet.r>0||a.droplets?.length||e.button===!0&&ze.on&&ke.get(e)?.length)return null;let b=a.unit,p=n.magnify>=0?1:1/(1+n.magnify),M=Math.max(a.hx,b/2)+2,k=Math.max(a.hy,b/2)+2,F=Math.abs(n.refract)*(1+.35*Math.abs(n.dispersion))*b,c=Math.max(n.blurCenter,n.blurEdge)+Math.log2(Math.max(b*r/2.27,.001)),S=2**(Math.ceil(Math.max(c,0))+2)+4,G=(de,he,fe)=>{let ne=Math.max(0,Math.floor(U(de*r,0,fe)-S)),D=Math.min(fe,Math.ceil(U(he*r,0,fe)+S)),Be=Math.min(fe,Math.ceil((D-ne)/Xt.grain)*Xt.grain);return[Math.max(0,Math.min(ne,fe-Be)),Be]},[v,J]=G(a.cx+Math.min(0,p*(a.bodyX-M))-F,a.cx+Math.max(0,p*(a.bodyX+M))+F,i),[ue,$]=G(a.cy-p*k-F,a.cy+p*k+F,d);return J*$<Xt.most*i*d?{x:v,y:ue,w:J,h:$}:null},bn=(e,a)=>!e||!!a&&e.x<=a.x&&e.y<=a.y&&e.x+e.w>=a.x+a.w&&e.y+e.h>=a.y+a.h,ct={pad:3,most:.85},gn=(e,a,r,i,d,u)=>{if(d||u||e.blob||e.droplet&&e.droplet.r>0||e.droplets?.length)return null;let n=e.unit,b=Math.max(e.hx/n,.5),p=Math.max(e.hy/n,.5),M=b,k=p,F=p;if(e.shadow*e.strength>0){let de=e.shadowSoftness,he=e.shadowOffset;if(!(de>0)||!Number.isFinite(he))return null;M=b+1.5*de,k=p+Math.max(0,de-he,1.5*de-1.6*he),F=p+Math.max(0,de+he,1.5*de+1.6*he)}let c=n*a,S=(e.cx+e.bodyX)/n,G=e.cy/n,v=Math.max(0,Math.floor((S-M)*c)-ct.pad),J=Math.min(r,Math.ceil((S+M)*c)+ct.pad),ue=Math.max(0,Math.floor((G-k)*c)-ct.pad),$=Math.min(i,Math.ceil((G+F)*c)+ct.pad);return J>v&&$>ue&&(J-v)*($-ue)<ct.most*r*i?{x:v,y:ue,w:J-v,h:$-ue}:null},Wt=(e,a,r,i,d=!1,u=!1)=>{let n=i!==void 0?i:e.lens(a),b=oa.get(e);if(b||oa.set(e,b={sent:[],box:""}),!n||n.width<2||n.height<2){e.ctx.clearRect(0,0,e.canvas.width,e.canvas.height),b.sent.length=0;return}let p=`${n.left}|${n.top}|${n.width}|${n.height}`;if(p!==b.box){b.box=p;let h=e.canvas.style;h.left=`${n.left}px`,h.top=`${n.top}px`,h.width=`${n.width}px`,h.height=`${n.height}px`}let M=Math.min(window.devicePixelRatio||1,2),k=Math.max(2,Math.round(n.width*M)),F=Math.max(2,Math.round(n.height*M));(e.canvas.width!==k||e.canvas.height!==F)&&(e.canvas.width=k,e.canvas.height=F,b.sent.length=0);let c=n.unit,S=n.refraction,G=!0,v,J,ue=!!S&&S.paint.length>1,$=Ne(n,M),de=S?.part?mn(e,n,M,k,F,$):null;if(S){v=le.get(e),v||le.set(e,v={back:{tex:null,w:0,h:0},front:{tex:null,w:0,h:0},w:0,h:0,skip:0,at:0,held:null,near:-1/0});let h=performance.now(),pe=v.w===k&&v.h===F&&v.skip===$,be=bn(v.held,de);Z.active&&Math.abs(Z.x-n.screenX)<=n.width/2+Je.reach&&Math.abs(Z.y-n.screenY)<=n.height/2+Je.reach&&(v.near=h);let ve=u&&h-v.near>Je.after;if(G=!r&&pe&&be&&(d||ve||h-v.at<vt),!G){let Ce=$?Math.max(2,Math.ceil(k/2**$)):k,Fe=$?Math.max(2,Math.ceil(F/2**$)):F,se=De(Ce,Fe,ue?k:0,ue?F:0);se.back.ctx.setTransform(1,0,0,1,0,0),se.back.ctx.clearRect(0,0,Ce,Fe),$?se.back.ctx.setTransform(Ce/n.width,0,0,Fe/n.height,0,0):se.back.ctx.setTransform(M,0,0,M,0,0),ue&&se.front&&(se.front.ctx.setTransform(1,0,0,1,0,0),se.front.ctx.clearRect(0,0,k,F),se.front.ctx.setTransform(M,0,0,M,0,0)),G=S.paint(se.back.ctx,(se.front??Ae).ctx)===!1&&pe&&be,G||(J=se,v.w=k,v.h=F,v.skip=$,v.at=h)}}Ie.length=et.length=it.length=0;let he=S?U((1-S.frost)/.4):0,fe=n.strength*Math.max(0,n.tune?.mirror??1)*he,ne=fe>.001?n.reflection:void 0;if(a&&n.reflection&&!ne){let h=Y.get(e);h&&(h.due=!0)}let D,Be=!1,Qe,ht=-1;if(ne){let h=Y.get(e);h||(O.fade>0&&L(),Y.set(e,h={pic:{tex:null,w:0,h:0},was:{tex:null,w:0,h:0},next:{tex:null,w:0,h:0},since:0,over:0,even:!1,dx:0,dy:0,glance:null,w:0,h:0,at:0,left:0,top:0,reach:0,due:!0,timer:0,busy:!1})),Qe=h;let pe=h,be=U(ne.height*O.reach,O.reachMin,Math.max(O.reachMin,O.reachMax)),ve=Math.max(2,Math.ceil((n.width+2*be)*ae)),Ce=Math.max(2,Math.ceil((n.height+2*be)*ae)),Fe=performance.now();if((a||ne.live&&r||h.w!==ve||h.h!==Ce||h.reach!==be)&&(h.due=!0),!(h.due&&h.w&&e.around==="moving"&&!ne.live)){if(h.due&&h.w&&je&&!ne.live&&Fe-h.at<Ke)h.busy=!0;else if(h.due&&h.w&&Fe-h.at<rt)h.timer||(h.timer=window.setTimeout(()=>{pe.timer=0,Y.get(e)===pe&&(e.repaint=!0,ee())},rt-(Fe-h.at)));else if(h.due){h.due=!1,(K.canvas.width!==ve||K.canvas.height!==Ce)&&(K.canvas.width=ve,K.canvas.height=Ce);let se=K.ctx;se.setTransform(1,0,0,1,0,0),se.clearRect(0,0,ve,Ce),se.setTransform(ae,0,0,ae,be*ae,be*ae),ne.paint(se,be),D=h,h.since&&Fe-h.since>=h.over&&B(h);let Da=Math.max(0,ne.live?Math.min(O.fade,rt):O.fade),Na=h.pic.tex!==null&&h.w===ve&&h.h===Ce&&h.reach===be,Kt=Da>0?I(K.canvas):null;Na&&Kt&&h.glance&&P(Kt,h.glance)&&L()?(Be=!0,h.since=Fe,h.over=Da,h.even=!!ne.live,h.dx=(n.left-h.left)*ae/ve,h.dy=-(n.top-h.top)*ae/Ce):Na||(h.since=0),h.glance=Kt,h.w=ve,h.h=Ce,h.at=Fe,h.left=n.left,h.top=n.top,h.reach=be,ge.push(h),G=!1}}if(h.since){G=!1;let se=(Fe-h.since)/h.over;ht=se>=1?1:h.even?se:.5-.5*Math.cos(Math.PI*se),se<1&&s.add(e)}m("uAroundBox",(h.left-n.left-h.reach)/c,(h.top-n.top-h.reach)/c,h.w/ae/c,h.h/ae/c),m("uAroundScale",ae*c),m("uReach",be/c)}else m("uAroundBox",0,0,1,1),m("uAroundScale",1),m("uReach",0);m("uTextured",S?1:0),m("uRefract",S?.refract??0),m("uMag",S?.magnify??0),m("uDisp",S?.dispersion??0),m("uBlurCenter",S?.blurCenter??0),m("uBlurEdge",S?.blurEdge??0),m("uBlurShift",Math.log2(Math.max(c*M/2.27,.001))),m("uFrost",S?.frost??0),m("uBackSkip",$),m("uFrostBlur",Math.max(0,S?.blur??0)/c),m("uFrostMix",U(S?.blurMix??1));let Ft=Math.max(0,S?.radial??0);m("uRadial",Ft*window.innerWidth/c,Ft*window.innerHeight/c);let xe=S?.bezel&&S.bezel.depth>0?S.bezel:void 0;m("uBezel",xe?xe.depth/c:0,xe?xe.bend/c:0,xe?U(xe.zoom??1,.25,8):1,xe?Math.max(0,xe.split??0):0),m("uBezelShine",xe?U(xe.shine??0):0),m("uCssPx",1/c),m("uSize",k,F),m("uRoom",Math.max(0,n.room?.x??0)*M,Math.max(0,n.room?.top??0)*M),m("uUnit",c*M),m("uDevicePx",1/(c*M)),m("uCenter",n.cx/c,n.cy/c),m("uHalf",Math.max(n.hx/c,.5),Math.max(n.hy/c,.5));let We=Math.max(0,Math.min(n.radius,n.hx-.5,n.hy-.5)/c);m("uRadius",We);let ft=S?xe?xe.depth/c:n.band??0:0;m("uBand",ft);let ce=h=>Math.min(Math.max(h,ft),Math.max(0,(Math.min(n.hx,n.hy)-.5)/c));m("uFieldRadius",ce(We));let[at,nt,mt,La]=n.corners?n.corners.map(h=>Math.max(0,Math.min(h,n.hx-.5,n.hy-.5)/c)):[We,We,We,We];m("uCorners",at,nt,mt,La),m("uFieldCorners",ce(at),ce(nt),ce(mt),ce(La)),m("uBodyX",n.bodyX/c),m("uDrop",(n.droplet?.x??0)/c,(n.droplet?.r??0)/c,(n.droplet?.k??0)/c);let ot=n.droplets,ka=ot?Math.min(Ua.length,ot.length):0;m("uDropCount",ka);for(let h=0;h<ka;h++)m(Ua[h],ot[h].x/c,ot[h].y/c,ot[h].r/c,ot[h].k/c);let me=n.blob;m("uBlob",(me?.x??0)/c,(me?.y??0)/c,(me?.hx??0)/c,(me?.hy??0)/c),m("uBlobShape",(me?.r??0)/c,(me?.k??0)/c),m("uBlobNeck",(me?.neck?.x??0)/c,(me?.neck?.w??0)/c),m("uBlobFade",me?.fade?.amount??0,me?.fade?.reach??.5);let He=me?.material;m("uBlobMat",U(He?.frost??0),Math.max(0,He?.blur??0)/c,Math.max(.05,He?.bendCurve??1.6),.35*Math.max(.05,He?.bendDepth??1)),m("uBlobLine",Math.max(0,He?.borderWidth??0)/c,U(He?.borderAlpha??0),He?1:0,U(He?.borderShade??1));let qt=He?.color??n.color;m("uBlobLook",qt[0],qt[1],qt[2],Math.max(0,He?.saturation??n.tune?.saturation??1)),m("uBevel",Math.max(n.bevel,2));let Te=n.tune??{};m("uRim",.55*n.strength*(Te.rim??1)),m("uCaustic",.08*n.strength*(Te.caustic??1)),m("uInner",.1*n.strength*(Te.inner??1)),m("uTopRefl",.3*n.strength*(Te.reflection??1)),m("uTopBase",.02*n.strength*(Te.reflection??1)),m("uRimWidth",Math.max(.05,Te.rimWidth??1)),m("uFresnel",.02*(Te.fresnel??1));let Ba=n.reflection?U(n.reflection.height*O.reach,O.reachMin,Math.max(O.reachMin,O.reachMax)):0,xn=Math.max(.01,O.depth)*Math.max(1,Math.min(n.hx,n.hy,Ba||1/0))/c;m("uMirror",U(O.line)*fe,O.band*fe,xn,U(O.dim)),m("uSoft",Math.max(0,O.soft)*Ba/c);let Yt=Math.max(O.near+O.mid+O.far,.001);m("uSeen",O.near/Yt,O.mid/Yt,O.far/Yt,Math.max(0,O.gain)),m("uBounce",Math.max(0,O.bounce),U(O.tint)*he),m("uFall",Math.max(.05,O.fall)),m("uUnder",Math.max(0,O.under),Math.max(O.under+.001,O.underFull)),m("uBendCurve",Math.max(.05,Te.bendCurve??1.6)),m("uEdgeBand",.35*Math.max(.05,Te.bendDepth??1)),m("uSaturation",Math.max(0,Te.saturation??1)),m("uFrostEdge",Math.max(.05,Te.frostEdge??1)),m("uShadow",n.shadow*n.strength),m("uShadowSoft",n.shadowSoftness),m("uShadowOffset",n.shadowOffset),m("uShadowFlush",n.shadowFlush?1:0),m("uSurface",...n.surface),m("uColor",...n.color),m("uEdgeClear",n.edgeClear),m("uBorder",...n.border??n.color);let $t=n.outline&&n.outline.alpha>0?Math.max(0,n.outline.width):0;m("uBorderWidth",n.border?(Math.max(0,n.borderWidth??1)+$t)/c:0),m("uOutline",...n.outline?.color??n.color,$t?U(n.outline.alpha):0),m("uOutlineWidth",$t/c),m("uBorderAlpha",U(n.borderAlpha??1));let{aim:Ca,mix:wn}=fa(n);m("uLightDir",Math.cos(Ca),Math.sin(Ca)),m("uLightMix",wn);let Ve=n.glow??ua(e);m("uGlow",(Ve?.x??0)/c,(Ve?.y??0)/c,(Ve?.r??0)/c,Math.max(0,Ve?.amount??0)),m("uGlowHalo",Ve?.halo?Ve.halo.around==="blob"&&me?2:1:0,U(Ve?.halo?.amount??0)),m("uGlowBlob",U(Ve?.blob??1));let Q=Le.get(e),Ze=n.lightOf&&n.lightOf!==e?Le.get(n.lightOf):void 0;if(Ze)Q={...Ze,x:Ze.x+Ze.sx-Ze.bodyX-n.screenX,y:Ze.y+Ze.sy-n.screenY};else if(_.on&&n.pointerLight!==!1){if(!Q){let pe=Me(e);Q={glow:{x:0,v:0},x:0,y:0,press:!1,key:!1,free:!!pe&&getComputedStyle(pe).pointerEvents==="none",sx:0,sy:0,hx:0,hy:0,bodyX:0,blob:null,onBlob:!1},Le.set(e,Q)}Q.sx=n.screenX+n.bodyX,Q.sy=n.screenY,Q.hx=n.hx,Q.hy=n.hy,Q.bodyX=n.bodyX,Q.blob=me?{x:me.x,y:me.y,hx:me.hx,hy:me.hy}:null;let h=Q.press||re.id!==-1&&ia(e,Q)&&on(e);h!==Q.press&&(_t=!0,h&&(Q.x=re.x-n.screenX,Q.y=re.y-n.screenY,Q.onBlob=sa(Q)&&(Math.abs(re.x-Q.sx)>Q.hx||Math.abs(re.y-Q.sy)>Q.hy))),Q.press=h}let bt=Q?ma(Q,n):null;bt?m("uLight",bt[0]/c,bt[1]/c,bt[2]/c,bt[3]):m("uLight",0,0,1,0);let $e=e.button===!0&&ze.on?ke.get(e):void 0,At=$e?Math.min(St,$e.length/tt):0;m("uNearCount",At),At&&m("uNearFade",Math.max(.01,ze.lightFade));for(let h=0;h<At;h++){let pe=ba[h];for(let be=0;be<pe.length;be++){let ve=h*tt+be*4;m(pe[be],$e[ve],$e[ve+1],$e[ve+2],$e[ve+3])}m(un[h],$e[h*tt+tt-2],$e[h*tt+tt-1])}if(G&&b.sent.length===Ie.length&&Ie.every((h,pe)=>h===b.sent[pe]))return;b.sent=Ie.slice(),(l.width<k||l.height<F)&&(l.width=Math.max(l.width,k),l.height=Math.max(l.height,F)),t.viewport(0,0,k,F),t.activeTexture(t.TEXTURE0),v&&J?v.held=z(v.back,J.back.canvas,!0,de):t.bindTexture(t.TEXTURE_2D,v?.back.tex??Ye.back),t.activeTexture(t.TEXTURE1),v&&J?.front&&ue?z(v.front,J.front.canvas,!1):t.bindTexture(t.TEXTURE_2D,ue&&v?.front.tex||Ye.front),D&&Be?([D.pic,D.was]=[D.was,D.pic],t.activeTexture(t.TEXTURE5),z(D.next,K.canvas,!0)):D&&(t.activeTexture(D.since?t.TEXTURE5:t.TEXTURE2),z(D.since?D.next:D.pic,K.canvas,!0)),Qe?.since&&(ht>=1?B(Qe):Se(Qe,ht,k,F)),t.activeTexture(t.TEXTURE2),t.bindTexture(t.TEXTURE_2D,Qe?.pic.tex||Ye.back),tn();let Fa=S&&!me?.material?Math.max(0,S.blur??0)*Math.min(1,Math.max(.05,Te.frostEdge??1))*M:0,qe=Fa>=st.sigma&&4*n.hx*n.hy*M*M>=st.area?Math.min(st.most,Math.floor(Fa/st.texel)):0,Aa=qe>=2?Math.ceil(k/qe)+1:0,Ga=qe>=2?Math.ceil(F/qe)+1:0;if(qe>=2&&Za(Aa,Ga)){let h=1/(qe*oe.w),pe=1/(qe*oe.h);t.activeTexture(t.TEXTURE3),t.bindTexture(t.TEXTURE_2D,Ye.front),t.bindFramebuffer(t.FRAMEBUFFER,oe.fbo),t.invalidateFramebuffer(t.FRAMEBUFFER,[t.COLOR_ATTACHMENT0]),t.viewport(0,0,Aa,Ga),t.uniform4f(Pt,1,qe,h,pe),t.drawArrays(t.TRIANGLES,0,3),t.bindFramebuffer(t.FRAMEBUFFER,null),t.viewport(0,0,k,F),t.bindTexture(t.TEXTURE_2D,oe.tex),t.uniform4f(Pt,2,qe,h,pe),Ot=2}else Ot&&(t.uniform4f(Pt,0,1,0,0),Ot=0);let we=gn(n,M,k,F,At,!!Ve?.halo);we&&(t.enable(t.SCISSOR_TEST),t.scissor(we.x,F-we.y-we.h,we.w,we.h)),t.drawArrays(t.TRIANGLES,0,3),e.ctx.clearRect(0,0,k,F),we?(t.disable(t.SCISSOR_TEST),e.ctx.drawImage(l,we.x,l.height-F+we.y,we.w,we.h,we.x,we.y,we.w,we.h)):e.ctx.drawImage(l,0,l.height-F,k,F,0,0,k,F),e.drawn?.()},dt=new Set,pa=e=>{let a=!1;for(let r of[...dt])r(e)?a=!0:dt.delete(r);return a},Rt=!1,Lt=0,xa=e=>{let a=Lt?Math.min((e-Lt)/1e3,.03333333333333333):.016666666666666666;Lt=e,Rt=pa(a),Rt?requestAnimationFrame(xa):Lt=0},wa=()=>{Rt||!dt.size||(Rt=!0,requestAnimationFrame(xa))},kt=0,Bt=0,pn=e=>{if(kt=0,yt)return;let a=Bt?Math.min((e-Bt)/1e3,1/30):1/60;Bt=e;let r=ra.matches,i=Z.active&&!r?1:0,d=Z.mix;Z.mix+=(i-Z.mix)*Math.min(1,a*6),Math.abs(Z.mix-i)<.002&&(Z.mix=i);let u=Z.moved||Z.mix!==d;Z.moved=!1;let n=Z.mix!==i;je=Pe||n,pa(a)&&(n=je=!0);let b=ze.on;if(!b&&ke.size){for(let c of ke.keys())c.near=void 0,c.dirty=!0;ke.clear()}let p=[],M=!1,k=!1,F=Tt;Tt=!1;for(let c of Oe){let S=c.step(a,r),G=ln(c,a,r),v=S||G,J=rn(c,a,r),ue=sn(c,a,r),$=J||ue;(v||$)&&(n=je=!0);let de=b&&c.button===!0;de&&c.visible!==It.has(c)&&(F=!0);let he=s.delete(c);if(!c.visible)continue;let fe=c.repaint===!0;if(c.around==="changed"){let ne=Y.get(c);ne&&M?k=!0:(c.around=void 0,ne&&(M=he=ne.due=!0))}if(v||$||c.dirty||fe||u||he){let ne=!(v||$||c.dirty||fe||u),D=c.dirty;c.dirty=!1,c.repaint=!1;let Be=!(v||$||D||fe);de?p.push({v:c,refresh:D,repaint:v||D||fe,kept:ne,lightOnly:Be}):Wt(c,D,v||D||fe,void 0,ne,Be)}}if(b&&(p.length||F)){let c=new Map;for(let v of p)c.set(v.v,v.v.lens(v.refresh));let{changed:S,regrouped:G}=fn(c);for(let v of p)Wt(v.v,v.refresh,v.repaint||G.has(v.v),c.get(v.v),v.kept,v.lightOnly&&!S.has(v.v)&&!G.has(v.v));for(let v of S)v.visible&&!p.some(J=>J.v===v)&&Wt(v,!1,G.has(v),c.get(v))}if(_t&&(n=!0),_t=!1,n)for(let c of ge)c.busy=!0;if(ge.length=0,Pe=n,n)ee();else{kt||(Bt=0);let c=!1;for(let[S,G]of Y)G.busy&&(G.busy=!1,G.due=!0,G.at=0,S.repaint=!0,c=!0);c&&ee()}(s.size||k)&&ee()},ee=()=>{!kt&&!yt&&(kt=requestAnimationFrame(pn))},Ct=()=>{for(let e of Oe)e.dirty=!0;ee()},va=120,Ee={at:0,timer:0,boxes:new Set,beside:new Set},ya=()=>{let e=va-(performance.now()-Ee.at);if(e>1){Ee.timer=window.setTimeout(ya,e);return}Ee.timer=0,Ee.boxes.clear();let a=!1;for(let r of Ee.beside)Oe.has(r)&&(r.around="changed",a=!0);Ee.beside.clear(),a&&ee()};window.addEventListener("scroll",e=>{let a=e.target instanceof Element?e.target:null;if(!(!a||!Y.size)){if(!Ee.boxes.has(a)){Ee.boxes.add(a);let r;for(let[i,d]of Y){if(!i.visible||!d.w||Ee.beside.has(i)||a.contains(i.canvas))continue;r??=a.getBoundingClientRect();let u=i.canvas.getBoundingClientRect();r.right>u.left-d.reach&&r.left<u.right+d.reach&&r.bottom>u.top-d.reach&&r.top<u.bottom+d.reach&&(Ee.beside.add(i),i.around="moving")}}Ee.at=e.timeStamp,Ee.timer||(Ee.timer=window.setTimeout(ya,va))}},{passive:!0,capture:!0}),window.addEventListener("pointermove",e=>{e.pointerType==="mouse"&&(Z.x=e.clientX,Z.y=e.clientY,Z.active=!0,Z.moved=!0,ee())},{passive:!0}),document.documentElement.addEventListener("pointerleave",()=>{Z.active=!1,Z.moved=!0,ee()}),window.addEventListener("pointerdown",e=>{if(!te.on||e.button!==0||ra.matches||!(e.target instanceof Node)||pt.has(e))return;let a=null,r=null;for(let u of Oe){let n=Me(u);if(!(u.pull!==!0||!n||!n.contains(e.target)||n.matches(':disabled, [data-disabled], [aria-disabled="true"]'))){if(Ue.get(u)?.by)return;(!r||r.contains(n))&&(a=u,r=n)}}if(!a||!r)return;let i=ca(a);if(!i.moved){let u=getComputedStyle(r).translate;i.own=!u||u==="none"?null:u.split(" ")}let d=da(r,i);i.by={id:e.pointerId,x:e.clientX,y:e.clientY,nowX:e.clientX,nowY:e.clientY,cx:d.x,cy:d.y,lastX:d.x,lastY:d.y,size:Math.max(r.offsetWidth,r.offsetHeight)},i.driftX=i.driftY=0,a.held=!0,ee()},{passive:!0,capture:!0}),window.addEventListener("pointermove",e=>{for(let a of Ue.values())a.by?.id===e.pointerId&&(a.by.nowX=e.clientX,a.by.nowY=e.clientY,ee())},{passive:!0,capture:!0});let Ma=e=>{for(let[a,r]of Ue)r.by?.id===e.pointerId&&(ha(a,r),ee())};window.addEventListener("pointerup",Ma,{passive:!0,capture:!0}),window.addEventListener("pointercancel",Ma,{passive:!0,capture:!0});let Vt=()=>{Z.moved=!0,ee()};window.addEventListener("pointermove",e=>{!_.on||e.pointerId!==re.id||(re.x=e.clientX,re.y=e.clientY,re.over=e.target,Vt())},{passive:!0,capture:!0}),window.addEventListener("pointerdown",e=>{!_.on||e.button!==0||pt.has(e)||(re.x=e.clientX,re.y=e.clientY,re.over=e.target,re.id=e.pointerId,Vt())},{passive:!0,capture:!0});let Ea=e=>{if(e.pointerId===re.id){re.id=-1;for(let a of Le.values())a.press=!1;Vt()}};window.addEventListener("pointerup",Ea,{passive:!0,capture:!0}),window.addEventListener("pointercancel",Ea,{passive:!0,capture:!0}),window.addEventListener("pointerdown",e=>{if(e.button!==0||pt.has(e)||!(e.target instanceof Node))return;let a=e.target instanceof Element?e.target.closest(la):null,r=a&&!a.matches('[data-disabled], [aria-disabled="true"]')?a:null,i=null,d=null;for(let n of Oe){let b=Me(n);!b||b.matches(':disabled, [data-disabled], [aria-disabled="true"]')||(n.button===!0?!(n.pressArea??b).contains(e.target):!r||n.choices===!1||!n.visible||!b.contains(r))||(!d||d.contains(b))&&(i=n,d=b)}let u=i&&ut(i,e.clientX,e.clientY,i.button===!0?void 0:r??void 0);u&&(u.by=e.pointerId)},{passive:!0,capture:!0});let Sa=e=>{for(let a of Xe.values())a.by===e.pointerId&&(a.by=-1,ee())};window.addEventListener("pointerup",Sa,{passive:!0,capture:!0}),window.addEventListener("pointercancel",Sa,{passive:!0,capture:!0});let Ta=e=>{if(e.key!==" "&&e.key!=="Enter")return;let a=e.type==="keydown";if(a&&e.repeat)return;if(!a){for(let b of Xe.values())b.key=!1;return ee()}let r=document.activeElement;if(!r)return;let i=r.closest(la),d=i&&!i.matches('[data-disabled], [aria-disabled="true"]')?i:null,u=null,n=null;for(let b of Oe){let p=Me(b);if(!(!p||p.matches(':disabled, [data-disabled], [aria-disabled="true"]')))if(b.button===!0){if(!r.contains(b.canvas))continue;let M=ut(b);M&&(M.key=!0)}else d&&b.choices!==!1&&b.visible&&p.contains(d)&&(!n||n.contains(p))&&(u=b,n=p)}if(u&&d){let b=d.getBoundingClientRect(),p=ut(u,b.left+b.width/2,b.top+b.height/2,d);p&&(p.key=!0)}ee()};window.addEventListener("keydown",Ta,!0),window.addEventListener("keyup",Ta,!0),window.addEventListener("focusout",()=>{for(let e of Xe.values())e.key=!1;ee()},!0);let Ra=e=>{if(e.key!==" "&&e.key!=="Enter")return;let a=e.type==="keydown";if(a&&(!_.on||e.repeat))return;let r=document.activeElement;for(let[i,d]of Le){let u=a&&!d.free&&!!r&&r.contains(i.canvas);u&&!d.key&&!d.press&&(d.x=d.bodyX,d.y=0),d.key=u}ee()};return window.addEventListener("keydown",Ra,!0),window.addEventListener("keyup",Ra,!0),window.addEventListener("focusout",()=>{for(let e of Le.values())e.key=!1;ee()},!0),new MutationObserver(Ct).observe(document.documentElement,{attributes:!0,attributeFilter:["class","data-theme","style"]}),new MutationObserver(Ct).observe(document.body,{attributes:!0,attributeFilter:["data-theme"],subtree:!0}),window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change",Ct),window.addEventListener("resize",Ct,{passive:!0}),l.addEventListener("webglcontextlost",()=>{yt=!0;for(let e of Oe)e.lost(),e.ctx.clearRect(0,0,e.canvas.width,e.canvas.height);for(let[e,a]of Ue){let r=Me(e);e.held=!1,r&&a.moved&&(r.style.translate=""),r&&a.scaled&&(r.style.scale="")}Ue.clear(),wa(),Dt=void 0}),{add:e=>{Oe.add(e),Tt=!0,ee()},remove:e=>{Oe.delete(e),Le.delete(e),Xe.delete(e),e.button===!0&&(Tt=!0,ee()),ke.delete(e),It.delete(e),e.near=void 0;let a=Ue.get(e);if(a){Ue.delete(e),e.held=!1;let d=Me(e);d&&a.moved&&(d.style.translate=""),d&&a.scaled&&(d.style.scale="")}let r=Y.get(e);r&&(Y.delete(e),s.delete(e),clearTimeout(r.timer),t.deleteTexture(r.pic.tex),t.deleteTexture(r.was.tex),t.deleteTexture(r.next.tex));let i=le.get(e);i&&(le.delete(e),t.deleteTexture(i.back.tex),t.deleteTexture(i.front.tex))},wake:ee,light:(e,a)=>{e.button===!0||a?.press?ut(e,void 0,void 0,void 0,a?.on,a?.press===!0&&e.button!==!0,a?.brief):ut(e,void 0,void 0,a?.on??Me(e)??void 0,void 0,!1,a?.brief)},lit:e=>(Xe.get(e)?.glow.x??0)>.004||(Le.get(e)?.glow.x??0)>.004,drive:e=>(dt.add(e),yt?wa():ee(),()=>{dt.delete(e)}),resolveColor:nn}}var Dt;function _a(){return typeof window>"u"?null:(Dt===void 0&&(Dt=Fn()),Dt)}function An(l,t){let o=document.createElement("canvas"),E=o.getContext("2d");if(!E)return()=>{};o.className="glass-surface",o.setAttribute("aria-hidden","true"),l.prepend(o);let x=l.classList.contains("view-glass"),f=x?l.parentElement:l,w=l.classList.contains("sidebar-main-buttons")||l.classList.contains("sidebar-bottom-buttons"),A={x:0,v:0},N={x:0,v:0},X=!1,R=!1,W=0,z=0,q=[0,0,0],Ae=[0,0,0],Ge=le=>t.resolveColor(le).slice(0,3),ie={canvas:o,ctx:E,dirty:!0,visible:!1,button:!x,pull:!1,step(le,K){let ge=_e(A,!K&&X?1:0,Qt.hoverY,le),Y=_e(N,!K&&R?1:0,Qt.press,le);return ge||Y},lens(le){if(le){W=l.offsetWidth,z=l.offsetHeight;let y=getComputedStyle(l);Ae=Ge(y.getPropertyValue("--window-bg"));let C=Ge(y.getPropertyValue("--card-bg")),I=Ge(y.getPropertyValue("--text-color")),P=y.colorScheme.includes("light");q=Ha(C,I,P?0:x?.2:.077)}if(!W||!z)return null;let K=l.getBoundingClientRect(),Y=Math.min(W,z)/Nt,ae=A.x*.7+N.x*1.1,s=W/2+ae*(w?1:1.45),g=z/2+ae*(w?1.45:1),T=12;return{left:-T,top:-T,width:W+T*2,height:z+T*2,cx:T+W/2,cy:T+z/2,hx:s,hy:g,radius:Math.min(s,g),bodyX:0,unit:Y,color:q,surface:Ae,bevel:Nt*.42+N.x*11.6,shadow:.09+N.x*.03,shadowSoftness:23,shadowOffset:11,strength:1,edgeClear:.2,cursorLight:!0,pointerLight:!0,screenX:K.left+K.width/2,screenY:K.top+K.height/2,scale:1}},drawn(){l.hasAttribute("data-glass-ready")||(l.dataset.glassReady="")},lost(){delete l.dataset.glassReady}},V=new AbortController,H={signal:V.signal},De=()=>{R&&(R=!1,t.wake())};f.addEventListener("pointerenter",()=>{X=!0,t.wake()},H),f.addEventListener("pointerleave",()=>{X=R=!1,t.wake()},H),f.addEventListener("pointerdown",()=>{R=!0,t.wake()},H),f.addEventListener("pointerup",De,H),f.addEventListener("pointercancel",De,H),x&&f.addEventListener("click",()=>t.light(ie,{brief:!0}),H);let ye=new ResizeObserver(()=>{ie.dirty=!0,t.wake()});ye.observe(l);let Ne=new IntersectionObserver(([le])=>{ie.visible=le.isIntersecting,ie.dirty=!0,t.wake()});return Ne.observe(l),t.add(ie),()=>{V.abort(),Ne.disconnect(),ye.disconnect(),t.remove(ie),ie.lost(),o.remove()}}function za(){let l=document.documentElement,t=matchMedia("(prefers-reduced-motion: reduce)"),o=document.querySelectorAll(".sidebar-main-buttons, .sidebar-bottom-buttons, .tool-lens, .view-glass, #settings-modal .close-modal"),E=[];function x(){if(!(l.dataset.liquidGlass&&l.dataset.liquidGlass!=="off"&&!t.matches&&l.dataset.lgQuality!=="low")){E.splice(0).forEach(A=>A());return}if(E.length)return;let w=_a();w&&o.forEach(A=>E.push(An(A,w)))}new MutationObserver(x).observe(l,{attributes:!0,attributeFilter:["data-liquid-glass","data-lg-quality"]}),t.addEventListener("change",x),x()}function Ia(l,t,o,E,x,f){let w=Math.max(0,Math.min(f,E/2,x/2));l.beginPath(),l.roundRect(t,o,Math.max(E,0),Math.max(x,0),w)}function Xa(l,t){let{x:o,y:E,length:x,height:f,fillEnd:w}=t;Ia(l,o,E-f/2,x,f,f/2),l.fillStyle=t.track,l.fill();let A=Math.max(o+f,w);w<=o||(t.fillOpacity??1)<=0||(l.save(),l.globalAlpha=t.fillOpacity??1,Ia(l,o,E-f/2,A-o,f,f/2),l.fillStyle=t.accent,l.fill(),l.restore())}function Wa(l,t){return{...l,refraction:l.refraction*t,restRefraction:l.restRefraction*t,bevelWidth:l.bevelWidth*t,shadowSoftness:l.shadowSoftness*t,shadowOffset:l.shadowOffset*t}}function Zt(l,t,o,E,x){let f=l.x-t;if(E>.9995){let A=l.v+o*f,N=Math.exp(-o*x);l.x=t+(f+A*x)*N,l.v=(l.v-o*A*x)*N}else{let A=o*Math.sqrt(1-E*E),N=(l.v+E*o*f)/A,X=Math.exp(-E*o*x),R=Math.cos(A*x),W=Math.sin(A*x),z=(f*R+N*W)*X;l.x=t+z,l.v=X*A*(N*R-f*W)-E*o*z}let w=Math.abs(l.x-t)<5e-4*Math.max(1,Math.abs(t))&&Math.abs(l.v)<.005;return w&&(l.x=t,l.v=0),!w}var ea={omega:16,zeta:.6};var Re=(l,t,o)=>l+(t-l)*o,wt=l=>Math.max(0,Math.min(1,l)),ta={refraction:37,restRefraction:6,bevelWidth:62,cornerRadius:126,magnification:0,dispersion:.12,blurCenter:.35,blurEdge:2.2,frostBlur:4,rimIntensity:.55,topReflection:.3,innerShading:.1,causticStrength:.08,shadowOpacity:.12,shadowSoftness:34,shadowOffset:22};function Va(l,t,o,E,x=ta){let f=Math.max(-.12,Math.min(1.15,l)),w=wt(l),A=Re(t.w/2,o.w/2,f),N=Re(t.h/2,o.h/2,f),X=E*(1-w),R=1-X;return{hx:A,hy:N,radius:Math.min(Re(t.h/2,x.cornerRadius,w),Math.min(A,N)-1),bevel:Math.max(Re(t.h*.42,x.bevelWidth,w),2),refract:Re(x.restRefraction,x.refraction,w)*Re(.06,1,R),mag:x.magnification*w,disp:x.dispersion*R,blurCenter:Re(x.blurCenter,x.frostBlur,X),blurEdge:Re(x.blurEdge,x.frostBlur,X),frost:X,rim:x.rimIntensity*Re(.04,1,R),caustic:x.causticStrength*R,inner:x.innerShading*R,topRefl:x.topReflection*R,shadowOpacity:x.shadowOpacity*Re(.55,1,w)*R,shadowSoftness:x.shadowSoftness*Re(.6,1,w),shadowOffset:x.shadowOffset*Re(.5,1,w)}}var qa={light:{surface:"#dedfe2",track:"#c6c5c9",accent:"#3291FF",accentDeep:"#02458f",frostCenter:"#f9fafc",frostEdge:"#e2e4e9",text:"#1d1d1f",textMuted:"#6e6e75",well:"rgba(0, 0, 0, 0.055)"},dark:{surface:"#17181c",track:"#34353b",accent:"#3291FF",accentDeep:"#02458f",frostCenter:"#2a2c31",frostEdge:"#1c1d21",text:"#f5f5f7",textMuted:"#8d8d95",well:"rgba(255, 255, 255, 0.06)"}};function Ya(l){let t=l.replace("#",""),o=parseInt(t.length===3?t.replace(/./g,"$&$&"):t.slice(0,6),16);return[(o>>16&255)/255,(o>>8&255)/255,(o&255)/255]}var Gn=2.27;function Dn(){return{size:[1,1],unit:1,devicePx:1,blurShift:0,center:[0,0],half:[1,1],radius:1,bevel:1,refract:0,mag:0,disp:0,blurC:.35,blurE:2.2,frost:0,rim:.55,caustic:.08,inner:.1,topRefl:.3,shOp:.12,shSoft:34,shOff:22,stretch:[1,1],shift:[0,0],frostCenter:[.98,.98,.99],frostEdge:[.89,.89,.91],surface:[.87,.87,.89],lensOn:1,lightDir:[0,-1],lightMix:0,light:[0,0,1,0],fgHide:0}}var Nn=new Float32Array([-1,1,0,1,-1,-1,0,0,1,1,1,1,-1,-1,0,0,1,-1,1,0,1,1,1,1]),Pn=`#version 300 es
 in vec2 aPos;
 in vec2 aUv;
 out vec2 vUv;
@@ -29,7 +769,7 @@ void main() {
   vUv = aUv;
   gl_Position = vec4(aPos, 0.0, 1.0);
 }
-`,Te=`#version 300 es
+`,On=`#version 300 es
 precision highp float;
 precision highp int;
 precision highp sampler2D;
@@ -240,4 +980,4 @@ void main() {
   col = ( fg + ( mix( vec4( ( base.xyz * vec3( keep ) ), ( base.w + ( ( 1.0 - base.w ) * ( 1.0 - keep ) ) ) ), vec4( clamp( glass, vec3( 0.0 ), vec3( 1.0 ) ), 1.0 ), mask ) * vec4( ( 1.0 - fg.w ) ) ) );
   outColor = max( vec4( col.xyz, col.w ), 0.0 );
 }
-`,le=["uSize","uUnit","uCenter","uStretch","uHalf","uRadius","uBevel","uRefract","uShift","uMag","uDisp","uBlurC","uBlurE","uBlurShift","uSurface","uTopRefl","uFrostCenter","uFrostEdge","uFrost","uInner","uLightDir","uLightMix","uDevicePx","uRim","uCaustic","uLight","uLensOn","uFgHide","uShSoft","uShOff","uShOp"];function ue(){let a=document.createElement("canvas");return a.width=2,a.height=2,a}function ce(a){let s=a.closest("[data-theme]")?.getAttribute("data-theme");return s?s==="dark"?"dark":"light":document.documentElement.classList.contains("dark")?"dark":"light"}function $(a,s){let[e,d,i]=ie(s);a[0]=e,a[1]=d,a[2]=i}async function Re(){let a=document.createElement("canvas"),s=a.getContext("webgl2",{alpha:!0,premultipliedAlpha:!0,antialias:!1,depth:!1,stencil:!1});if(!s)throw new Error("WebGL2 is not available");let e=s,d=0,i=0,n,r=new Float32Array(0),g=!1;function p(){let t=(b,T)=>{let u=e.createShader(b);return e.shaderSource(u,T),e.compileShader(u),u},o=t(e.VERTEX_SHADER,Se),c=t(e.FRAGMENT_SHADER,Te),l=e.createProgram();if(e.attachShader(l,o),e.attachShader(l,c),e.bindAttribLocation(l,0,"aPos"),e.bindAttribLocation(l,1,"aUv"),e.linkProgram(l),!e.getProgramParameter(l,e.LINK_STATUS)){if(e.isContextLost())return!1;for(let b of[o,c])e.getShaderParameter(b,e.COMPILE_STATUS)||console.warn("[liquid-glass] control shader failed to compile",e.getShaderInfoLog(b));throw new Error("The glass shader did not link")}e.useProgram(l),e.bindBuffer(e.ARRAY_BUFFER,e.createBuffer()),e.bufferData(e.ARRAY_BUFFER,Ee,e.STATIC_DRAW),e.enableVertexAttribArray(0),e.vertexAttribPointer(0,2,e.FLOAT,!1,16,0),e.enableVertexAttribArray(1),e.vertexAttribPointer(1,2,e.FLOAT,!1,16,8);let m=e.getUniformBlockIndex(l,"Lens");e.uniformBlockBinding(l,m,0);let x=e.getActiveUniforms(l,e.getUniformIndices(l,[...le]),e.UNIFORM_OFFSET);return n=Object.fromEntries(le.map((b,T)=>[b,x[T]/4])),r=new Float32Array(e.getActiveUniformBlockParameter(l,m,e.UNIFORM_BLOCK_DATA_SIZE)/4),e.bindBufferBase(e.UNIFORM_BUFFER,0,e.createBuffer()),e.bufferData(e.UNIFORM_BUFFER,r.byteLength,e.DYNAMIC_DRAW),e.uniform1i(e.getUniformLocation(l,"uBack"),0),e.uniform1i(e.getUniformLocation(l,"uFront"),1),e.disable(e.BLEND),e.disable(e.DEPTH_TEST),e.pixelStorei(e.UNPACK_FLIP_Y_WEBGL,!0),e.pixelStorei(e.UNPACK_PREMULTIPLY_ALPHA_WEBGL,!0),e.pixelStorei(e.UNPACK_COLORSPACE_CONVERSION_WEBGL,e.NONE),!0}g=p();function y(t,o,c,l){return e.activeTexture(e.TEXTURE0+o),t?e.bindTexture(e.TEXTURE_2D,t):(t=e.createTexture(),e.bindTexture(e.TEXTURE_2D,t),e.texParameteri(e.TEXTURE_2D,e.TEXTURE_WRAP_S,e.CLAMP_TO_EDGE),e.texParameteri(e.TEXTURE_2D,e.TEXTURE_WRAP_T,e.CLAMP_TO_EDGE),e.texParameteri(e.TEXTURE_2D,e.TEXTURE_MAG_FILTER,e.LINEAR),e.texParameteri(e.TEXTURE_2D,e.TEXTURE_MIN_FILTER,l?e.LINEAR_MIPMAP_LINEAR:e.LINEAR)),e.texImage2D(e.TEXTURE_2D,0,e.RGBA8,e.RGBA,e.UNSIGNED_BYTE,c),l&&e.generateMipmap(e.TEXTURE_2D),t}let f=new Set,E=window.matchMedia("(prefers-reduced-motion: reduce)"),S=0,M=()=>{S||(S=requestAnimationFrame(A))};a.addEventListener("webglcontextlost",t=>{t.preventDefault(),g=!1}),a.addEventListener("webglcontextrestored",()=>{for(let t of f)t.bgTex=t.fgTex=null,t.dirty=!0;d=a.width,i=a.height,g=p(),M()});let z=new IntersectionObserver(t=>{for(let o of t)for(let c of f)c.canvas===o.target&&(c.visible=o.isIntersecting,c.visible&&(c.dirty=!0));M()}),I=()=>{f.forEach(t=>t.dirty=!0),M()};new MutationObserver(I).observe(document.documentElement,{attributes:!0,attributeFilter:["data-theme"],subtree:!0}),new MutationObserver(I).observe(document.documentElement,{attributes:!0,attributeFilter:["class"]});function N(t,o){let c=Math.min(window.devicePixelRatio||1,2),l=Math.max(2,Math.round(o.width*c)),m=Math.max(2,Math.round(o.height*c));if(!(l===t.devW&&m===t.devH&&c===t.dpr)){t.devW=l,t.devH=m,t.dpr=c,t.canvas.width=l,t.canvas.height=m;for(let x of[t.bgCanvas,t.fgCanvas])x.width=l,x.height=m}}let w={x:0,y:0,active:!1,moved:!1,mix:0};window.addEventListener("pointermove",t=>{w.x=t.clientX,w.y=t.clientY,w.active=!0,w.moved=!0,M()},{passive:!0}),window.addEventListener("scroll",()=>{w.moved=!0,M()},{passive:!0,capture:!0}),document.documentElement.addEventListener("pointerleave",()=>{w.active=!1,w.moved=!0,M()});for(let t of["pointerdown","pointerup","pointercancel","pointerout"])window.addEventListener(t,M,{passive:!0,capture:!0});let v={x:0,y:0,over:null,id:-1};window.addEventListener("pointermove",t=>{!R.on||t.pointerId!==v.id||(v.x=t.clientX,v.y=t.clientY,v.over=t.target)},{passive:!0,capture:!0}),window.addEventListener("pointerdown",t=>{!R.on||t.button!==0||re.has(t)||(v.x=t.clientX,v.y=t.clientY,v.over=t.target,v.id=t.pointerId)},{passive:!0,capture:!0});let P=t=>{if(t.pointerId===v.id){v.id=-1;for(let o of f)o.light.press=!1}};window.addEventListener("pointerup",P,{passive:!0,capture:!0}),window.addEventListener("pointercancel",P,{passive:!0,capture:!0});let F=t=>{if(t.key!==" "&&t.key!=="Enter")return;let o=t.type==="keydown";if(o&&(!R.on||t.repeat))return;let c=document.activeElement;for(let l of f){let m=l.canvas.parentElement,x=o&&!!c&&!!m&&(m.contains(c)||c.contains(m));x&&!l.light.key&&!l.light.press&&(l.light.x=l.light.y=0),l.light.key=x}M()};window.addEventListener("keydown",F,!0),window.addEventListener("keyup",F,!0),window.addEventListener("focusout",()=>{for(let t of f)t.light.key=!1;M()},!0);function O(t,o,c,l){let m=t.light,x=t.u.light;if(!R.on&&m.glow.x===0&&x[3]===0)return{changed:!1,moving:!1};if(R.on&&t.lensHx>0&&v.id!==-1&&!m.press){let D=t.canvas.getBoundingClientRect(),j=D.left+t.lensX*o.unit,J=D.top+t.lensY*o.unit,X=t.canvas.parentElement;Math.abs(v.x-j)<=t.lensHx*o.unit&&Math.abs(v.y-J)<=t.lensHy*o.unit&&X&&v.over instanceof Node&&X.contains(v.over)&&!X.matches(':disabled, [data-disabled], [aria-disabled="true"]')&&(m.press=!0,m.x=v.x-j,m.y=v.y-J)}let b=m.press||m.key,T=R.on&&b?R.press:0,u=!1;l?(m.glow.x=T,m.glow.v=0):u=oe(m.glow,T,b?{omega:2*Math.PI/Math.max(R.rise,.01),zeta:Math.min(1,Math.max(.05,1-R.riseBounce))}:{omega:2*Math.PI/Math.max(R.fade,.01),zeta:1},c);let h=Math.min(1,Math.max(0,m.glow.x)),B=ce(t.canvas)==="dark"?R.strengthDark:R.strength,fe=Math.min(Math.max(R.sizeMin,R.sizeMax),Math.max(R.sizeMin,R.size*2*Math.max(t.lensHx,t.lensHy)*o.unit)),_=h>0?[m.x/o.unit,m.y/o.unit,fe/o.unit,h*Math.min(1,Math.max(0,B))]:[0,0,1,0],K=_[0]!==x[0]||_[1]!==x[1]||_[2]!==x[2]||_[3]!==x[3];if(K)for(let D=0;D<4;D++)x[D]=_[D];return{changed:K,moving:u}}function U(t,o){let c=t.canvas.getBoundingClientRect(),l=w.x-(c.left+t.lensX*o.unit),m=w.y-(c.top+t.lensY*o.unit),b=Math.hypot(l,m)>.5?Math.round(Math.atan2(m,l)*(360/Math.PI)):t.aim,T=o.cursorLight?w.mix:0,u=T===t.u.lightMix&&(T===0||b===t.aim);return b!==t.aim&&(t.aim=b,t.u.lightDir[0]=Math.cos(b*Math.PI/360),t.u.lightDir[1]=Math.sin(b*Math.PI/360)),t.u.lightMix=T,!u}function G(t){if(!g||!t.bgTex||!t.fgTex)return;(d<t.devW||i<t.devH)&&(d=a.width=Math.max(d,t.devW),i=a.height=Math.max(i,t.devH)),e.viewport(0,i-t.devH,t.devW,t.devH),e.activeTexture(e.TEXTURE0),e.bindTexture(e.TEXTURE_2D,t.bgTex),e.activeTexture(e.TEXTURE1),e.bindTexture(e.TEXTURE_2D,t.fgTex);let o=t.u;r.set(o.size,n.uSize),r[n.uUnit]=o.unit,r[n.uDevicePx]=o.devicePx,r[n.uBlurShift]=o.blurShift,r.set(o.center,n.uCenter),r.set(o.half,n.uHalf),r[n.uRadius]=o.radius,r[n.uBevel]=o.bevel,r[n.uRefract]=o.refract,r[n.uMag]=o.mag,r[n.uDisp]=o.disp,r[n.uBlurC]=o.blurC,r[n.uBlurE]=o.blurE,r[n.uFrost]=o.frost,r[n.uRim]=o.rim,r[n.uCaustic]=o.caustic,r[n.uInner]=o.inner,r[n.uTopRefl]=o.topRefl,r[n.uShOp]=o.shOp,r[n.uShSoft]=o.shSoft,r[n.uShOff]=o.shOff,r.set(o.stretch,n.uStretch),r.set(o.shift,n.uShift),r.set(o.frostCenter,n.uFrostCenter),r.set(o.frostEdge,n.uFrostEdge),r.set(o.surface,n.uSurface),r[n.uLensOn]=o.lensOn,r.set(o.lightDir,n.uLightDir),r[n.uLightMix]=o.lightMix,r.set(o.light,n.uLight),r[n.uFgHide]=o.fgHide,e.bufferSubData(e.UNIFORM_BUFFER,0,r),e.drawArrays(e.TRIANGLES,0,6),t.ctx.clearRect(0,0,t.devW,t.devH),t.ctx.drawImage(a,0,0,t.devW,t.devH,0,0,t.devW,t.devH)}function C(t,o){let c=performance.now(),l=t.spec();N(t,l);let m=ce(t.canvas),x=se[m],b=t.bgCanvas.getContext("2d"),T=t.fgCanvas.getContext("2d");for(let B of[b,T])B.setTransform(1,0,0,1,0,0),B.clearRect(0,0,t.devW,t.devH),B.setTransform(t.dpr,0,0,t.dpr,0,0);let u=l.draw(b,T,x,m);g&&(t.bgTex=y(t.bgTex,0,t.bgCanvas,!0),t.fgTex=y(t.fgTex,1,t.fgCanvas,!1));let h=t.u;h.size[0]=t.devW,h.size[1]=t.devH,h.unit=l.unit*t.dpr,h.devicePx=1/(l.unit*t.dpr),h.blurShift=Math.log2(Math.max(l.unit*t.dpr/ye,.001)),h.center[0]=u.x,h.center[1]=u.y,h.half[0]=Math.max(u.hx,.5),h.half[1]=Math.max(u.hy,.5),h.radius=Math.max(0,Math.min(u.radius,Math.min(u.hx,u.hy)-.5)),h.bevel=Math.max(u.bevel,1),h.refract=u.refract,h.mag=u.mag,h.disp=u.disp,h.blurC=u.blurCenter,h.blurE=u.blurEdge,h.frost=u.frost,h.rim=u.rim,h.caustic=u.caustic,h.inner=u.inner,h.topRefl=u.topRefl,h.shOp=u.shadowOpacity,h.shSoft=u.shadowSoftness,h.shOff=u.shadowOffset,h.stretch[0]=u.stretchX,h.stretch[1]=u.stretchY,h.shift[0]=u.shiftX,h.shift[1]=0,$(h.frostCenter,u.frostCenter??x.frostCenter),$(h.frostEdge,u.frostEdge??x.frostEdge),(o||!t.surface)&&(t.surface=getComputedStyle(t.canvas).getPropertyValue("--glass-surface").trim()||x.surface),$(h.surface,t.surface.startsWith("#")?t.surface:x.surface),h.lensOn=u.visible===!1?0:1,h.fgHide=l.fgUnderLens??0,t.lensX=u.x,t.lensY=u.y,t.lensHx=u.visible===!1?0:u.hx*u.stretchX,t.lensHy=u.visible===!1?0:u.hy*u.stretchY,U(t,l),G(t),t.renders++,t.renderMs+=performance.now()-c}let k=0;function A(t){S=0;let o=k?Math.min((t-k)/1e3,1/30):1/60;k=t;let c=w.active?1:0,l=w.mix;w.mix=E.matches?c:w.mix+(c-w.mix)*Math.min(1,o*6),Math.abs(w.mix-c)<.002&&(w.mix=c);let m=w.moved||w.mix!==l;w.moved=!1;let x=w.mix!==c;for(let b of f){let T=b.spec(),u=T.step?.(o,E.matches)??!1;if(u&&(x=!0),!b.visible)continue;let h=O(b,T,o,E.matches);if(h.moving&&(x=!0),u||b.dirty||T.alwaysRender){let B=b.dirty;b.dirty=!1,C(b,B),T.alwaysRender&&(x=!0)}else if(m&&b.devW>0){let B=b.spec();(B.cursorLight&&U(b,B)||h.changed)&&G(b)}else h.changed&&b.devW>0&&G(b)}x?S=requestAnimationFrame(A):k=0}return M(),{async createView(t,o){let c={canvas:t,ctx:t.getContext("2d",{willReadFrequently:!1}),spec:o,bgCanvas:ue(),fgCanvas:ue(),bgTex:null,fgTex:null,u:Me(),devW:0,devH:0,dpr:0,dirty:!0,visible:!0,surface:"",lensX:0,lensY:0,aim:9999,lensHx:0,lensHy:0,light:{glow:{x:0,v:0},x:0,y:0,press:!1,key:!1},renders:0,renderMs:0};return f.add(c),z.observe(t),N(c,o()),M(),{invalidate:()=>{c.dirty=!0,M()},stats:()=>({renders:c.renders,ms:c.renderMs}),dispose:()=>{f.delete(c),z.unobserve(t),e.deleteTexture(c.bgTex),e.deleteTexture(c.fgTex)}}}}}var de=null;function he(){return de??=Re(),de}async function Le(a,s){let e=a.type==="checkbox",d=a.parentElement,i=document.createElement("canvas");i.setAttribute("aria-hidden","true"),i.className="glass-control-canvas";let n=()=>e?Number(a.checked):H((a.valueAsNumber-Number(a.min))/(Number(a.max||100)-Number(a.min)||1)),r={x:n(),v:0},g={x:0,v:0},p=!1,y="",f=0,E=e?22/60:.25,S=e?{w:81,h:51}:{w:132,h:68},M=e?{w:124,h:78}:{w:200,h:98},z=ee(Y,M.h/120),I=e?4.5:0,N={unit:E,width:0,height:72,cursorLight:!0,step(C){let k=n(),A=V(r,k,e?16:42,e?.72:1,C),t=p||e&&Math.abs(k-r.x)>.08,o=V(g,Number(t),q.omega,q.zeta,C);return A||o},draw(C,k,A){let t=H(r.x);Z(C,{x:24,y:30,length:f,height:e?22:8,fillEnd:24+f*(e?1:t),track:A.track,accent:y||A.accent,fillOpacity:e?t:1});let o=te(g.x,S,M,1,z),c=f/E,l=e?I+S.w/2:o.hx*(1-.44*H(g.x)),m=e?l+r.x*(c-2*l):Math.max(l,Math.min(c-l,t*c));return{...o,x:24/E+m,y:30/E,stretchX:1,stretchY:1,shiftX:0,frostCenter:"#ffffff",frostEdge:"#e9ebef"}}};function w(){f=d.clientWidth,N.width=f+48;let C=getComputedStyle(a),k=C.colorScheme.includes("dark")?"dark":"light";i.dataset.theme!==k&&(i.dataset.theme=k),y=C.getPropertyValue("--accent-color").trim()}w();let v=await s.createView(i,()=>N),P=new AbortController,F={signal:P.signal};a.addEventListener("input",v.invalidate,F),a.addEventListener("pointerdown",()=>{p=!0,v.invalidate()},F);let O=()=>{p&&(p=!1,v.invalidate())};window.addEventListener("pointerup",O,F),window.addEventListener("pointercancel",O,F),window.addEventListener("blur",O,F),d.append(i);let U=()=>{w(),v.invalidate()},G=new ResizeObserver(U);return G.observe(d),{update:U,dispose(){P.abort(),G.disconnect(),v.dispose(),i.remove()}}}function ke(a){let s=document.documentElement,e=matchMedia("(prefers-reduced-motion: reduce)"),d=new Map,i=!1;function n(){let p=!i&&!e.matches&&a.classList.contains("show")&&s.dataset.liquidGlass&&s.dataset.liquidGlass!=="off"&&s.dataset.lgQuality!=="low",y=new Set(p?a.querySelectorAll(".settings-panel.is-active :is(.setting-toggle, .glass-range) > input:enabled"):[]);for(let[f,E]of d)y.has(f)||(d.delete(f),E.then(S=>S.dispose(),()=>{}));for(let f of y){let E=d.get(f);if(E){E.then(M=>M.update(),()=>{});continue}let S=he().then(M=>Le(f,M));d.set(f,S),S.catch(()=>{i=!0,n()})}}let r=new MutationObserver(n);r.observe(a,{attributes:!0,attributeFilter:["class"]}),a.querySelectorAll(".settings-panel").forEach(p=>r.observe(p,{attributes:!0,attributeFilter:["hidden"]}));let g=a.querySelector("#plugin-manager");g&&r.observe(g,{childList:!0,subtree:!0}),r.observe(s,{attributes:!0,attributeFilter:["data-liquid-glass","data-theme","data-lg-quality"]}),e.addEventListener("change",n),window.addEventListener("fgs-settings",()=>queueMicrotask(n)),n()}return we(Be);})();
+`,$a=["uSize","uUnit","uCenter","uStretch","uHalf","uRadius","uBevel","uRefract","uShift","uMag","uDisp","uBlurC","uBlurE","uBlurShift","uSurface","uTopRefl","uFrostCenter","uFrostEdge","uFrost","uInner","uLightDir","uLightMix","uDevicePx","uRim","uCaustic","uLight","uLensOn","uFgHide","uShSoft","uShOff","uShOp"];function Ka(){let l=document.createElement("canvas");return l.width=2,l.height=2,l}function ja(l){let t=l.closest("[data-theme]")?.getAttribute("data-theme");return t?t==="dark"?"dark":"light":document.documentElement.classList.contains("dark")?"dark":"light"}function aa(l,t){let[o,E,x]=Ya(t);l[0]=o,l[1]=E,l[2]=x}async function Un(){let l=document.createElement("canvas"),t=l.getContext("webgl2",{alpha:!0,premultipliedAlpha:!0,antialias:!1,depth:!1,stencil:!1});if(!t)throw new Error("WebGL2 is not available");let o=t,E=0,x=0,f,w=new Float32Array(0),A=!1;function N(){let s=(P,j)=>{let L=o.createShader(P);return o.shaderSource(L,j),o.compileShader(L),L},g=s(o.VERTEX_SHADER,Pn),T=s(o.FRAGMENT_SHADER,On),y=o.createProgram();if(o.attachShader(y,g),o.attachShader(y,T),o.bindAttribLocation(y,0,"aPos"),o.bindAttribLocation(y,1,"aUv"),o.linkProgram(y),!o.getProgramParameter(y,o.LINK_STATUS)){if(o.isContextLost())return!1;for(let P of[g,T])o.getShaderParameter(P,o.COMPILE_STATUS)||console.warn("[liquid-glass] control shader failed to compile",o.getShaderInfoLog(P));throw new Error("The glass shader did not link")}o.useProgram(y),o.bindBuffer(o.ARRAY_BUFFER,o.createBuffer()),o.bufferData(o.ARRAY_BUFFER,Nn,o.STATIC_DRAW),o.enableVertexAttribArray(0),o.vertexAttribPointer(0,2,o.FLOAT,!1,16,0),o.enableVertexAttribArray(1),o.vertexAttribPointer(1,2,o.FLOAT,!1,16,8);let C=o.getUniformBlockIndex(y,"Lens");o.uniformBlockBinding(y,C,0);let I=o.getActiveUniforms(y,o.getUniformIndices(y,[...$a]),o.UNIFORM_OFFSET);return f=Object.fromEntries($a.map((P,j)=>[P,I[j]/4])),w=new Float32Array(o.getActiveUniformBlockParameter(y,C,o.UNIFORM_BLOCK_DATA_SIZE)/4),o.bindBufferBase(o.UNIFORM_BUFFER,0,o.createBuffer()),o.bufferData(o.UNIFORM_BUFFER,w.byteLength,o.DYNAMIC_DRAW),o.uniform1i(o.getUniformLocation(y,"uBack"),0),o.uniform1i(o.getUniformLocation(y,"uFront"),1),o.disable(o.BLEND),o.disable(o.DEPTH_TEST),o.pixelStorei(o.UNPACK_FLIP_Y_WEBGL,!0),o.pixelStorei(o.UNPACK_PREMULTIPLY_ALPHA_WEBGL,!0),o.pixelStorei(o.UNPACK_COLORSPACE_CONVERSION_WEBGL,o.NONE),!0}A=N();function X(s,g,T,y){return o.activeTexture(o.TEXTURE0+g),s?o.bindTexture(o.TEXTURE_2D,s):(s=o.createTexture(),o.bindTexture(o.TEXTURE_2D,s),o.texParameteri(o.TEXTURE_2D,o.TEXTURE_WRAP_S,o.CLAMP_TO_EDGE),o.texParameteri(o.TEXTURE_2D,o.TEXTURE_WRAP_T,o.CLAMP_TO_EDGE),o.texParameteri(o.TEXTURE_2D,o.TEXTURE_MAG_FILTER,o.LINEAR),o.texParameteri(o.TEXTURE_2D,o.TEXTURE_MIN_FILTER,y?o.LINEAR_MIPMAP_LINEAR:o.LINEAR)),o.texImage2D(o.TEXTURE_2D,0,o.RGBA8,o.RGBA,o.UNSIGNED_BYTE,T),y&&o.generateMipmap(o.TEXTURE_2D),s}let R=new Set,W=window.matchMedia("(prefers-reduced-motion: reduce)"),z=0,q=()=>{z||(z=requestAnimationFrame(ae))};l.addEventListener("webglcontextlost",s=>{s.preventDefault(),A=!1}),l.addEventListener("webglcontextrestored",()=>{for(let s of R)s.bgTex=s.fgTex=null,s.dirty=!0;E=l.width,x=l.height,A=N(),q()});let Ae=new IntersectionObserver(s=>{for(let g of s)for(let T of R)T.canvas===g.target&&(T.visible=g.isIntersecting,T.visible&&(T.dirty=!0));q()}),Ge=()=>{R.forEach(s=>s.dirty=!0),q()};new MutationObserver(Ge).observe(document.documentElement,{attributes:!0,attributeFilter:["data-theme"],subtree:!0}),new MutationObserver(Ge).observe(document.documentElement,{attributes:!0,attributeFilter:["class"]});function ie(s,g){let T=Math.min(window.devicePixelRatio||1,2),y=Math.max(2,Math.round(g.width*T)),C=Math.max(2,Math.round(g.height*T));if(!(y===s.devW&&C===s.devH&&T===s.dpr)){s.devW=y,s.devH=C,s.dpr=T,s.canvas.width=y,s.canvas.height=C;for(let I of[s.bgCanvas,s.fgCanvas])I.width=y,I.height=C}}let V={x:0,y:0,active:!1,moved:!1,mix:0};window.addEventListener("pointermove",s=>{V.x=s.clientX,V.y=s.clientY,V.active=!0,V.moved=!0,q()},{passive:!0}),window.addEventListener("scroll",()=>{V.moved=!0,q()},{passive:!0,capture:!0}),document.documentElement.addEventListener("pointerleave",()=>{V.active=!1,V.moved=!0,q()});for(let s of["pointerdown","pointerup","pointercancel","pointerout"])window.addEventListener(s,q,{passive:!0,capture:!0});let H={x:0,y:0,over:null,id:-1};window.addEventListener("pointermove",s=>{!_.on||s.pointerId!==H.id||(H.x=s.clientX,H.y=s.clientY,H.over=s.target)},{passive:!0,capture:!0}),window.addEventListener("pointerdown",s=>{!_.on||s.button!==0||pt.has(s)||(H.x=s.clientX,H.y=s.clientY,H.over=s.target,H.id=s.pointerId)},{passive:!0,capture:!0});let De=s=>{if(s.pointerId===H.id){H.id=-1;for(let g of R)g.light.press=!1}};window.addEventListener("pointerup",De,{passive:!0,capture:!0}),window.addEventListener("pointercancel",De,{passive:!0,capture:!0});let ye=s=>{if(s.key!==" "&&s.key!=="Enter")return;let g=s.type==="keydown";if(g&&(!_.on||s.repeat))return;let T=document.activeElement;for(let y of R){let C=y.canvas.parentElement,I=g&&!!T&&!!C&&(C.contains(T)||T.contains(C));I&&!y.light.key&&!y.light.press&&(y.light.x=y.light.y=0),y.light.key=I}q()};window.addEventListener("keydown",ye,!0),window.addEventListener("keyup",ye,!0),window.addEventListener("focusout",()=>{for(let s of R)s.light.key=!1;q()},!0);function Ne(s,g,T,y){let C=s.light,I=s.u.light;if(!_.on&&C.glow.x===0&&I[3]===0)return{changed:!1,moving:!1};if(_.on&&s.lensHx>0&&H.id!==-1&&!C.press){let Pe=s.canvas.getBoundingClientRect(),Ye=Pe.left+s.lensX*g.unit,vt=Pe.top+s.lensY*g.unit,Je=s.canvas.parentElement;Math.abs(H.x-Ye)<=s.lensHx*g.unit&&Math.abs(H.y-vt)<=s.lensHy*g.unit&&Je&&H.over instanceof Node&&Je.contains(H.over)&&!Je.matches(':disabled, [data-disabled], [aria-disabled="true"]')&&(C.press=!0,C.x=H.x-Ye,C.y=H.y-vt)}let P=C.press||C.key,j=_.on&&P?_.press:0,L=!1;y?(C.glow.x=j,C.glow.v=0):L=_e(C.glow,j,P?{omega:2*Math.PI/Math.max(_.rise,.01),zeta:Math.min(1,Math.max(.05,1-_.riseBounce))}:{omega:2*Math.PI/Math.max(_.fade,.01),zeta:1},T);let B=Math.min(1,Math.max(0,C.glow.x)),Se=ja(s.canvas)==="dark"?_.strengthDark:_.strength,rt=Math.min(Math.max(_.sizeMin,_.sizeMax),Math.max(_.sizeMin,_.size*2*Math.max(s.lensHx,s.lensHy)*g.unit)),Ke=B>0?[C.x/g.unit,C.y/g.unit,rt/g.unit,B*Math.min(1,Math.max(0,Se))]:[0,0,1,0],je=Ke[0]!==I[0]||Ke[1]!==I[1]||Ke[2]!==I[2]||Ke[3]!==I[3];if(je)for(let Pe=0;Pe<4;Pe++)I[Pe]=Ke[Pe];return{changed:je,moving:L}}function le(s,g){let T=s.canvas.getBoundingClientRect(),y=V.x-(T.left+s.lensX*g.unit),C=V.y-(T.top+s.lensY*g.unit),P=Math.hypot(y,C)>.5?Math.round(Math.atan2(C,y)*(360/Math.PI)):s.aim,j=g.cursorLight?V.mix:0,L=j===s.u.lightMix&&(j===0||P===s.aim);return P!==s.aim&&(s.aim=P,s.u.lightDir[0]=Math.cos(P*Math.PI/360),s.u.lightDir[1]=Math.sin(P*Math.PI/360)),s.u.lightMix=j,!L}function K(s){if(!A||!s.bgTex||!s.fgTex)return;(E<s.devW||x<s.devH)&&(E=l.width=Math.max(E,s.devW),x=l.height=Math.max(x,s.devH)),o.viewport(0,x-s.devH,s.devW,s.devH),o.activeTexture(o.TEXTURE0),o.bindTexture(o.TEXTURE_2D,s.bgTex),o.activeTexture(o.TEXTURE1),o.bindTexture(o.TEXTURE_2D,s.fgTex);let g=s.u;w.set(g.size,f.uSize),w[f.uUnit]=g.unit,w[f.uDevicePx]=g.devicePx,w[f.uBlurShift]=g.blurShift,w.set(g.center,f.uCenter),w.set(g.half,f.uHalf),w[f.uRadius]=g.radius,w[f.uBevel]=g.bevel,w[f.uRefract]=g.refract,w[f.uMag]=g.mag,w[f.uDisp]=g.disp,w[f.uBlurC]=g.blurC,w[f.uBlurE]=g.blurE,w[f.uFrost]=g.frost,w[f.uRim]=g.rim,w[f.uCaustic]=g.caustic,w[f.uInner]=g.inner,w[f.uTopRefl]=g.topRefl,w[f.uShOp]=g.shOp,w[f.uShSoft]=g.shSoft,w[f.uShOff]=g.shOff,w.set(g.stretch,f.uStretch),w.set(g.shift,f.uShift),w.set(g.frostCenter,f.uFrostCenter),w.set(g.frostEdge,f.uFrostEdge),w.set(g.surface,f.uSurface),w[f.uLensOn]=g.lensOn,w.set(g.lightDir,f.uLightDir),w[f.uLightMix]=g.lightMix,w.set(g.light,f.uLight),w[f.uFgHide]=g.fgHide,o.bufferSubData(o.UNIFORM_BUFFER,0,w),o.drawArrays(o.TRIANGLES,0,6),s.ctx.clearRect(0,0,s.devW,s.devH),s.ctx.drawImage(l,0,0,s.devW,s.devH,0,0,s.devW,s.devH)}function ge(s,g){let T=performance.now(),y=s.spec();ie(s,y);let C=ja(s.canvas),I=qa[C],P=s.bgCanvas.getContext("2d"),j=s.fgCanvas.getContext("2d");for(let Se of[P,j])Se.setTransform(1,0,0,1,0,0),Se.clearRect(0,0,s.devW,s.devH),Se.setTransform(s.dpr,0,0,s.dpr,0,0);let L=y.draw(P,j,I,C);A&&(s.bgTex=X(s.bgTex,0,s.bgCanvas,!0),s.fgTex=X(s.fgTex,1,s.fgCanvas,!1));let B=s.u;B.size[0]=s.devW,B.size[1]=s.devH,B.unit=y.unit*s.dpr,B.devicePx=1/(y.unit*s.dpr),B.blurShift=Math.log2(Math.max(y.unit*s.dpr/Gn,.001)),B.center[0]=L.x,B.center[1]=L.y,B.half[0]=Math.max(L.hx,.5),B.half[1]=Math.max(L.hy,.5),B.radius=Math.max(0,Math.min(L.radius,Math.min(L.hx,L.hy)-.5)),B.bevel=Math.max(L.bevel,1),B.refract=L.refract,B.mag=L.mag,B.disp=L.disp,B.blurC=L.blurCenter,B.blurE=L.blurEdge,B.frost=L.frost,B.rim=L.rim,B.caustic=L.caustic,B.inner=L.inner,B.topRefl=L.topRefl,B.shOp=L.shadowOpacity,B.shSoft=L.shadowSoftness,B.shOff=L.shadowOffset,B.stretch[0]=L.stretchX,B.stretch[1]=L.stretchY,B.shift[0]=L.shiftX,B.shift[1]=0,aa(B.frostCenter,L.frostCenter??I.frostCenter),aa(B.frostEdge,L.frostEdge??I.frostEdge),(g||!s.surface)&&(s.surface=getComputedStyle(s.canvas).getPropertyValue("--glass-surface").trim()||I.surface),aa(B.surface,s.surface.startsWith("#")?s.surface:I.surface),B.lensOn=L.visible===!1?0:1,B.fgHide=y.fgUnderLens??0,s.lensX=L.x,s.lensY=L.y,s.lensHx=L.visible===!1?0:L.hx*L.stretchX,s.lensHy=L.visible===!1?0:L.hy*L.stretchY,le(s,y),K(s),s.renders++,s.renderMs+=performance.now()-T}let Y=0;function ae(s){z=0;let g=Y?Math.min((s-Y)/1e3,1/30):1/60;Y=s;let T=V.active?1:0,y=V.mix;V.mix=W.matches?T:V.mix+(T-V.mix)*Math.min(1,g*6),Math.abs(V.mix-T)<.002&&(V.mix=T);let C=V.moved||V.mix!==y;V.moved=!1;let I=V.mix!==T;for(let P of R){let j=P.spec(),L=j.step?.(g,W.matches)??!1;if(L&&(I=!0),!P.visible)continue;let B=Ne(P,j,g,W.matches);if(B.moving&&(I=!0),L||P.dirty||j.alwaysRender){let Se=P.dirty;P.dirty=!1,ge(P,Se),j.alwaysRender&&(I=!0)}else if(C&&P.devW>0){let Se=P.spec();(Se.cursorLight&&le(P,Se)||B.changed)&&K(P)}else B.changed&&P.devW>0&&K(P)}I?z=requestAnimationFrame(ae):Y=0}return q(),{async createView(s,g){let T={canvas:s,ctx:s.getContext("2d",{willReadFrequently:!1}),spec:g,bgCanvas:Ka(),fgCanvas:Ka(),bgTex:null,fgTex:null,u:Dn(),devW:0,devH:0,dpr:0,dirty:!0,visible:!0,surface:"",lensX:0,lensY:0,aim:9999,lensHx:0,lensHy:0,light:{glow:{x:0,v:0},x:0,y:0,press:!1,key:!1},renders:0,renderMs:0};return R.add(T),Ae.observe(s),ie(T,g()),q(),{invalidate:()=>{T.dirty=!0,q()},stats:()=>({renders:T.renders,ms:T.renderMs}),dispose:()=>{R.delete(T),Ae.unobserve(s),o.deleteTexture(T.bgTex),o.deleteTexture(T.fgTex)}}}}}var Ja=null;function Qa(){return Ja??=Un(),Ja}async function Hn(l,t){let o=l.type==="checkbox",E=l.parentElement,x=document.createElement("canvas");x.setAttribute("aria-hidden","true"),x.className="glass-control-canvas";let f=()=>o?Number(l.checked):wt((l.valueAsNumber-Number(l.min))/(Number(l.max||100)-Number(l.min)||1)),w={x:f(),v:0},A={x:0,v:0},N=!1,X="",R=0,W=o?22/60:.25,z=o?{w:81,h:51}:{w:132,h:68},q=o?{w:124,h:78}:{w:200,h:98},Ae=Wa(ta,q.h/120),Ge=o?4.5:0,ie={unit:W,width:0,height:72,cursorLight:!0,step(ge){let Y=f(),ae=Zt(w,Y,o?16:42,o?.72:1,ge),s=N||o&&Math.abs(Y-w.x)>.08,g=Zt(A,Number(s),ea.omega,ea.zeta,ge);return ae||g},draw(ge,Y,ae){let s=wt(w.x);Xa(ge,{x:24,y:30,length:R,height:o?22:8,fillEnd:24+R*(o?1:s),track:ae.track,accent:X||ae.accent,fillOpacity:o?s:1});let g=Va(A.x,z,q,1,Ae),T=R/W,y=o?Ge+z.w/2:g.hx*(1-.44*wt(A.x)),C=o?y+w.x*(T-2*y):Math.max(y,Math.min(T-y,s*T));return{...g,x:24/W+C,y:30/W,stretchX:1,stretchY:1,shiftX:0,frostCenter:"#ffffff",frostEdge:"#e9ebef"}}};function V(){R=E.clientWidth,ie.width=R+48;let ge=getComputedStyle(l),Y=ge.colorScheme.includes("dark")?"dark":"light";x.dataset.theme!==Y&&(x.dataset.theme=Y),X=ge.getPropertyValue("--accent-color").trim()}V();let H=await t.createView(x,()=>ie),De=new AbortController,ye={signal:De.signal};l.addEventListener("input",H.invalidate,ye),l.addEventListener("pointerdown",()=>{N=!0,H.invalidate()},ye);let Ne=()=>{N&&(N=!1,H.invalidate())};window.addEventListener("pointerup",Ne,ye),window.addEventListener("pointercancel",Ne,ye),window.addEventListener("blur",Ne,ye),E.append(x);let le=()=>{V(),H.invalidate()},K=new ResizeObserver(le);return K.observe(E),{update:le,dispose(){De.abort(),K.disconnect(),H.dispose(),x.remove()}}}function _n(l){za();let t=document.documentElement,o=matchMedia("(prefers-reduced-motion: reduce)"),E=new Map,x=!1;function f(){let N=!x&&!o.matches&&l.classList.contains("show")&&t.dataset.liquidGlass&&t.dataset.liquidGlass!=="off"&&t.dataset.lgQuality!=="low",X=new Set(N?l.querySelectorAll(".settings-panel.is-active :is(.setting-toggle, .glass-range) > input:enabled:not([hidden] *)"):[]);for(let[R,W]of E)X.has(R)||(E.delete(R),W.then(z=>z.dispose(),()=>{}));for(let R of X){let W=E.get(R);if(W){W.then(q=>q.update(),()=>{});continue}let z=Qa().then(q=>Hn(R,q));E.set(R,z),z.catch(()=>{x=!0,f()})}}let w=new MutationObserver(f);w.observe(l,{attributes:!0,attributeFilter:["class"]}),l.querySelectorAll(".settings-panel, #glass-details").forEach(N=>w.observe(N,{attributes:!0,attributeFilter:["hidden"]}));let A=l.querySelector("#plugin-manager");A&&w.observe(A,{childList:!0,subtree:!0}),w.observe(t,{attributes:!0,attributeFilter:["data-liquid-glass","data-theme","data-lg-quality"]}),o.addEventListener("change",f),window.addEventListener("fgs-settings",()=>queueMicrotask(f)),f()}return Tn(zn);})();

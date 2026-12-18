@@ -253,19 +253,43 @@ function applySettings(settings) {
 // A plugin tab temporarily detaches the toolbar. Keep its material in sync even then.
 const formattingLens = document.querySelector('.tool-lens');
 const solidSurfaces = matchMedia('(prefers-reduced-transparency: reduce), (prefers-contrast: more)');
+const glassToggle = document.getElementById('glass-enabled');
+const glassDisclosure = document.getElementById('glass-disclosure');
+const glassDetails = document.getElementById('glass-details');
+function expandGlassDetails(expanded) {
+    glassDetails.hidden = !expanded;
+    glassDisclosure.setAttribute('aria-expanded', String(expanded));
+}
+function glassPreset(value) {
+    const legacy = { medium: 'regular', strong: 'frosted', dark: 'regular' };
+    const name = legacy[value] || value;
+    return window.LiquidGlass && Object.hasOwn(window.LiquidGlass.presets, name) ? name : 'off';
+}
 function applyGlass(settings) {
     const root = document.documentElement;
     const glass = window.LiquidGlass;
-    const legacy = { medium: 'regular', strong: 'frosted', dark: 'regular' };
-    const requested = legacy[settings['liquid-glass']] || settings['liquid-glass'];
-    const enabled = glass && glass.presets[requested] && !window.fgsPlatform.touchShell.matches && !solidSurfaces.matches;
+    const requested = glassPreset(settings['liquid-glass']);
+    const available = !!glass && !window.fgsPlatform.touchShell.matches && !solidSurfaces.matches;
+    const enabled = available && requested !== 'off';
     const preset = enabled ? requested : 'off';
     const quality = settings['glass-quality'] || 'auto';
     const value = Number(settings['glass-window-transparency']);
     const transparency = Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : 30;
     root.style.setProperty('--sg-opacity', String(1 - 0.6 * transparency / 100));
+    glassToggle.checked = enabled;
+    glassToggle.disabled = !available;
+    glassDisclosure.disabled = !enabled;
+    if (!enabled) expandGlassDetails(false);
+    document.getElementById('glass-restricted').hidden = !solidSurfaces.matches;
+    document.querySelector('#glass-description > span:first-child').hidden = solidSurfaces.matches;
+    document.getElementById('liquid-glass').value = requested;
+    document.getElementById('liquid-glass').disabled = !enabled;
+    document.getElementById('glass-quality').value = quality;
+    const slider = document.getElementById('glass-window-transparency');
+    slider.value = transparency;
+    slider.setAttribute('aria-valuetext', transparency + '%');
     document.getElementById('glass-transparency-value').value = transparency + '%';
-    document.getElementById('glass-window-transparency').disabled = !enabled;
+    slider.disabled = !enabled;
     document.getElementById('glass-quality').disabled = !enabled;
     // A transparency change only needs a new tint. Keep the existing refraction maps.
     if (root.dataset.liquidGlass === preset && (!enabled || glass.getState().quality === quality)) return;
@@ -345,6 +369,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     function syncControlsFromSettings(settings) {
         syncAccentControls(settings);
         Object.keys(defaultSettings).forEach(key => {
+            if (key === 'liquid-glass') return; // applyGlass also resolves old preset names.
             writeControlValue(document.getElementById(key), settings[key]);
         });
     }
@@ -437,6 +462,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         refreshThemeList();
         applySettings(currentSettings);
         saveSettings(currentSettings);
+    });
+
+    glassDisclosure.addEventListener('click', () => expandGlassDetails(glassDetails.hidden));
+    glassToggle.addEventListener('change', () => {
+        const previous = glassPreset(currentSettings['glass-last-preset']);
+        const restore = previous === 'off' ? defaultSettings['liquid-glass'] : previous;
+        window.FgsSettings.update({ 'liquid-glass': glassToggle.checked ? restore : 'off' });
     });
 
     document.querySelectorAll('.setting-control select, .setting-control input[type="range"], .setting-toggle input[type="checkbox"]').forEach(input => {
@@ -540,7 +572,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     // A small API for the modules that own a settings panel of their own (ai.js).
     window.FgsSettings = {
         get: () => currentSettings,
-        update(patch) { currentSettings = { ...currentSettings, ...patch }; applySettings(currentSettings); saveSettings(currentSettings); },
+        update(patch) {
+            if (patch['liquid-glass'] === 'off' && currentSettings['liquid-glass'] !== 'off') {
+                patch = { ...patch, 'glass-last-preset': currentSettings['liquid-glass'] };
+            }
+            currentSettings = { ...currentSettings, ...patch };
+            applySettings(currentSettings);
+            saveSettings(currentSettings);
+        },
         open(section) { settingsButton.click(); showSettingsSection(section); }
     };
 
@@ -602,6 +641,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
 
     function closeSettings() {
+        expandGlassDetails(false);
         resetConfirm.hidden = true;                 // a half-made reset never waits for the next visit
         resetSettingsButton.hidden = false;
         settingsModal.classList.remove('show');

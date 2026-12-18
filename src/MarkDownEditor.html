@@ -471,46 +471,72 @@
                 </div>
               </div>
               <div class="settings-group desktop-only">
-                <div class="setting-item">
+                <div class="setting-item glass-summary">
                   <div class="setting-info">
-                    <label class="setting-name" for="liquid-glass">Liquid Glass</label>
-                    <div class="setting-desc">Стеклянные панели с преломлением света</div>
+                    <label class="setting-name" for="glass-enabled">Liquid Glass</label>
+                    <div class="setting-desc" id="glass-description">
+                      <span>Полупрозрачные панели и кнопки</span>
+                      <span id="glass-restricted" hidden>Эффект отключён в системных настройках доступности</span>
+                    </div>
                   </div>
                   <div class="setting-control">
-                    <select id="liquid-glass">
-                      <option value="off">Выключен</option>
-                      <option value="subtle">Тонкое</option>
-                      <option value="regular" selected>Обычное</option>
-                      <option value="clear">Прозрачное</option>
-                      <option value="frosted">Матовое</option>
-                      <option value="vivid">Яркое</option>
-                      <option value="ultraClear">Ультрапрозрачное</option>
-                    </select>
+                    <button
+                      type="button"
+                      id="glass-disclosure"
+                      class="icon-button"
+                      data-icon="sliders"
+                      aria-label="Параметры Liquid Glass"
+                      title="Параметры Liquid Glass"
+                      aria-expanded="false"
+                      aria-controls="glass-details"
+                    ></button>
+                    <label class="setting-toggle">
+                      <input type="checkbox" role="switch" id="glass-enabled" aria-describedby="glass-description" checked />
+                      <span class="setting-toggle-track" aria-hidden="true"></span>
+                    </label>
                   </div>
                 </div>
-                <div class="setting-item">
-                  <div class="setting-info">
-                    <label class="setting-name" for="glass-quality">Качество стекла</label>
-                    <div class="setting-desc">В режиме «Авто» зависит от устройства</div>
+                <div id="glass-details" role="group" aria-label="Параметры Liquid Glass" hidden>
+                  <div class="setting-item">
+                    <div class="setting-info">
+                      <label class="setting-name" for="liquid-glass">Тип стекла</label>
+                    </div>
+                    <div class="setting-control">
+                      <select id="liquid-glass">
+                        <option value="off" hidden>Выключен</option>
+                        <option value="subtle">Тонкое</option>
+                        <option value="regular" selected>Обычное</option>
+                        <option value="clear">Прозрачное</option>
+                        <option value="frosted">Матовое</option>
+                        <option value="vivid">Яркое</option>
+                        <option value="ultraClear">Ультрапрозрачное</option>
+                      </select>
+                    </div>
                   </div>
-                  <div class="setting-control">
-                    <select id="glass-quality">
-                      <option value="auto" selected>Авто</option>
-                      <option value="high">Высокое</option>
-                      <option value="medium">Среднее</option>
-                      <option value="low">Простое</option>
-                    </select>
+                  <div class="setting-item">
+                    <div class="setting-info">
+                      <label class="setting-name" for="glass-quality">Качество стекла</label>
+                      <div class="setting-desc">В режиме «Авто» зависит от устройства</div>
+                    </div>
+                    <div class="setting-control">
+                      <select id="glass-quality">
+                        <option value="auto" selected>Авто</option>
+                        <option value="high">Высокое</option>
+                        <option value="medium">Среднее</option>
+                        <option value="low">Простое</option>
+                      </select>
+                    </div>
                   </div>
-                </div>
-                <div class="setting-item">
-                  <div class="setting-info">
-                    <label class="setting-name" for="glass-window-transparency">Прозрачность окна настроек</label>
-                  </div>
-                  <div class="setting-control">
-                    <span class="glass-range">
-                      <input type="range" id="glass-window-transparency" min="0" max="100" step="1" value="30" />
-                    </span>
-                    <output for="glass-window-transparency" id="glass-transparency-value">30%</output>
+                  <div class="setting-item">
+                    <div class="setting-info">
+                      <label class="setting-name" for="glass-window-transparency">Прозрачность окна настроек</label>
+                    </div>
+                    <div class="setting-control">
+                      <span class="glass-range">
+                        <input type="range" id="glass-window-transparency" min="0" max="100" step="1" value="30" />
+                      </span>
+                      <output for="glass-window-transparency" id="glass-transparency-value">30%</output>
+                    </div>
                   </div>
                 </div>
               </div>
