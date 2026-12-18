@@ -60,8 +60,8 @@
         set('shadow-rgb', c.shadowRgb); set('rim-rgb', c.rimRgb);
         set('speed', c.speed + 'ms');
         // Substrate is the single window-wide glass; islands on top are denser so text stays readable.
-        set('substrate', String(Math.min(0.8, 0.4 + c.opacity * 0.8 + c.frost * 0.12)));
-        set('island', String(Math.min(0.92, 0.52 + c.opacity * 0.5 + c.frost * 0.1)));
+        set('substrate', String(Math.min(0.8, 0.49 + c.opacity * 0.85 + c.frost * 0.12)));
+        set('island', String(Math.min(0.92, 0.68 + c.opacity * 0.5 + c.frost * 0.1)));
         if (!perInstance) {
             if (c.radius !== undefined) set('radius', c.radius + 'px');
         }
@@ -105,9 +105,6 @@
     }
 
     // --- lens build ---------------------------------------------------------------------------
-    function chain(c) {
-        return `blur(var(--lg-blur)) saturate(var(--lg-saturation)) brightness(var(--lg-brightness)) contrast(var(--lg-contrast))`;
-    }
     function effectiveConfig(instance) {
         return instance.overrides ? presets.resolve(state.preset, theme(), { ...state.overrides, ...instance.overrides }) : config;
     }
@@ -133,7 +130,7 @@
         instance.maxShift = optics.maxDisplacement(c.displacement, c.refraction, width, height);
         instance.split = dispersion;
         displacement.setScale(instance.displace, instance.maxShift * 2, dispersion);
-        element.style.setProperty('--lg-bf', `url(#${id}) ${chain(c)}`);
+        element.style.setProperty('--lg-bf', `var(--lg-bf-plain) url(#${id})`);
     }
 
     // --- motion: damped springs written straight to CSS variables (no framework re-render) ------
@@ -204,7 +201,13 @@
         sizeObserver = new ResizeObserver(entries => {
             entries.forEach(entry => { const instance = instances.get(entry.target); if (instance) pending.add(instance); });
             // Rebuild at most once per frame; the previous filter stays in place until the new one is ready.
-            if (!queued) queued = requestAnimationFrame(() => { queued = 0; pending.forEach(instance => instance.visible && rebuild(instance, false)); pending.clear(); });
+            if (!queued) queued = requestAnimationFrame(() => {
+                queued = 0;
+                pending.forEach(instance => {
+                    if (instance.visible && instances.get(instance.element) === instance) rebuild(instance, false);
+                });
+                pending.clear();
+            });
         });
         visibility = new IntersectionObserver(entries => {
             entries.forEach(entry => {

@@ -1,86 +1,134 @@
-/* Liquid Glass mode (see liquid-glass/). The window itself is translucent: one glass substrate (workspace) carries
-   the whole app, the sidebar included. Islands on top are denser fills, not separate glass, so text stays readable. */
-:root[data-liquid-glass]:not([data-liquid-glass="off"]),
-:root[data-liquid-glass]:not([data-liquid-glass="off"]) body { background: transparent; }
-:root[data-liquid-glass]:not([data-liquid-glass="off"]) {
-    --lg-hover-fill: rgb(255 255 255 / .09);
-    --lg-press-fill: rgb(255 255 255 / .04);
-    --lg-selected-fill: rgb(255 255 255 / .075);
-}
-:root[data-theme="light"][data-liquid-glass]:not([data-liquid-glass="off"]) {
-    --lg-hover-fill: rgb(18 23 19 / .07);
-    --lg-press-fill: rgb(18 23 19 / .12);
-    --lg-selected-fill: rgb(18 23 19 / .07);
-}
-:root[data-theme="legacy-light"][data-liquid-glass]:not([data-liquid-glass="off"]) {
-    --lg-hover-fill: rgb(28 36 64 / .07);
-    --lg-press-fill: rgb(28 36 64 / .12);
-    --lg-selected-fill: rgb(28 36 64 / .07);
-}
-[data-liquid-glass]:not([data-liquid-glass="off"]) .workspace.lg::before,
-[data-liquid-glass]:not([data-liquid-glass="off"]) .workspace.lg::after { display: none; }
-[data-liquid-glass]:not([data-liquid-glass="off"]) .workspace.lg {
-    border-radius: 0; transform: none; transition: none;
-    background: color-mix(in srgb, var(--lg-tint) calc(var(--lg-substrate) * 100%), transparent);
-    box-shadow: none;
-}
-[data-liquid-glass]:not([data-liquid-glass="off"]) .editor-column,
-[data-liquid-glass]:not([data-liquid-glass="off"]) .preview-column,
-[data-liquid-glass]:not([data-liquid-glass="off"]) .ai-panel {
-    background: color-mix(in srgb, var(--card-bg) calc(var(--lg-island, .68) * 100%), transparent);
-    box-shadow: inset 0 .5px 0 rgb(var(--lg-rim-rgb, 255 255 255) / .07), inset 0 0 0 .5px rgb(var(--lg-rim-rgb, 255 255 255) / .04);
-}
-[data-liquid-glass]:not([data-liquid-glass="off"]) .preview-content blockquote,
-[data-liquid-glass]:not([data-liquid-glass="off"]) .preview-content pre,
-[data-liquid-glass]:not([data-liquid-glass="off"]) .table-of-contents { background: color-mix(in srgb, var(--code-bg) 70%, transparent); }
+/* Only a window with native vibrancy can show the desktop through the page. */
+:root[data-native-blur="on"][data-liquid-glass]:not([data-liquid-glass="off"]),
+:root[data-native-blur="on"][data-liquid-glass]:not([data-liquid-glass="off"]) body { background: transparent; }
 
-/* Glass buttons: hover is a thin lens rim, press compresses the glass and dims the specular. */
-[data-liquid-glass]:not([data-liquid-glass="off"]) :is(.icon-button, .tool-button, .sidebar-button, .view-switch button, .tab-select, .close-tab) {
-    transition: transform .38s cubic-bezier(.34, 1.5, .64, 1), background-color .18s, box-shadow .22s, color .15s;
+:root[data-liquid-glass]:not([data-liquid-glass="off"]) {
+    --lg-panel: color-mix(in srgb, var(--card-bg) calc(var(--lg-island) * 100%), transparent);
+    --tab-fill: var(--lg-panel);
+    --lg-control: color-mix(in srgb, var(--raised) 68%, transparent);
+    --lg-sheen: linear-gradient(160deg, rgb(255 255 255 / .062), transparent 55%, rgb(255 255 255 / .022));
+    --lg-edge: inset 0 1px 0 rgb(255 255 255 / .14), inset 0 0 0 1px rgb(255 255 255 / .055), inset 0 -1px 0 rgb(255 255 255 / .04);
+    --lg-lift: 0 1px 3px rgb(var(--lg-shadow-rgb) / .16), 0 4px 12px rgb(var(--lg-shadow-rgb) / .12);
+    --lg-selected: color-mix(in srgb, var(--text-color) 12%, var(--raised));
+    --lg-track: rgb(0 0 0 / .24);
+    --lg-lens-fill: color-mix(in srgb, var(--card-bg) 80%, var(--text-color));
+    --lg-lens-alpha: calc(.30 + var(--lg-opacity) * .72);
 }
-[data-liquid-glass]:not([data-liquid-glass="off"]) :is(.icon-button, .tool-button, .sidebar-button, .view-switch button, .close-tab):hover:not(:disabled):not(:active) {
-    background: var(--lg-hover-fill);
-    box-shadow: inset 0 .5px 0 rgb(var(--lg-rim-rgb) / .4), inset 0 -.5px 0 rgb(var(--lg-shadow-rgb) / .2), inset 0 0 0 .5px rgb(var(--lg-rim-rgb) / .12), 0 1px 3px rgb(var(--lg-shadow-rgb) / .18);
+:root[data-liquid-glass]:not([data-liquid-glass="off"])[data-theme$="light"] {
+    --lg-control: rgb(255 255 255 / .54);
+    --lg-sheen: linear-gradient(150deg, rgb(255 255 255 / .48), transparent 52%, rgb(255 255 255 / .14));
+    --lg-edge: inset 0 1px 0 white, inset 0 0 0 1px rgb(255 255 255 / .6), 0 0 0 .5px rgb(var(--lg-shadow-rgb) / .09);
+    --lg-lift: 0 1px 3px rgb(var(--lg-shadow-rgb) / .06), 0 4px 12px rgb(var(--lg-shadow-rgb) / .06);
+    --lg-selected: rgb(255 255 255 / .92);
+    --lg-track: rgb(var(--lg-shadow-rgb) / .09);
+    --lg-lens-fill: var(--card-bg);
+    --lg-lens-alpha: calc(.40 + var(--lg-opacity) * .64);
 }
-[data-liquid-glass]:not([data-liquid-glass="off"]) :is(.icon-button, .tool-button, .sidebar-button, .view-switch button, .tab-select, .close-tab):active:not(:disabled) {
-    transform: scale(.93);
-    transition-duration: .08s, .08s, .08s, .08s;
-    background: var(--lg-press-fill);
-    box-shadow: inset 0 1.5px 4px rgb(var(--lg-shadow-rgb) / .32), inset 0 0 0 .5px rgb(var(--lg-rim-rgb) / .06);
+
+/* The window and paper are quiet. Only the controls floating over them have polished edges. */
+[data-liquid-glass]:not([data-liquid-glass="off"]) .workspace {
+    background:
+        radial-gradient(80% 75% at 0 0, color-mix(in srgb, var(--text-color) 5%, transparent), transparent 82%),
+        color-mix(in srgb, var(--lg-tint) calc(var(--lg-substrate) * 100%), transparent);
 }
-[data-liquid-glass]:not([data-liquid-glass="off"]) .view-switch { background: rgb(var(--lg-shadow-rgb) / .14); box-shadow: inset 0 1px 2px rgb(var(--lg-shadow-rgb) / .2); }
-[data-liquid-glass]:not([data-liquid-glass="off"]) { --tab-fill: color-mix(in srgb, var(--card-bg) calc(var(--lg-island, .68) * 100%), transparent); }
-/* The chat column is an .ai-panel, which would otherwise take the island fill and disappear into the document. */
-@media (hover: hover) and (pointer: fine) {
-    [data-liquid-glass]:not([data-liquid-glass="off"]) .plugin-view:has(.lm-board) .lm-col {
-        background: color-mix(in srgb, var(--card-bg) 86%, transparent);
-        box-shadow: none;
+/* The active tab and the document share a continuous surface. */
+[data-liquid-glass]:not([data-liquid-glass="off"]) :is(.editor-column, .preview-column, .editor-stage > .ai-panel) {
+    background: var(--lg-panel);
+}
+[data-liquid-glass]:not([data-liquid-glass="off"]) .editor-stage > .ai-panel {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-color) 5%, transparent);
+}
+[data-liquid-glass]:not([data-liquid-glass="off"]) :is(.sidebar-main-buttons, .sidebar-bottom-buttons) {
+    background: var(--lg-sheen), var(--lg-control);
+    box-shadow: var(--lg-edge), var(--lg-lift);
+}
+[data-liquid-glass]:not([data-liquid-glass="off"]) .sidebar-button { color: color-mix(in srgb, var(--text-color) 64%, var(--text-muted)); }
+[data-liquid-glass]:not([data-liquid-glass="off"]) .sidebar-button[aria-expanded="true"] { color: var(--accent-color); }
+[data-liquid-glass]:not([data-liquid-glass="off"]) .view-switch {
+    background: var(--lg-track);
+    box-shadow: inset 0 1px 3px rgb(var(--lg-shadow-rgb) / .12), 0 1px 0 rgb(255 255 255 / .08);
+}
+[data-liquid-glass]:not([data-liquid-glass="off"]) .view-glass {
+    background: linear-gradient(170deg, rgb(255 255 255 / .09), transparent 65%), var(--lg-selected);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / .18), var(--lg-edge), 0 1px 4px rgb(var(--lg-shadow-rgb) / .18);
+}
+@media (hover: hover) {
+    [data-liquid-glass]:not([data-liquid-glass="off"]) :is(.sidebar-button, .tool-button, .new-tab-button, .view-switch button[aria-pressed="false"]):hover:not(:disabled) {
+        background: var(--fill-hover);
+        color: var(--text-color);
     }
 }
-[data-liquid-glass]:not([data-liquid-glass="off"]) .tab-item:hover:not(.active) { background: var(--lg-hover-fill); }
-[data-liquid-glass]:not([data-liquid-glass="off"]) .view-glass {
-    background: var(--lg-selected-fill);
-    box-shadow: inset 0 .5px 0 rgb(var(--lg-rim-rgb) / .24), inset 0 -.5px 0 rgb(var(--lg-shadow-rgb) / .16), inset 0 0 0 .5px rgb(var(--lg-rim-rgb) / .09), 0 1px 4px rgb(var(--lg-shadow-rgb) / .16);
+[data-liquid-glass]:not([data-liquid-glass="off"]) :is(.sidebar-button, .tool-button, .new-tab-button):active:not(:disabled) { background: var(--fill); }
+
+/* Scroll the tools inside the stationary lens so its highlights stay on the rim. */
+.tool-lens.lg {
+    background: var(--lg-sheen), color-mix(in srgb, var(--lg-lens-fill) calc(var(--lg-lens-alpha) * 100%), transparent);
+}
+/* The preview can have the opposite appearance to the rest of the window. */
+[data-theme$="dark"] [data-view="split"]:has(.preview-theme-github) .tool-lens.lg,
+[data-theme$="light"] [data-view="split"]:has(.preview-theme-dark) .tool-lens.lg {
+    --lg-lens-fill: var(--card-bg);
+    --lg-lens-alpha: .78;
+}
+.tool-lens.lg .tool-button { color: var(--text-color); }
+[data-liquid-glass]:not([data-liquid-glass="off"]) :is(.theme-menu, .model-menu) {
+    background: var(--lg-sheen), color-mix(in srgb, var(--card-bg) 80%, transparent);
+    -webkit-backdrop-filter: blur(26px) saturate(1.35);
+    backdrop-filter: blur(26px) saturate(1.35);
+    box-shadow: var(--lg-edge), var(--shadow-float);
 }
 
-/* Settings dialog: a light lens; --sg-opacity comes from the transparency slider. */
-[data-liquid-glass]:not([data-liquid-glass="off"]) .settings-window.lg {
-    background: color-mix(in srgb, var(--window-bg) calc(var(--sg-opacity, .78) * 85%), transparent);
+/* A thicker material for windows. The opacity slider affects the settings window only. */
+[data-liquid-glass]:not([data-liquid-glass="off"]) .settings-window {
+    background: color-mix(in srgb, var(--window-bg) calc(var(--sg-opacity) * 100%), transparent);
 }
-/* No highlights on the dialog itself: no lit rim, no reflections, no inner glow. The same hairline edge as every window. */
-.settings-window.lg { box-shadow: var(--shadow-float); }
-.settings-window.lg::before, .settings-window.lg::after { display: none; }
-[data-liquid-glass]:not([data-liquid-glass="off"]) .settings-window .settings-nav { background: color-mix(in srgb, var(--card-bg) calc(var(--sg-opacity, .78) * 50%), transparent); }
+[data-liquid-glass]:not([data-liquid-glass="off"]) .notes-window {
+    --sg-opacity: .8;
+    -webkit-backdrop-filter: blur(26px) saturate(1.3);
+    backdrop-filter: blur(26px) saturate(1.3);
+    box-shadow: var(--lg-edge), var(--shadow-float);
+}
+[data-liquid-glass]:not([data-liquid-glass="off"]) .settings-window .settings-nav { background: var(--lg-sheen), var(--fill); }
 [data-liquid-glass]:not([data-liquid-glass="off"]) .settings-window .settings-main { background: transparent; }
-[data-liquid-glass]:not([data-liquid-glass="off"]) .settings-window .settings-panel.is-active { background: color-mix(in srgb, var(--card-bg) calc(var(--sg-opacity, .78) * 100%), transparent); }
-.setting-control input[type="range"] { width: 150px; accent-color: var(--accent-color); margin: 0; }
-
-@media (prefers-reduced-transparency: reduce) {
-    [data-liquid-glass]:not([data-liquid-glass="off"]) .workspace.lg,
-    [data-liquid-glass]:not([data-liquid-glass="off"]) .editor-column,
-    [data-liquid-glass]:not([data-liquid-glass="off"]) .preview-column { background: var(--card-bg); }
+[data-liquid-glass]:not([data-liquid-glass="off"]) .settings-window :is(.settings-group, .settings-panel.is-active:not([data-settings-panel="appearance"])) {
+    background: color-mix(in srgb, var(--card-bg) calc(38% + var(--sg-opacity) * 58%), transparent);
 }
-@media (prefers-reduced-motion: reduce) {
-    [data-liquid-glass]:not([data-liquid-glass="off"]) :is(.icon-button, .tool-button, .sidebar-button, .view-switch button, .tab-select, .close-tab) { transition: background-color .18s, box-shadow .22s; }
-    [data-liquid-glass]:not([data-liquid-glass="off"]) :is(.icon-button, .tool-button, .sidebar-button, .view-switch button, .tab-select, .close-tab):active:not(:disabled) { transform: none; }
+
+/* Compact controls share a 32px height. Native selects keep their keyboard handling. */
+[data-liquid-glass]:not([data-liquid-glass="off"]) .settings-window :is(.setting-control select, .setting-text, .button-secondary, .nl-search) {
+    min-height: 32px;
+    border-radius: 16px;
+    padding-inline-start: 13px;
+    box-shadow: var(--lg-edge), 0 1px 3px rgb(var(--lg-shadow-rgb) / .08);
+}
+[data-liquid-glass]:not([data-liquid-glass="off"]) .settings-window .setting-text {
+    background: var(--lg-track);
+    border-color: transparent;
+}
+[data-liquid-glass]:not([data-liquid-glass="off"]) .settings-window .button-secondary {
+    background-image: var(--lg-sheen);
+}
+.glass-range { position: relative; display: inline-flex; height: 24px; }
+.glass-range input { cursor: pointer; }
+.glass-range input:disabled { cursor: default; }
+.glass-control-canvas {
+    --glass-surface: var(--card-bg);
+    position: absolute;
+    width: calc(100% + 48px);
+    height: 72px;
+    left: -24px;
+    top: calc(50% - 30px);
+    pointer-events: none;
+}
+.setting-toggle:has(.glass-control-canvas) { width: 50px; overflow: clip; overflow-clip-margin: 10px; }
+.setting-toggle:has(.glass-control-canvas) .setting-toggle-track,
+.glass-range:has(.glass-control-canvas) input { opacity: 0; }
+:is(.glass-range, .setting-toggle):has(.glass-control-canvas):has(:focus-visible) {
+    border-radius: 16px;
+    outline: 2px solid var(--accent-color);
+    outline-offset: 3px;
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    [data-liquid-glass]:not([data-liquid-glass="off"]) :is(.tool-lens, .settings-window, .theme-menu, .model-menu) { background: var(--card-bg); }
 }

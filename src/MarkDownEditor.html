@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-    <meta name="theme-color" content="#2b2d30" />
+    <meta name="theme-color" content="#101312" />
     <title>FgSNotes - Markdown-редактор</title>
     <link rel="stylesheet" href="styles/base.css" />
     <link rel="stylesheet" href="styles/settings.css" />
@@ -21,7 +21,7 @@
     <script src="theme.js"></script>
   </head>
   <body>
-    <main class="workspace" data-view="split" data-glass="substrate">
+    <main class="workspace" data-view="split">
       <aside class="sidebar-toolbar" aria-label="Основные действия">
         <div class="logo" title="FgSNotes">
           <img src="logo.png" class="logo-icon" alt="Логотип FgSNotes" />
@@ -32,7 +32,7 @@
             id="new-file-button"
             title="Новая заметка (Ctrl / ⌘ N)"
             aria-label="Новая заметка"
-            data-icon="file"
+            data-icon="compose"
           ></button>
           <button
             class="sidebar-button icon-button ai-only"
@@ -176,115 +176,112 @@
           </section>
         </div>
         <div class="tools-dock">
-          <div
-            class="editor-tools"
-            data-glass=""
-            role="toolbar"
-            aria-label="Форматирование текста"
-          >
-            <div class="tool-group">
-              <button
-                class="tool-button"
-                title="Заголовок"
-                aria-label="Заголовок"
-                data-format="heading"
-                data-icon="heading"
-              ></button>
-              <button
-                class="tool-button"
-                title="Жирный текст (Ctrl / ⌘ B)"
-                aria-label="Жирный текст"
-                data-format="bold"
-                data-icon="bold"
-              ></button>
-              <button
-                class="tool-button"
-                title="Курсив (Ctrl / ⌘ I)"
-                aria-label="Курсив"
-                data-format="italic"
-                data-icon="italic"
-              ></button>
-              <button
-                class="tool-button"
-                title="Зачёркнутый текст"
-                aria-label="Зачёркнутый текст"
-                data-format="strike"
-                data-icon="strike"
-              ></button>
-              <button
-                class="tool-button"
-                title="Подчёркнутый текст"
-                aria-label="Подчёркнутый текст"
-                data-format="underline"
-                data-icon="underline"
-              ></button>
-            </div>
-            <div class="tool-group">
-              <button
-                class="tool-button"
-                title="Список"
-                aria-label="Список"
-                data-format="list"
-                data-icon="list"
-              ></button>
-              <button
-                class="tool-button"
-                title="Список задач"
-                aria-label="Список задач"
-                data-format="task"
-                data-icon="check-square"
-              ></button>
-              <button
-                class="tool-button"
-                title="Цитата"
-                aria-label="Цитата"
-                data-format="quote"
-                data-icon="quote"
-              ></button>
-            </div>
-            <div class="tool-group">
-              <button
-                class="tool-button"
-                title="Ссылка"
-                aria-label="Ссылка"
-                data-format="link"
-                data-icon="link"
-              ></button>
-              <button
-                class="tool-button"
-                title="Изображение"
-                aria-label="Изображение"
-                data-format="image"
-                data-icon="image"
-              ></button>
-              <button
-                class="tool-button"
-                title="Блок кода"
-                aria-label="Блок кода"
-                data-format="code"
-                data-icon="code"
-              ></button>
-              <button
-                class="tool-button"
-                title="Ячейка JavaScript (выполняемая)"
-                aria-label="Ячейка JavaScript (выполняемая)"
-                data-format="cell"
-                data-icon="play"
-              ></button>
-              <button
-                class="tool-button"
-                title="Надстрочный текст"
-                aria-label="Надстрочный текст"
-                data-format="sup"
-                data-icon="sup"
-              ></button>
-              <button
-                class="tool-button"
-                title="Подстрочный текст"
-                aria-label="Подстрочный текст"
-                data-format="sub"
-                data-icon="sub"
-              ></button>
+          <div class="tool-lens">
+            <div class="editor-tools" role="toolbar" aria-label="Форматирование текста">
+              <div class="tool-group">
+                <button
+                  class="tool-button"
+                  title="Заголовок"
+                  aria-label="Заголовок"
+                  data-format="heading"
+                  data-icon="heading"
+                ></button>
+                <button
+                  class="tool-button"
+                  title="Жирный текст (Ctrl / ⌘ B)"
+                  aria-label="Жирный текст"
+                  data-format="bold"
+                  data-icon="bold"
+                ></button>
+                <button
+                  class="tool-button"
+                  title="Курсив (Ctrl / ⌘ I)"
+                  aria-label="Курсив"
+                  data-format="italic"
+                  data-icon="italic"
+                ></button>
+                <button
+                  class="tool-button"
+                  title="Зачёркнутый текст"
+                  aria-label="Зачёркнутый текст"
+                  data-format="strike"
+                  data-icon="strike"
+                ></button>
+                <button
+                  class="tool-button"
+                  title="Подчёркнутый текст"
+                  aria-label="Подчёркнутый текст"
+                  data-format="underline"
+                  data-icon="underline"
+                ></button>
+              </div>
+              <div class="tool-group">
+                <button
+                  class="tool-button"
+                  title="Список"
+                  aria-label="Список"
+                  data-format="list"
+                  data-icon="list"
+                ></button>
+                <button
+                  class="tool-button"
+                  title="Список задач"
+                  aria-label="Список задач"
+                  data-format="task"
+                  data-icon="check-square"
+                ></button>
+                <button
+                  class="tool-button"
+                  title="Цитата"
+                  aria-label="Цитата"
+                  data-format="quote"
+                  data-icon="quote"
+                ></button>
+              </div>
+              <div class="tool-group">
+                <button
+                  class="tool-button"
+                  title="Ссылка"
+                  aria-label="Ссылка"
+                  data-format="link"
+                  data-icon="link"
+                ></button>
+                <button
+                  class="tool-button"
+                  title="Изображение"
+                  aria-label="Изображение"
+                  data-format="image"
+                  data-icon="image"
+                ></button>
+                <button
+                  class="tool-button"
+                  title="Блок кода"
+                  aria-label="Блок кода"
+                  data-format="code"
+                  data-icon="code"
+                ></button>
+                <button
+                  class="tool-button"
+                  title="Ячейка JavaScript (выполняемая)"
+                  aria-label="Ячейка JavaScript (выполняемая)"
+                  data-format="cell"
+                  data-icon="play"
+                ></button>
+                <button
+                  class="tool-button"
+                  title="Надстрочный текст"
+                  aria-label="Надстрочный текст"
+                  data-format="sup"
+                  data-icon="sup"
+                ></button>
+                <button
+                  class="tool-button"
+                  title="Подстрочный текст"
+                  aria-label="Подстрочный текст"
+                  data-format="sub"
+                  data-icon="sub"
+                ></button>
+              </div>
             </div>
           </div>
         </div>
@@ -322,7 +319,7 @@
               aria-selected="true"
               data-settings-section="appearance"
             >
-              Внешний вид
+              <span>Внешний вид</span>
             </button>
             <button
               type="button"
@@ -331,7 +328,7 @@
               aria-selected="false"
               data-settings-section="editor"
             >
-              Редактор
+              <span>Редактор</span>
             </button>
             <button
               type="button"
@@ -340,7 +337,7 @@
               aria-selected="false"
               data-settings-section="preview"
             >
-              Предпросмотр
+              <span>Предпросмотр</span>
             </button>
             <button
               type="button"
@@ -349,7 +346,7 @@
               aria-selected="false"
               data-settings-section="plugins"
             >
-              Плагины
+              <span>Плагины</span>
             </button>
             <button
               type="button"
@@ -358,7 +355,7 @@
               aria-selected="false"
               data-settings-section="sync"
             >
-              Синхронизация
+              <span>Синхронизация</span>
             </button>
             <button
               type="button"
@@ -367,7 +364,7 @@
               aria-selected="false"
               data-settings-section="mcp"
             >
-              Внешние ИИ
+              <span>Внешние ИИ</span>
             </button>
             <button
               type="button"
@@ -376,7 +373,7 @@
               aria-selected="false"
               data-settings-section="shortcuts"
             >
-              Горячие клавиши
+              <span>Горячие клавиши</span>
             </button>
             <button
               type="button"
@@ -385,7 +382,7 @@
               aria-selected="false"
               data-settings-section="ai"
             >
-              ИИ
+              <span>ИИ</span>
             </button>
             <button
               type="button"
@@ -394,7 +391,7 @@
               aria-selected="false"
               data-settings-section="about"
             >
-              О приложении
+              <span>О приложении</span>
             </button>
           </div>
           <button type="button" class="settings-nav-reset" id="reset-settings">
@@ -416,141 +413,145 @@
               data-settings-panel="appearance"
               role="tabpanel"
             >
-              <div class="setting-item">
-                <div class="setting-info">
-                  <label class="setting-name" for="language">Язык</label>
-                  <div class="setting-desc">Язык интерфейса. Русский или английский.</div>
+              <div class="settings-group">
+                <div class="setting-item">
+                  <div class="setting-info">
+                    <label class="setting-name" for="language">Язык</label>
+                  </div>
+                  <div class="setting-control">
+                    <select id="language">
+                      <option value="ru">Русский</option>
+                      <option value="en">English</option>
+                    </select>
+                  </div>
                 </div>
-                <div class="setting-control">
-                  <select id="language">
-                    <option value="ru">Русский</option>
-                    <option value="en">English</option>
-                  </select>
+                <div class="setting-item">
+                  <div class="setting-info">
+                    <label class="setting-name" for="theme">Тема</label>
+                  </div>
+                  <div class="setting-control">
+                    <select id="theme">
+                      <option value="dark" selected>Тёмная</option>
+                      <option value="light">Светлая</option>
+                      <option value="legacy-dark">Старая тёмная</option>
+                      <option value="legacy-light">Старая светлая</option>
+                    </select>
+                  </div>
                 </div>
-              </div>
-              <div class="setting-item">
-                <div class="setting-info">
-                  <label class="setting-name" for="theme">Тема</label>
-                  <div class="setting-desc">Цветовая схема интерфейса</div>
+                <div class="setting-item">
+                  <div class="setting-info">
+                    <label class="setting-name" for="external-theme">Сторонняя тема</label>
+                    <div class="setting-desc">Добавьте CSS-файл или выберите тему из Documents/FgSNotes/themes</div>
+                  </div>
+                  <div class="setting-control theme-control">
+                    <select id="external-theme">
+                      <option value="">Нет</option>
+                    </select>
+                    <button type="button" class="button-secondary" id="add-theme">Добавить</button>
+                    <button type="button" class="button-secondary" id="remove-theme" hidden>Удалить</button>
+                  </div>
                 </div>
-                <div class="setting-control">
-                  <select id="theme">
-                    <option value="dark" selected>Тёмная</option>
-                    <option value="light">Светлая</option>
-                    <option value="legacy-dark">Старая тёмная</option>
-                    <option value="legacy-light">Старая светлая</option>
-                  </select>
-                </div>
-              </div>
-              <div class="setting-item">
-                <div class="setting-info">
-                  <label class="setting-name" for="external-theme">Сторонняя тема</label>
-                  <div class="setting-desc">Файл из папки Documents/FgSNotes/themes или добавленный вручную. Быстрое переключение: значок палитры слева</div>
-                </div>
-                <div class="setting-control theme-control">
-                  <select id="external-theme">
-                    <option value="">Нет</option>
-                  </select>
-                  <button type="button" class="button-secondary" id="add-theme">Добавить</button>
-                  <button type="button" class="button-secondary" id="remove-theme" hidden>Удалить</button>
-                </div>
-              </div>
-              <div class="setting-item accent-item">
-                <div class="setting-info">
-                  <span class="setting-name" id="accent-label">Акцентный цвет</span>
-                  <div class="setting-desc">Кнопки, переключатели, ссылки и выделение текста</div>
-                </div>
-                <div class="setting-control">
-                  <div class="accent-picker" role="radiogroup" aria-labelledby="accent-label">
-                    <button type="button" class="accent-swatch accent-default" role="radio" data-accent="default" aria-label="Из темы" title="Из темы"></button>
-                    <button type="button" class="accent-swatch" role="radio" data-accent="#21aabe" style="--c:#21aabe" aria-label="Бирюзовый" title="Бирюзовый"></button>
-                    <button type="button" class="accent-swatch" role="radio" data-accent="#4cb35f" style="--c:#4cb35f" aria-label="Зелёный" title="Зелёный"></button>
-                    <button type="button" class="accent-swatch" role="radio" data-accent="#8b5cf6" style="--c:#8b5cf6" aria-label="Фиолетовый" title="Фиолетовый"></button>
-                    <button type="button" class="accent-swatch" role="radio" data-accent="#e5538f" style="--c:#e5538f" aria-label="Розовый" title="Розовый"></button>
-                    <button type="button" class="accent-swatch" role="radio" data-accent="#f0883e" style="--c:#f0883e" aria-label="Оранжевый" title="Оранжевый"></button>
-                    <button type="button" class="accent-swatch" role="radio" data-accent="#e5534b" style="--c:#e5534b" aria-label="Красный" title="Красный"></button>
-                    <label class="accent-custom" title="Свой цвет"><input type="color" id="accent-custom" value="#21aabe" aria-label="Свой цвет" /></label>
+                <div class="setting-item accent-item">
+                  <div class="setting-info">
+                    <span class="setting-name" id="accent-label">Акцентный цвет</span>
+                    <div class="setting-desc">Кнопки, переключатели, ссылки и выделение текста</div>
+                  </div>
+                  <div class="setting-control">
+                    <div class="accent-picker" role="radiogroup" aria-labelledby="accent-label">
+                      <button type="button" class="accent-swatch accent-default" role="radio" data-accent="default" aria-label="Из темы" title="Из темы"></button>
+                      <button type="button" class="accent-swatch" role="radio" data-accent="#21aabe" style="--c:#21aabe" aria-label="Бирюзовый" title="Бирюзовый"></button>
+                      <button type="button" class="accent-swatch" role="radio" data-accent="#4cb35f" style="--c:#4cb35f" aria-label="Зелёный" title="Зелёный"></button>
+                      <button type="button" class="accent-swatch" role="radio" data-accent="#8b5cf6" style="--c:#8b5cf6" aria-label="Фиолетовый" title="Фиолетовый"></button>
+                      <button type="button" class="accent-swatch" role="radio" data-accent="#e5538f" style="--c:#e5538f" aria-label="Розовый" title="Розовый"></button>
+                      <button type="button" class="accent-swatch" role="radio" data-accent="#f0883e" style="--c:#f0883e" aria-label="Оранжевый" title="Оранжевый"></button>
+                      <button type="button" class="accent-swatch" role="radio" data-accent="#e5534b" style="--c:#e5534b" aria-label="Красный" title="Красный"></button>
+                      <label class="accent-custom" title="Свой цвет"><input type="color" id="accent-custom" value="#21aabe" aria-label="Свой цвет" /></label>
+                    </div>
                   </div>
                 </div>
               </div>
-              <div class="setting-item">
-                <div class="setting-info">
-                  <label class="setting-name" for="font-size">Размер шрифта</label>
-                  <div class="setting-desc">Размер текста в редакторе и предпросмотре</div>
+              <div class="settings-group desktop-only">
+                <div class="setting-item">
+                  <div class="setting-info">
+                    <label class="setting-name" for="liquid-glass">Liquid Glass</label>
+                    <div class="setting-desc">Стеклянные панели с преломлением света</div>
+                  </div>
+                  <div class="setting-control">
+                    <select id="liquid-glass">
+                      <option value="off">Выключен</option>
+                      <option value="subtle">Тонкое</option>
+                      <option value="regular" selected>Обычное</option>
+                      <option value="clear">Прозрачное</option>
+                      <option value="frosted">Матовое</option>
+                      <option value="vivid">Яркое</option>
+                      <option value="ultraClear">Ультрапрозрачное</option>
+                    </select>
+                  </div>
                 </div>
-                <div class="setting-control">
-                  <select id="font-size">
-                    <option value="small">Маленький</option>
-                    <option value="medium" selected>Средний</option>
-                    <option value="large">Большой</option>
-                  </select>
+                <div class="setting-item">
+                  <div class="setting-info">
+                    <label class="setting-name" for="glass-quality">Качество стекла</label>
+                    <div class="setting-desc">В режиме «Авто» зависит от устройства</div>
+                  </div>
+                  <div class="setting-control">
+                    <select id="glass-quality">
+                      <option value="auto" selected>Авто</option>
+                      <option value="high">Высокое</option>
+                      <option value="medium">Среднее</option>
+                      <option value="low">Простое</option>
+                    </select>
+                  </div>
                 </div>
-              </div>
-              <div class="setting-item">
-                <div class="setting-info">
-                  <label class="setting-name" for="font-family">Шрифт</label>
-                  <div class="setting-desc">Семейство шрифта редактора</div>
-                </div>
-                <div class="setting-control">
-                  <select id="font-family">
-                    <option value="system">Системный</option>
-                    <option value="mono" selected>Моноширинный</option>
-                    <option value="serif">С засечками</option>
-                    <option value="sans">Без засечек</option>
-                  </select>
-                </div>
-              </div>
-              <div class="setting-item">
-                <div class="setting-info">
-                  <label class="setting-name" for="line-height">Межстрочный интервал</label>
-                  <div class="setting-desc">Расстояние между строками текста</div>
-                </div>
-                <div class="setting-control">
-                  <select id="line-height">
-                    <option value="1.4">Узкий</option>
-                    <option value="1.6" selected>Средний</option>
-                    <option value="1.8">Широкий</option>
-                  </select>
-                </div>
-              </div>
-              <div class="setting-item desktop-only">
-                <div class="setting-info">
-                  <label class="setting-name" for="liquid-glass">Liquid Glass</label>
-                  <div class="setting-desc">Стеклянные панели с преломлением света</div>
-                </div>
-                <div class="setting-control">
-                  <select id="liquid-glass">
-                    <option value="off" selected>Выключен</option>
-                    <option value="subtle">Тонкое</option>
-                    <option value="regular">Обычное</option>
-                    <option value="clear">Прозрачное</option>
-                    <option value="frosted">Матовое</option>
-                    <option value="vivid">Яркое</option>
-                    <option value="ultraClear">Ультрапрозрачное</option>
-                  </select>
+                <div class="setting-item">
+                  <div class="setting-info">
+                    <label class="setting-name" for="glass-window-transparency">Прозрачность окна настроек</label>
+                  </div>
+                  <div class="setting-control">
+                    <span class="glass-range">
+                      <input type="range" id="glass-window-transparency" min="0" max="100" step="1" value="30" />
+                    </span>
+                    <output for="glass-window-transparency" id="glass-transparency-value">30%</output>
+                  </div>
                 </div>
               </div>
-              <div class="setting-item desktop-only">
-                <div class="setting-info">
-                  <label class="setting-name" for="glass-quality">Качество стекла</label>
-                  <div class="setting-desc">Автоматически учитывает браузер, анимации и прозрачность системы</div>
+              <div class="settings-group">
+                <div class="setting-item">
+                  <div class="setting-info">
+                    <label class="setting-name" for="font-size">Размер шрифта</label>
+                    <div class="setting-desc">Размер текста в редакторе и предпросмотре</div>
+                  </div>
+                  <div class="setting-control">
+                    <select id="font-size">
+                      <option value="small">Маленький</option>
+                      <option value="medium" selected>Средний</option>
+                      <option value="large">Большой</option>
+                    </select>
+                  </div>
                 </div>
-                <div class="setting-control">
-                  <select id="glass-quality">
-                    <option value="auto" selected>Авто</option>
-                    <option value="high">Высокое</option>
-                    <option value="medium">Среднее</option>
-                    <option value="low">Простое</option>
-                  </select>
+                <div class="setting-item">
+                  <div class="setting-info">
+                    <label class="setting-name" for="font-family">Шрифт редактора</label>
+                  </div>
+                  <div class="setting-control">
+                    <select id="font-family">
+                      <option value="system">Системный</option>
+                      <option value="mono" selected>Моноширинный</option>
+                      <option value="serif">С засечками</option>
+                      <option value="sans">Без засечек</option>
+                    </select>
+                  </div>
                 </div>
-              </div>
-              <div class="setting-item desktop-only">
-                <div class="setting-info">
-                  <label class="setting-name" for="glass-window-transparency">Прозрачность окна настроек</label>
-                  <div class="setting-desc">Насколько стекло этого окна пропускает приложение за ним</div>
-                </div>
-                <div class="setting-control">
-                  <input type="range" id="glass-window-transparency" min="0" max="100" step="1" value="30" />
+                <div class="setting-item">
+                  <div class="setting-info">
+                    <label class="setting-name" for="line-height">Межстрочный интервал</label>
+                  </div>
+                  <div class="setting-control">
+                    <select id="line-height">
+                      <option value="1.4">Узкий</option>
+                      <option value="1.6" selected>Средний</option>
+                      <option value="1.8">Широкий</option>
+                    </select>
+                  </div>
                 </div>
               </div>
               <p class="settings-note native-only">Liquid Glass доступен в версии для компьютера: у телефона нет прозрачного окна.</p>
@@ -954,6 +955,7 @@
     <script src="liquid-glass/presets.js"></script>
     <script src="liquid-glass/displacement.js"></script>
     <script src="liquid-glass/liquid-glass.js"></script>
+    <script src="liquid-glass/controls.js"></script>
     <script src="settings.js"></script>
     <script src="sync.js"></script>
     <script src="mcp.js"></script>

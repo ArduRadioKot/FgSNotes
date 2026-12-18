@@ -149,6 +149,13 @@ test('settings open, switch section and close with Escape', async () => {
     assert.equal(await page.isVisible('.settings-window'), true);
     await page.click('.settings-nav-item[data-settings-section="sync"]');
     assert.equal(await page.isVisible('#sync-enabled + .setting-toggle-track'), true);
+    for (const section of ['sync', 'ai', 'editor']) {
+        await page.click(`.settings-nav-item[data-settings-section="${section}"]`);
+        const note = page.locator('.settings-panel.is-active > .settings-note');
+        await note.waitFor();
+        const inset = await note.evaluate(el => el.parentElement.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom);
+        assert.ok(inset >= 12, `${section} footer has only ${inset}px below the text`);
+    }
     await page.keyboard.press('Escape');
     assert.equal(await page.isVisible('.settings-window'), false);
     assert.deepEqual(errors, []);
@@ -310,6 +317,13 @@ test('split view scrolls the note and the preview together', async () => {
 
 test('switching tabs keeps the place in the note and the tab strip', async () => {
     const { context, page, errors } = await open();
+    const tab = page.locator('.tab-glass.is-on');
+    await tab.waitFor();
+    const bounds = await tab.boundingBox();
+    const editor = await page.locator('.editor-column').boundingBox();
+    assert.ok(Math.abs(bounds.y + bounds.height - editor.y) <= 1);
+    assert.equal(await tab.evaluate(el => getComputedStyle(el).borderBottomLeftRadius), '0px');
+    assert.equal(await page.locator('.editor-column').evaluate(el => getComputedStyle(el).boxShadow), 'none');
     const lines = ['START', ...Array.from({ length: 60 }, (_, index) => 'line ' + index), 'END'];
     await page.fill('#markdown-editor', lines.join('\n\n'));
     const back = await page.evaluate(() => {
@@ -347,16 +361,16 @@ test('FrogeeSoft is the default dark and light theme, the previous palettes stay
     const { context, page, errors } = await open();
     const token = name => page.evaluate(prop => getComputedStyle(document.documentElement).getPropertyValue(prop).trim().toLowerCase(), name);
     assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark');
-    assert.equal(await token('--window-bg'), '#080b09');
-    assert.equal(await token('--card-bg'), '#181f1b');
+    assert.equal(await token('--window-bg'), '#101312');
+    assert.equal(await token('--card-bg'), '#1b1f1e');
     assert.equal(await token('--accent-color'), '#21aabe');
-    assert.equal(await token('--text-color'), '#f1f5ef');
+    assert.equal(await token('--text-color'), '#f3f4f6');
     // The theme list lives in a closed settings panel, so the choice is applied without waiting for it to be shown.
     const choose = value => page.selectOption('#theme', value, { force: true });
     await choose('light');
-    assert.equal(await token('--window-bg'), '#e6ebe3');
+    assert.equal(await token('--window-bg'), '#ecefed');
     assert.equal(await token('--accent-color'), '#127587');
-    assert.equal(await token('--text-color'), '#121713');
+    assert.equal(await token('--text-color'), '#1c1d22');
     await choose('legacy-dark');
     assert.equal(await token('--window-bg'), '#17181a');
     assert.equal(await token('--card-bg'), '#27282c');
@@ -365,6 +379,95 @@ test('FrogeeSoft is the default dark and light theme, the previous palettes stay
     assert.equal(await token('--card-bg'), '#fff');
     await page.click('#theme-button');
     assert.equal(await page.locator('.theme-menu [data-kind="mode"]').count(), 4);
+    assert.deepEqual(errors, []);
+    await context.close();
+});
+
+test('settings navigation keeps its icons and translates with the panel title', async () => {
+    const { context, page, errors } = await open({ viewport: { width: 800, height: 600 } });
+    await page.click('#settings-button');
+    const active = page.locator('.settings-nav-item.is-active');
+    for (const [language, title] of [['en', 'Appearance'], ['ru', 'Внешний вид']]) {
+        await page.selectOption('#language', language);
+        assert.equal((await active.textContent()).trim(), title);
+        assert.equal(await active.locator('.icon').count(), 1);
+        assert.equal(await page.textContent('#settings-panel-title'), title);
+    }
+    assert.deepEqual(errors, []);
+    await context.close();
+});
+
+test('desktop glass follows quality and transparency settings and remembers an explicit opt-out', async () => {
+    const { context, page, errors } = await open();
+    const mode = () => page.getAttribute('html', 'data-liquid-glass');
+    const filter = selector => page.locator(selector).evaluate(node => getComputedStyle(node).backdropFilter);
+    assert.equal(await mode(), 'regular');
+    assert.match(await filter('.tool-lens'), /blur\(/);
+    assert.equal(await filter('.editor-column'), 'none');
+    await page.click('#settings-button');
+    await page.selectOption('#glass-quality', 'high');
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('.settings-window')).backdropFilter.includes('url('));
+    await page.locator('#glass-window-transparency').fill('65');
+    assert.equal(await page.textContent('#glass-transparency-value'), '65%');
+    await page.selectOption('#glass-quality', 'low');
+    assert.match(await filter('.tool-lens'), /^blur\(/);
+    assert.equal(await page.locator('feDisplacementMap').count(), 0);
+    await page.selectOption('#liquid-glass', 'off');
+    assert.equal(await filter('.settings-window'), 'none');
+    assert.equal(await page.isDisabled('#glass-window-transparency'), true);
+    await reopen(page);
+    assert.equal(await mode(), 'off');
+    assert.equal(await filter('.tool-lens'), 'none');
+    assert.deepEqual(errors, []);
+    await context.close();
+});
+
+test('glass controls follow native keyboard events and keep working without WebGL2', async () => {
+    const { context, page, errors } = await open();
+    const check = async () => {
+        await page.click('#settings-button');
+        const range = page.locator('#glass-window-transparency');
+        const before = Number(await range.inputValue());
+        await range.press('ArrowRight');
+        assert.equal(await page.textContent('#glass-transparency-value'), (before + 1) + '%');
+        await page.click('[data-settings-section="editor"]');
+        const toggle = page.locator('#word-wrap');
+        const wasChecked = await toggle.isChecked();
+        await toggle.press('Space');
+        assert.equal(await toggle.isChecked(), !wasChecked);
+        assert.equal(await page.evaluate(() => window.FgsSettings.get()['word-wrap']), wasChecked ? 'off' : 'on');
+        await page.keyboard.press('Escape');
+        assert.equal(await page.locator('.glass-control-canvas').count(), 0);
+    };
+    await check();
+    await context.addInitScript(() => {
+        const context = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function(type, ...args) {
+            return type === 'webgl2' ? null : context.call(this, type, ...args);
+        };
+    });
+    await reopen(page);
+    await check();
+    assert.deepEqual(errors, []);
+    await context.close();
+});
+
+test('high contrast removes glass without overwriting the preset, and reading hides formatting', async () => {
+    const { context, page, errors } = await open({ reducedMotion: 'reduce', contrast: 'more' });
+    assert.equal(await page.locator('.lg').count(), 0);
+    await page.emulateMedia({ contrast: 'no-preference', reducedMotion: 'reduce' });
+    await page.waitForSelector('.tool-lens.lg');
+    await page.click('.view-switch [data-view="preview"]');
+    assert.equal(await page.isVisible('.editor-tools'), false);
+    await page.click('.view-switch [data-view="editor"]');
+    assert.equal(await page.isVisible('.editor-tools'), true);
+    const aligned = await page.evaluate(() => {
+        const lens = document.querySelector('.view-glass');
+        const rect = lens.getBoundingClientRect();
+        const active = document.querySelector('.view-switch [aria-pressed="true"]').getBoundingClientRect();
+        return lens.getAnimations().length === 0 && Math.abs(rect.left - active.left) <= 1 && Math.abs(rect.width - active.width) <= 1;
+    });
+    assert.equal(aligned, true);
     assert.deepEqual(errors, []);
     await context.close();
 });

@@ -1,13 +1,10 @@
 /* Assistant: shown only in the desktop app (Ollama is reached through the main process) */
 :root:not([data-ai="on"]) .ai-only, :root:not([data-ai-available="on"]) .ai-config { display: none !important; }
 
-/* Without a system blur (Windows 10, Linux, older Windows 11) the window is opaque, so Liquid Glass must not make the page transparent */
-:root[data-native-blur="off"][data-liquid-glass]:not([data-liquid-glass="off"]),
-:root[data-native-blur="off"][data-liquid-glass]:not([data-liquid-glass="off"]) body { background: var(--window-bg); }
-
 /* Assistant: a chat that drops down over the editor, top right */
 .editor-stage { display: flex; flex: 1; min-width: 0; min-height: 0; gap: var(--gap); }
 .editor-stage > .editor-wrapper { flex: 1; }
+@media (min-width: 721px) { .editor-stage > .ai-panel { border-radius: var(--pane-radius); } }
 .editor-container { --ai-w: 400px; }
 .editor-container.has-chat .tools-dock { right: calc(min(var(--ai-w), 65%) + var(--gap) * 2); }
 .ai-panel { position: relative; flex: 0 0 min(var(--ai-w), 65%); min-width: 0; display: flex; flex-direction: column; background: var(--card-bg); color: var(--text-color); border-radius: var(--radius-lg); animation: ai-drop .2s ease-out; overflow: hidden; }
@@ -287,10 +284,7 @@
 
 .dev-badge.is-muted { color: var(--text-muted); }
 
-/* ===== One shape system, no glows =====
-   Radii: 12 for panes and menus, 16 for dialogs, 20 for cards on a phone, 28 for sheets, full for pills and round buttons.
-   Depth comes from a one-pixel edge, never from a blurred shadow. */
-.editor-tools, .theme-menu, .model-menu { box-shadow: var(--shadow-float); }
+.theme-menu, .model-menu { box-shadow: var(--shadow-float); }
 .ai-attach .ai-think-toggle.is-on { box-shadow: none; }
 
 /* the chat's own picture: no tile behind it, and larger */
@@ -299,7 +293,6 @@
 .ais-orb, .ais-orb.is-idle, .ais-orb.is-ok { width: auto; height: auto; background: transparent; border-radius: 0; }
 .ais-orb .icon { width: 44px; height: 44px; stroke-width: 1; }
 #ai-button .icon { width: 22px; height: 22px; }
-#ai-button[aria-expanded="true"] { background: transparent; color: var(--accent-color); }
 .ai-empty h3::before { content: none; }
 
 /* Settings → ИИ → model: a field with the full list of the server's models under it */

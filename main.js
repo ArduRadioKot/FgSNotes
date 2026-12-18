@@ -59,7 +59,7 @@ function useLanguage(code) {
 // system the window comes out plain white, and with it the whole glass UI. So Windows and Linux get an opaque window
 // painted in the theme colour, and Liquid Glass works inside the app (lenses and frosted panels over the page).
 const nativeBlur = process.platform === 'darwin';
-const windowColors = { dark: '#0d120f', light: '#eef2e9', 'legacy-dark': '#17181a', 'legacy-light': '#e8ebf1' };
+const windowColors = { dark: '#101312', light: '#ecefed', 'legacy-dark': '#17181a', 'legacy-light': '#e8ebf1' };
 const windowColor = () => (nativeTheme.shouldUseDarkColors ? windowColors.dark : windowColors.light);
 
 const repositoryUrl = 'https://github.com/ArduRadioKot/FgSNotes';
@@ -300,7 +300,7 @@ const fallbackConfig = {
   'font-size': 'medium',
   'font-family': 'mono',
   'line-height': '1.6',
-  'liquid-glass': 'off',
+  'liquid-glass': 'regular',
   'tab-size': '4',
   'word-wrap': 'on',
   'auto-save': '5',

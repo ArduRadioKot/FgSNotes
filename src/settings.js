@@ -4,7 +4,7 @@ const defaultSettings = {
     'font-size': 'medium',
     'font-family': 'mono',
     'line-height': '1.6',
-    'liquid-glass': 'off',
+    'liquid-glass': 'regular',
     'glass-quality': 'auto',
     'live-preview': 'auto',
     'accent': 'default',
@@ -147,7 +147,7 @@ function applySettings(settings) {
     
     preview.style.cssText = `
         font-size: ${fontSize};
-        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        font-family: var(--ui-font);
         line-height: ${lineHeight};
     `;
     
@@ -238,38 +238,55 @@ function applySettings(settings) {
     const theme = ['dark', 'light', 'legacy-dark', 'legacy-light'].includes(settings['theme']) ? settings['theme'] : 'dark';
     // Every colour changes at once: with transitions on, each control would fade on its own and the switch would smear.
     if (document.documentElement.dataset.theme !== theme) {
+        document.documentElement.dataset.theme = theme;
         document.documentElement.classList.add('theme-switching');
         requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove('theme-switching')));
     }
-    document.documentElement.dataset.theme = theme;
+    document.querySelector('meta[name="theme-color"]').content = getComputedStyle(document.documentElement).getPropertyValue('--window-bg').trim();
     localStorage.setItem('theme', theme);
     applyAccent(settings['accent'], theme);
     if (window.electron && window.electron.setNativeTheme) window.electron.setNativeTheme(theme);
 
-    // Older configs stored medium/strong; they map to the closest new preset.
-    const legacyGlass = { medium: 'regular', strong: 'frosted', dark: 'regular' };
-    // The glass needs a translucent window, which phones do not have.
-    const requested = document.documentElement.dataset.native !== undefined ? 'off' : (legacyGlass[settings['liquid-glass']] || settings['liquid-glass']);
-    const liquidGlass = requested === 'off' || (window.LiquidGlass && window.LiquidGlass.presets[requested]) ? requested : 'off';
-    document.documentElement.dataset.liquidGlass = liquidGlass;
-    const transparency = Math.min(100, Math.max(0, Number(settings['glass-window-transparency'])));
-    document.documentElement.style.setProperty('--sg-opacity', String(0.95 - 0.55 * (Number.isFinite(transparency) ? transparency : 30) / 100));
-    if (window.LiquidGlass) {
-        if (liquidGlass === 'off') window.LiquidGlass.detachAll('[data-glass]');
-        else {
-            window.LiquidGlass.configure({ preset: liquidGlass, quality: settings['glass-quality'] || 'auto' }, { persist: false });
-            // One shared substrate for the whole window (no refraction: there is nothing of the page behind it);
-            // only floating controls get a refracting lens.
-            window.LiquidGlass.attachAll('[data-glass="substrate"]', { interactive: false, overrides: { refraction: 0 } });
-            window.LiquidGlass.attachAll('[data-glass=""]');
-            // Settings dialog: a light lens, its transparency set by the slider.
-            window.LiquidGlass.attachAll('[data-glass="dialog"]', { interactive: false, overrides: { refraction: 0.4, displacement: 16, edgeWidth: 14, blur: 16, opacity: 0.1, highlight: 0.2, dispersion: 0.04, specular: 0.35 } });
-        }
+    applyGlass(settings);
+}
+
+// A plugin tab temporarily detaches the toolbar. Keep its material in sync even then.
+const formattingLens = document.querySelector('.tool-lens');
+const solidSurfaces = matchMedia('(prefers-reduced-transparency: reduce), (prefers-contrast: more)');
+function applyGlass(settings) {
+    const root = document.documentElement;
+    const glass = window.LiquidGlass;
+    const legacy = { medium: 'regular', strong: 'frosted', dark: 'regular' };
+    const requested = legacy[settings['liquid-glass']] || settings['liquid-glass'];
+    const enabled = glass && glass.presets[requested] && !window.fgsPlatform.touchShell.matches && !solidSurfaces.matches;
+    const preset = enabled ? requested : 'off';
+    const quality = settings['glass-quality'] || 'auto';
+    const value = Number(settings['glass-window-transparency']);
+    const transparency = Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : 30;
+    root.style.setProperty('--sg-opacity', String(1 - 0.6 * transparency / 100));
+    document.getElementById('glass-transparency-value').value = transparency + '%';
+    document.getElementById('glass-window-transparency').disabled = !enabled;
+    document.getElementById('glass-quality').disabled = !enabled;
+    // A transparency change only needs a new tint. Keep the existing refraction maps.
+    if (root.dataset.liquidGlass === preset && (!enabled || glass.getState().quality === quality)) return;
+    root.dataset.liquidGlass = preset;
+    if (!glass) return;
+    if (!enabled) {
+        glass.destroy(formattingLens);
+        glass.detachAll('[data-glass="dialog"]');
+        return;
     }
+    glass.configure({ preset, quality }, { persist: false });
+    glass.attach(formattingLens);
+    glass.attachAll('[data-glass="dialog"]', {
+        interactive: false,
+        overrides: { refraction: 0.4, displacement: 16, edgeWidth: 14, blur: 22, highlight: 0.2, dispersion: 0, specular: 0.36 }
+    });
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
     const settingsModal = document.getElementById('settings-modal');
+    window.FgsGlassControls?.bindSettings(settingsModal);
     const settingsButton = document.getElementById('settings-button');
     const closeModal = document.querySelector('.close-modal');
     const resetSettingsButton = document.getElementById('reset-settings');
@@ -349,6 +366,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             panel.hidden = !isActive;
         });
 
+        settingsModal.querySelector('.settings-main-body').scrollTop = 0;
         if (panelTitle) {
             panelTitle.textContent = activeNav.textContent.trim();
         }
@@ -358,6 +376,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         ? { ...defaultSettings, ...window.electron.bootConfig }
         : await loadSettings();
     applySettings(currentSettings);
+    solidSurfaces.addEventListener('change', () => applyGlass(currentSettings));
+    window.fgsPlatform.touchShell.addEventListener('change', () => applyGlass(currentSettings));
     syncControlsFromSettings(currentSettings);
 
     // Theme list: files from the themes folder (desktop) plus themes added by hand
@@ -429,7 +449,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             };
             // A new theme brings its own accent; the picked accent would hide it.
             if (key === 'external-theme' && currentSettings.accent !== 'default') { currentSettings.accent = 'default'; syncAccentControls(currentSettings); }
-            applySettings(currentSettings);
+            if (key === 'glass-window-transparency') applyGlass(currentSettings);
+            else applySettings(currentSettings);
             saveSettings(currentSettings);
         });
     });

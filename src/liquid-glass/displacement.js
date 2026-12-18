@@ -1,5 +1,5 @@
 // Displacement map + SVG filter generation. The map follows the element's own rounded-rect shape:
-// neutral grey in the flat centre, outward displacement only inside the bezel.
+// neutral grey in the flat centre, inward sampling only inside the bezel.
 (function (root) {
     const optics = typeof require === 'function' && typeof module !== 'undefined' ? require('./optics') : root.LiquidGlassOptics;
     const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -30,8 +30,10 @@
                 if (field.inside < bezel) {
                     // Displacement encoded as 0.5 + shift / (2 * maxShift); the filter scale restores the pixels.
                     const f = optics.sampleProfile(profile, Math.max(field.inside, 0) / bezel);
-                    red = 128 + field.nx * f * 127;
-                    green = 128 + field.ny * f * 127;
+                    // The SVG input ends at the element bounds. Sample inward so the rim
+                    // bends the page instead of pulling transparent pixels into the lens.
+                    red = 128 - field.nx * f * 127;
+                    green = 128 - field.ny * f * 127;
                 }
                 data[offset] = red; data[offset + 1] = green; data[offset + 2] = 128; data[offset + 3] = 255;
             }

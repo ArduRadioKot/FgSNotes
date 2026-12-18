@@ -1,0 +1,33 @@
+{
+  "name": "@fgsnotes/glass-ui",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Liquid Glass UI components and interactive examples for FgSNotes",
+  "license": "MIT",
+  "exports": {
+    ".": "./index.ts",
+    "./controls": "./controls.ts"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "dependencies": {
+    "@ui-sdk/core": "0.1.0-beta.13",
+    "@ui-sdk/react": "0.1.0-beta.13"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.1.0",
+    "@types/react": "^19.2.10",
+    "@types/react-dom": "^19.2.0",
+    "esbuild": "^0.28.2",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "tailwindcss": "^4.1.0",
+    "typescript": "^5.9.0"
+  }
+}

@@ -141,7 +141,6 @@
         panel.replaceChildren();
         const intro = document.createElement('p');
         intro.className = 'settings-note';
-        intro.style.margin = '0 0 4px';
         intro.textContent = t('Нажмите на сочетание и введите новое. Esc отменяет, Backspace снимает сочетание. Tab и Shift+Tab в редакторе всегда ставят и убирают отступ.');
         panel.append(intro);
         groups.forEach(group => {

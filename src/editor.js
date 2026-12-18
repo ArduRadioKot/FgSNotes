@@ -1,27 +1,36 @@
-// The open tab's fill. On a switch it stretches over both tabs and settles on the new one.
+// Move the selection from its visible position, even if a previous switch is still in flight.
 function createLens(container, lens, itemSelector, onPlace) {
-    let rect = null;
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    let motion;
     function place(from) {
         const active = container.querySelector(itemSelector);
-        if (!active || getComputedStyle(lens).display === 'none') { lens.classList.remove('is-on'); rect = null; if (onPlace) onPlace(); return; }
-        const next = { left: active.offsetLeft, top: active.offsetTop, width: active.offsetWidth, height: active.offsetHeight };
-        lens.classList.add('is-on');
-        Object.assign(lens.style, { left: next.left + 'px', top: next.top + 'px', width: next.width + 'px', height: next.height + 'px' });
-        if (from && lens.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            const start = Math.min(from.left, next.left), end = Math.max(from.left + from.width, next.left + next.width);
-            lens.getAnimations().forEach(animation => animation.cancel());
-            lens.animate([
-                { left: from.left + 'px', width: from.width + 'px' },
-                { left: start + 'px', width: (end - start) + 'px', offset: 0.45 },
-                { left: next.left + 'px', width: next.width + 'px' }
-            ], { duration: 460, easing: 'cubic-bezier(.3, .9, .3, 1)' });
+        const shown = !!active?.offsetWidth;
+        lens.classList.toggle('is-on', shown);
+        if (!shown) {
+            motion?.cancel();
+            if (onPlace) onPlace();
+            return;
         }
-        rect = next;
+        // Layout follows the new button immediately. Animate only the highlight's transform.
+        const width = active.offsetWidth;
+        Object.assign(lens.style, { left: active.offsetLeft + 'px', top: active.offsetTop + 'px', width: width + 'px', height: active.offsetHeight + 'px' });
+        if (from?.width && lens.animate && !reduced.matches) {
+            motion?.cancel();
+            const target = lens.getBoundingClientRect();
+            const offset = from.left - target.left + (from.width - width) / 2;
+            if (Math.abs(offset) > 1) {
+                motion = lens.animate([
+                    { transform: `translateX(${offset}px) scaleX(${from.width / width})` },
+                    { transform: `translateX(${offset * .48}px) scaleX(${(from.width / width + 1) * .55})`, offset: .48 },
+                    { transform: 'translateX(0) scaleX(1)' }
+                ], { duration: 310, easing: 'cubic-bezier(.22, .82, .25, 1)' });
+            }
+        }
         if (onPlace) onPlace();
     }
     new ResizeObserver(() => place()).observe(container);
     new MutationObserver(() => place()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-liquid-glass'] });
-    return { place, current: () => rect && { ...rect } };
+    return { place, current: () => lens.getBoundingClientRect() };
 }
 
 const markdownFormats = {
@@ -250,6 +259,12 @@ document.addEventListener('DOMContentLoaded', () => {
         renderHighlight();
         updateStats();
     }
+    function renderNote(target, text) {
+        target.toggleAttribute('data-large-note', text.length >= highlightLimit);
+        target.innerHTML = text.trim()
+            ? parseMarkdown(text)
+            : `<div class="empty-preview">${icon('file')}<h2>${t('Заметка пока пуста')}</h2><p>${t('Здесь появится текст с оформлением Markdown.')}</p></div>`;
+    }
     function renderPreviewNow() {
         // Typing inside a notebook cell already updated the note; rebuilding would throw away the cell being edited.
         const linked = workspace.dataset.view === 'split';
@@ -258,7 +273,7 @@ document.addEventListener('DOMContentLoaded', () => {
         try {
             const keepCells = window.FgsNotebook && window.FgsNotebook.takeSkip();
             if (showPreview && !keepCells) {
-                preview.innerHTML = editor.value.trim() ? parseMarkdown(editor.value) : `<div class="empty-preview">${icon('file')}<h2>${t('Здесь оживут ваши идеи')}</h2><p>${t('Начните писать в редакторе, и результат появится здесь.')}</p></div>`;
+                renderNote(preview, editor.value);
                 if (document.documentElement.dataset.codeHighlight !== 'off') {
                     preview.querySelectorAll('pre code').forEach(block => {
                         block.innerHTML = highlightCode(block.textContent, (block.className.match(/language-([\w+-]+)/) || [])[1]);
@@ -572,9 +587,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function snapshotOf(doc) {
         const node = document.createElement('div');
         node.className = 'preview-content pane-snapshot';
-        node.innerHTML = doc.content.trim()
-            ? parseMarkdown(doc.content)
-            : `<div class="empty-preview">${icon('file')}<h2>${t('Здесь оживут ваши идеи')}</h2><p>${t('Начните писать в редакторе, и результат появится здесь.')}</p></div>`;
+        renderNote(node, doc.content);
         if (doc.content.trim() && document.documentElement.dataset.codeHighlight !== 'off') {
             node.querySelectorAll('pre code').forEach(block => {
                 block.innerHTML = highlightCode(block.textContent, (block.className.match(/language-([\w+-]+)/) || [])[1]);

@@ -27,26 +27,26 @@
     };
 
     const base = {
-        blur: 8, opacity: 0.16, saturation: 1.25, brightness: 1.04, contrast: 1, frost: 0,
-        refraction: 0.65, displacement: 24, edgeWidth: 18, thickness: 0.6, curve: 3,
+        blur: 9, opacity: 0.16, saturation: 1.4, brightness: 1.015, contrast: 1, frost: 0,
+        refraction: 0.65, displacement: 18, edgeWidth: 12, thickness: 0.6, curve: 3,
         dispersion: 0.08, highlight: 0.45, edgeHighlight: 0.55, innerGlow: 0.2, innerShadow: 0.25, specular: 0.5, specularSharpness: 0.6, lightAngle: 315,
-        radius: 28, borderWidth: 1.2,
+        radius: 24, borderWidth: 1,
         shadowOpacity: 0.22, shadowBlur: 28, shadowDistance: 10, ambientShadow: 0.12,
-        hover: 0.5, press: 0.6, speed: 220, stiffness: 170, damping: 18, pointerTracking: 0.6, distortionAnimation: 0.5
+        hover: 0.5, press: 0.6, speed: 220, stiffness: 300, damping: 31, pointerTracking: 0.6, distortionAnimation: 0.5
     };
     // Presets differ in optics (lens, scattering, lighting), not just opacity.
     const presets = {
         subtle: { label: 'Тонкое', blur: 14, opacity: 0.22, refraction: 0.25, displacement: 10, edgeWidth: 10, dispersion: 0.02, highlight: 0.25, edgeHighlight: 0.35, specular: 0.3, innerGlow: 0.12, shadowOpacity: 0.12, shadowBlur: 20, shadowDistance: 6 },
         regular: { label: 'Обычное' },
-        clear: { label: 'Прозрачное', blur: 2, opacity: 0.06, saturation: 1.1, refraction: 0.8, displacement: 30, edgeWidth: 22, dispersion: 0.1, highlight: 0.35, edgeHighlight: 0.5, specular: 0.45, innerGlow: 0.1 },
+        clear: { label: 'Прозрачное', blur: 5, opacity: 0.06, saturation: 1.1, refraction: 0.8, displacement: 30, edgeWidth: 22, dispersion: 0.1, highlight: 0.35, edgeHighlight: 0.5, specular: 0.45, innerGlow: 0.1 },
         frosted: { label: 'Матовое', blur: 22, opacity: 0.3, frost: 0.5, refraction: 0.3, displacement: 12, edgeWidth: 14, dispersion: 0.02, highlight: 0.3, edgeHighlight: 0.4, innerGlow: 0.35, specular: 0.25 },
         vivid: { label: 'Яркое', blur: 6, opacity: 0.12, saturation: 1.75, brightness: 1.08, refraction: 0.9, displacement: 30, edgeWidth: 20, dispersion: 0.12, specular: 0.7, specularSharpness: 0.75, highlight: 0.5 },
-        ultraClear: { label: 'Ультрапрозрачное', blur: 0.5, opacity: 0.02, saturation: 1.05, refraction: 1, displacement: 34, edgeWidth: 26, thickness: 0.8, dispersion: 0.14, highlight: 0.3, edgeHighlight: 0.45, specular: 0.4, innerGlow: 0.1, shadowOpacity: 0.15 }
+        ultraClear: { label: 'Ультрапрозрачное', blur: 2, opacity: 0.02, saturation: 1.05, refraction: 1, displacement: 34, edgeWidth: 26, thickness: 0.8, dispersion: 0.14, highlight: 0.3, edgeHighlight: 0.45, specular: 0.4, innerGlow: 0.1, shadowOpacity: 0.15 }
     };
     // Tint and lighting depend on the theme; dark mode is tuned separately, not just inverted.
     const themes = {
-        dark: { tint: '#0d120f', shadowRgb: '0 0 0', rimRgb: '255 255 255', opacityMul: 1, highlightMul: 1, innerShadowMul: 1, shadowMul: 1.4, brightnessAdd: 0 },
-        light: { tint: '#eef2e9', shadowRgb: '18 23 19', rimRgb: '255 255 255', opacityMul: 1.35, highlightMul: 0.85, innerShadowMul: 0.8, shadowMul: 0.8, brightnessAdd: 0.02 }
+        dark: { tint: '#101312', shadowRgb: '4 5 10', rimRgb: '255 255 255', opacityMul: 1, highlightMul: 1, innerShadowMul: 1, shadowMul: 1.4, brightnessAdd: 0 },
+        light: { tint: '#ecefed', shadowRgb: '25 30 44', rimRgb: '255 255 255', opacityMul: 1.35, highlightMul: 0.85, innerShadowMul: 0.8, shadowMul: 0.8, brightnessAdd: 0.02 }
     };
 
     function clampValue(key, value) {
