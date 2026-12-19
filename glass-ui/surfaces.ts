@@ -15,17 +15,16 @@ function mountSurface(host: HTMLElement, engine: GlassEngine) {
     const target = thumb ? host.parentElement! : host
     const vertical = !!host.closest('.sidebar-toolbar')
     const hover = { x: 0, v: 0 }
-    const press = { x: 0, v: 0 }
-    let inside = false, down = false, w = 0, h = 0
+    let inside = false, w = 0, h = 0
     let color: Rgb = [0, 0, 0], surface: Rgb = [0, 0, 0]
     let glint = 1, transmission = 0, light = false
     const rgb = (css: string) => engine.resolveColor(css).slice(0, 3) as Rgb
     const view: GlassView = {
-        canvas, ctx, dirty: true, visible: false, button: !thumb, pull: false,
+        // A shared lens is not a single button. Keep its rim glint, and let each
+        // native button handle :active without lighting up the entire group.
+        canvas, ctx, dirty: true, visible: false, choices: false, pull: false,
         step(dt, reduced) {
-            const a = stepSpring(hover, !reduced && inside ? 1 : 0, SPRINGS.hoverY, dt)
-            const b = stepSpring(press, !reduced && down ? 1 : 0, SPRINGS.press, dt)
-            return a || b
+            return stepSpring(hover, !reduced && inside ? 1 : 0, SPRINGS.hoverY, dt)
         },
         lens(refresh) {
             if (refresh) {
@@ -46,7 +45,7 @@ function mountSurface(host: HTMLElement, engine: GlassEngine) {
             const rect = host.getBoundingClientRect()
             const size = Math.min(w, h)
             const unit = size / DESIGN_HEIGHT
-            const swell = hover.x * .7 + press.x * 1.1
+            const swell = hover.x * .7
             const hx = w / 2 + swell * (vertical ? 1 : 1.45)
             const hy = h / 2 + swell * (vertical ? 1.45 : 1)
             const padding = 12
@@ -54,9 +53,9 @@ function mountSurface(host: HTMLElement, engine: GlassEngine) {
                 left: -padding, top: -padding, width: w + padding * 2, height: h + padding * 2,
                 cx: padding + w / 2, cy: padding + h / 2, hx, hy,
                 radius: Math.min(hx, hy), bodyX: 0, unit, color, surface,
-                bevel: DESIGN_HEIGHT * .42 + press.x * 11.6,
-                shadow: (light ? .095 : .21) + press.x * .03, shadowSoftness: 23, shadowOffset: 11,
-                strength: 1, edgeClear: .25, cursorLight: true, pointerLight: true,
+                bevel: DESIGN_HEIGHT * .42,
+                shadow: light ? .095 : .21, shadowSoftness: 23, shadowOffset: 11,
+                strength: 1, edgeClear: .25, cursorLight: true, pointerLight: false,
                 tune: {
                     glint: glint + .12 * hover.x, transmission, rim: .52, rimWidth: .75,
                     fresnel: 1.8, inner: light ? 1.18 : .85, reflection: light ? .64 : .55, caustic: .72,
@@ -69,13 +68,8 @@ function mountSurface(host: HTMLElement, engine: GlassEngine) {
     }
     const events = new AbortController()
     const options = { signal: events.signal }
-    const release = () => { if (down) { down = false; engine.wake() } }
     target.addEventListener('pointerenter', () => { inside = true; engine.wake() }, options)
-    target.addEventListener('pointerleave', () => { inside = down = false; engine.wake() }, options)
-    target.addEventListener('pointerdown', () => { down = true; engine.wake() }, options)
-    target.addEventListener('pointerup', release, options)
-    target.addEventListener('pointercancel', release, options)
-    if (thumb) target.addEventListener('click', () => engine.light(view, { brief: true }), options)
+    target.addEventListener('pointerleave', () => { inside = false; engine.wake() }, options)
 
     const resize = new ResizeObserver(() => { view.dirty = true; engine.wake() })
     resize.observe(host)

@@ -212,7 +212,7 @@
         if (find && active) active.append(find);
         if (active && doc && ctx.isView(doc)) {
             active.classList.add('plugin-view');
-            active.parentElement.classList.add('is-view');
+            active.closest('.pane-leaf').classList.add('is-view');
             doc.element.hidden = false;
             active.append(doc.element);
         } else if (active) active.append(ctx.editor, ctx.tools);
@@ -234,8 +234,12 @@
         const group = el('div', 'pane-leaf' + (node.id === ctx.activePane ? ' is-active' : ''));
         group.dataset.pane = node.id;
         const body = el('div', 'pane-body');
-        if (node.id === ctx.activePane) group.append(ctx.documentBar, body);
-        else group.append(barFor(node, ctx), body);
+        if (node.id === ctx.activePane) {
+            // Both a note and a plugin can share the active group with the assistant.
+            const stage = el('div', 'editor-stage');
+            stage.append(body);
+            group.append(ctx.documentBar, stage);
+        } else group.append(barFor(node, ctx), body);
         ctx.fillTabs(node.id === ctx.activePane ? ctx.tabBar : group.querySelector('.tab-bar'), node);
         if (node.id !== ctx.activePane) {
             const doc = ctx.doc(node.active);

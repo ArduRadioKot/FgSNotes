@@ -314,6 +314,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Every section carries a small icon tile, as in System Settings.
     const SECTION_ICONS = { appearance: 'palette', editor: 'edit', preview: 'eye', plugins: 'code', sync: 'refresh', mcp: 'link', shortcuts: 'check-square', ai: 'sparkles', about: 'info' };
     navItems.forEach(item => { if (!item.querySelector('.icon')) item.insertAdjacentHTML('afterbegin', icon(SECTION_ICONS[item.dataset.settingsSection] || 'settings')); });
+    resetSettingsButton.insertAdjacentHTML('afterbegin', icon('history'));
     // The section list is a tablist: arrow keys, Home and End move between sections and open them.
     document.querySelector('#settings-modal .settings-nav-list').addEventListener('keydown', event => {
         const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
@@ -327,6 +328,42 @@ document.addEventListener('DOMContentLoaded', async () => {
         next.focus();
     });
     const panels = [...document.querySelectorAll('.settings-panel')];
+
+    // Wide windows show the actual palette of each option. The compact picker
+    // and the quick theme menu use the same select and change handler.
+    const themeSelect = document.getElementById('theme');
+    const themeChoices = settingsModal.querySelector('.theme-choices');
+    const previews = [...themeSelect.options].map(option => {
+        const label = document.createElement('label');
+        label.innerHTML = `
+            <input type="radio" name="theme-choice">
+            <svg viewBox="0 0 96 54" aria-hidden="true" focusable="false">
+                <rect width="96" height="54" fill="var(--window-bg)"/>
+                <rect x="4" y="6" width="9" height="42" rx="4.5" fill="var(--border-color)"/>
+                <circle cx="8.5" cy="12" r="2.5" fill="var(--accent-color)"/>
+                <path d="M8.5 20v.1m0 7v.1m0 7v.1m0 7v.1" stroke="var(--text-muted)" stroke-linecap="round" stroke-width="3"/>
+                <rect x="17" y="6" width="75" height="42" rx="5" fill="var(--editor-bg)"/>
+                <g stroke-linecap="round">
+                    <path d="M25 15h31" stroke="var(--syn-heading)" stroke-width="4"/>
+                    <path d="M25 24h59m-59 6h37m-37 9h43" stroke="var(--text-muted)" opacity=".6" stroke-width="2.5"/>
+                    <path d="M69 30h12" stroke="var(--syn-number)" stroke-width="2.5"/>
+                </g>
+            </svg>
+            <span data-i18n-skip></span>`;
+        const input = label.querySelector('input');
+        input.value = option.value;
+        label.querySelector('svg').dataset.theme = option.value;
+        themeChoices.append(label);
+        return { input, option, caption: label.querySelector('span') };
+    });
+    themeChoices.addEventListener('change', event => {
+        themeSelect.value = event.target.value;
+        themeSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    window.addEventListener('fgs-settings', ({ detail }) => {
+        themeSelect.value = detail.theme;
+        for (const { input, option } of previews) input.checked = option.selected;
+    });
 
     let currentSettings;
 
@@ -668,6 +705,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     function syncLanguageChrome() {
         const active = document.querySelector('.settings-nav-item.is-active');
         if (active && panelTitle) panelTitle.textContent = active.textContent.trim();
+        for (const { caption, option } of previews) caption.textContent = option.textContent;
         themeMenu.setAttribute('aria-label', t('Тема оформления'));
         refreshThemeList();
         if (!themeMenu.hidden) renderThemeMenu();

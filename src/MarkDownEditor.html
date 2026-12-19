@@ -396,7 +396,7 @@
             </button>
           </div>
           <button type="button" class="settings-nav-reset" id="reset-settings">
-            Сбросить настройки
+            <span>Сбросить настройки</span>
           </button>
         </nav>
         <div class="settings-main">
@@ -415,20 +415,9 @@
               role="tabpanel"
             >
               <div class="settings-group">
-                <div class="setting-item">
+                <div class="setting-item theme-item">
                   <div class="setting-info">
-                    <label class="setting-name" for="language">Язык</label>
-                  </div>
-                  <div class="setting-control">
-                    <select id="language">
-                      <option value="ru">Русский</option>
-                      <option value="en">English</option>
-                    </select>
-                  </div>
-                </div>
-                <div class="setting-item">
-                  <div class="setting-info">
-                    <label class="setting-name" for="theme">Тема</label>
+                    <label class="setting-name" id="theme-label" for="theme">Тема</label>
                   </div>
                   <div class="setting-control">
                     <select id="theme">
@@ -437,6 +426,7 @@
                       <option value="legacy-dark">Старая тёмная</option>
                       <option value="legacy-light">Старая светлая</option>
                     </select>
+                    <div class="theme-choices" role="radiogroup" aria-labelledby="theme-label"></div>
                   </div>
                 </div>
                 <div class="setting-item">
@@ -542,6 +532,17 @@
                 </div>
               </div>
               <div class="settings-group">
+                <div class="setting-item">
+                  <div class="setting-info">
+                    <label class="setting-name" for="language">Язык</label>
+                  </div>
+                  <div class="setting-control">
+                    <select id="language">
+                      <option value="ru">Русский</option>
+                      <option value="en">English</option>
+                    </select>
+                  </div>
+                </div>
                 <div class="setting-item">
                   <div class="setting-info">
                     <label class="setting-name" for="font-size">Размер шрифта</label>
@@ -715,108 +716,112 @@
             <section class="settings-panel" data-settings-panel="shortcuts" role="tabpanel" hidden></section>
 
             <section class="settings-panel" data-settings-panel="ai" role="tabpanel" hidden>
-              <div class="setting-item">
-                <div class="setting-info">
-                  <label class="setting-name" for="ai-enabled">Чат с ИИ</label>
-                  <div class="setting-desc">Чат рядом с заметкой (на компьютере: Ctrl / ⌘ J, на телефоне: кнопка в нижней панели). Модель выбираете вы: на своём компьютере или в облаке</div>
-                </div>
-                <div class="setting-control">
-                  <label class="setting-toggle">
-                    <input type="checkbox" id="ai-enabled" checked />
-                    <span class="setting-toggle-track" aria-hidden="true"></span>
-                  </label>
-                </div>
-              </div>
-              <div class="setting-item">
-                <div class="setting-info">
-                  <label class="setting-name" for="ai-thinking">Показывать мысли модели</label>
-                  <div class="setting-desc">Если модель умеет рассуждать, ход её мыслей виден над ответом. Выключите, чтобы модель отвечала сразу и быстрее</div>
-                </div>
-                <div class="setting-control">
-                  <label class="setting-toggle">
-                    <input type="checkbox" id="ai-thinking" checked />
-                    <span class="setting-toggle-track" aria-hidden="true"></span>
-                  </label>
-                </div>
-              </div>
-              <div class="setting-item">
-                <div class="setting-info">
-                  <label class="setting-name" for="ai-provider">Провайдер</label>
-                  <div class="setting-desc" id="ai-privacy"></div>
-                </div>
-                <div class="setting-control">
-                  <select id="ai-provider">
-                    <optgroup label="На телефоне" data-device>
-                      <option value="device">Модель на телефоне</option>
-                    </optgroup>
-                    <optgroup label="На вашем компьютере" data-desktop>
-                      <option value="ollama">Ollama</option>
-                      <option value="lmstudio">LM Studio</option>
-                    </optgroup>
-                    <optgroup label="Подписка на этом компьютере" data-desktop>
-                      <option value="claude-code">Claude Code</option>
-                      <option value="codex">Codex</option>
-                    </optgroup>
-                    <optgroup label="Облако (нужен ключ API)">
-                      <option value="openai">OpenAI</option>
-                      <option value="anthropic">Anthropic Claude</option>
-                      <option value="gemini">Google Gemini</option>
-                      <option value="openrouter">OpenRouter</option>
-                      <option value="groq">Groq</option>
-                    </optgroup>
-                    <optgroup label="Другое">
-                      <option value="custom">Свой сервер (OpenAI-совместимый)</option>
-                    </optgroup>
-                  </select>
-                </div>
-              </div>
-              <div class="setting-item" id="ai-row-url">
-                <div class="setting-info">
-                  <label class="setting-name" for="ai-url-field">Адрес сервера</label>
-                  <div class="setting-desc" id="ai-url-hint"></div>
-                </div>
-                <div class="setting-control">
-                  <input type="text" id="ai-url-field" class="setting-text" spellcheck="false" autocomplete="off" />
-                </div>
-              </div>
-              <div class="setting-item" id="ai-row-key">
-                <div class="setting-info">
-                  <label class="setting-name" for="ai-key-field">Ключ API</label>
-                  <div class="setting-desc" id="ai-key-status"></div>
-                </div>
-                <div class="setting-control theme-control">
-                  <input type="password" id="ai-key-field" class="setting-text" spellcheck="false" autocomplete="off" placeholder="Вставьте ключ" />
-                  <button class="button-secondary" id="ai-key-save" type="button">Сохранить</button>
-                  <button class="button-secondary" id="ai-key-clear" type="button" hidden>Удалить</button>
-                </div>
-              </div>
-              <div class="setting-item" id="ai-row-device" hidden>
-                <div class="setting-info">
-                  <span class="setting-name">Модель на телефоне</span>
-                  <div class="setting-desc" id="ai-device-hint"></div>
-                </div>
-                <div class="setting-control" id="ai-device-list"></div>
-              </div>
-              <div class="setting-item" id="ai-row-model">
-                <div class="setting-info">
-                  <label class="setting-name" for="ai-model-field">Модель</label>
-                  <div class="setting-desc" id="ai-status" role="status"></div>
-                </div>
-                <div class="setting-control theme-control">
-                  <div class="model-combo">
-                    <input type="text" id="ai-model-field" class="setting-text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="ai-model-menu" spellcheck="false" autocomplete="off" placeholder="Выберите или впишите имя" />
-                    <div class="model-menu" id="ai-model-menu" role="listbox" aria-label="Модели на сервере" hidden></div>
+              <div class="settings-group">
+                <div class="setting-item">
+                  <div class="setting-info">
+                    <label class="setting-name" for="ai-enabled">Чат с ИИ</label>
+                    <div class="setting-desc">Чат рядом с заметкой (на компьютере: Ctrl / ⌘ J, на телефоне: кнопка в нижней панели). Модель выбираете вы: на своём компьютере или в облаке</div>
                   </div>
-                  <button class="button-secondary" id="ai-refresh" type="button">Обновить</button>
+                  <div class="setting-control">
+                    <label class="setting-toggle">
+                      <input type="checkbox" id="ai-enabled" checked />
+                      <span class="setting-toggle-track" aria-hidden="true"></span>
+                    </label>
+                  </div>
+                </div>
+                <div class="setting-item">
+                  <div class="setting-info">
+                    <label class="setting-name" for="ai-thinking">Показывать мысли модели</label>
+                    <div class="setting-desc">Если модель умеет рассуждать, ход её мыслей виден над ответом. Выключите, чтобы модель отвечала сразу и быстрее</div>
+                  </div>
+                  <div class="setting-control">
+                    <label class="setting-toggle">
+                      <input type="checkbox" id="ai-thinking" checked />
+                      <span class="setting-toggle-track" aria-hidden="true"></span>
+                    </label>
+                  </div>
                 </div>
               </div>
-              <div class="setting-item" id="ai-row-wizard">
-                <div class="setting-info">
-                  <span class="setting-name">Установка и модели</span>
-                  <div class="setting-desc">Поможет установить Ollama, запустить её и скачать модель</div>
+              <div class="settings-group">
+                <div class="setting-item">
+                  <div class="setting-info">
+                    <label class="setting-name" for="ai-provider">Провайдер</label>
+                    <div class="setting-desc" id="ai-privacy"></div>
+                  </div>
+                  <div class="setting-control">
+                    <select id="ai-provider">
+                      <optgroup label="На телефоне" data-device>
+                        <option value="device">Модель на телефоне</option>
+                      </optgroup>
+                      <optgroup label="На вашем компьютере" data-desktop>
+                        <option value="ollama">Ollama</option>
+                        <option value="lmstudio">LM Studio</option>
+                      </optgroup>
+                      <optgroup label="Подписка на этом компьютере" data-desktop>
+                        <option value="claude-code">Claude Code</option>
+                        <option value="codex">Codex</option>
+                      </optgroup>
+                      <optgroup label="Облако (нужен ключ API)">
+                        <option value="openai">OpenAI</option>
+                        <option value="anthropic">Anthropic Claude</option>
+                        <option value="gemini">Google Gemini</option>
+                        <option value="openrouter">OpenRouter</option>
+                        <option value="groq">Groq</option>
+                      </optgroup>
+                      <optgroup label="Другое">
+                        <option value="custom">Свой сервер (OpenAI-совместимый)</option>
+                      </optgroup>
+                    </select>
+                  </div>
                 </div>
-                <div class="setting-control">
-                  <button class="button-secondary" id="ai-setup-open" type="button">Открыть мастер</button>
+                <div class="setting-item" id="ai-row-url">
+                  <div class="setting-info">
+                    <label class="setting-name" for="ai-url-field">Адрес сервера</label>
+                    <div class="setting-desc" id="ai-url-hint"></div>
+                  </div>
+                  <div class="setting-control">
+                    <input type="text" id="ai-url-field" class="setting-text" spellcheck="false" autocomplete="off" />
+                  </div>
+                </div>
+                <div class="setting-item" id="ai-row-key">
+                  <div class="setting-info">
+                    <label class="setting-name" for="ai-key-field">Ключ API</label>
+                    <div class="setting-desc" id="ai-key-status"></div>
+                  </div>
+                  <div class="setting-control theme-control">
+                    <input type="password" id="ai-key-field" class="setting-text" spellcheck="false" autocomplete="off" placeholder="Вставьте ключ" />
+                    <button class="button-secondary" id="ai-key-save" type="button">Сохранить</button>
+                    <button class="button-secondary" id="ai-key-clear" type="button" hidden>Удалить</button>
+                  </div>
+                </div>
+                <div class="setting-item" id="ai-row-device" hidden>
+                  <div class="setting-info">
+                    <span class="setting-name">Модель на телефоне</span>
+                    <div class="setting-desc" id="ai-device-hint"></div>
+                  </div>
+                  <div class="setting-control" id="ai-device-list"></div>
+                </div>
+                <div class="setting-item" id="ai-row-model">
+                  <div class="setting-info">
+                    <label class="setting-name" for="ai-model-field">Модель</label>
+                    <div class="setting-desc" id="ai-status" role="status"></div>
+                  </div>
+                  <div class="setting-control theme-control">
+                    <div class="model-combo">
+                      <input type="text" id="ai-model-field" class="setting-text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="ai-model-menu" spellcheck="false" autocomplete="off" placeholder="Выберите или впишите имя" />
+                      <div class="model-menu" id="ai-model-menu" role="listbox" aria-label="Модели на сервере" hidden></div>
+                    </div>
+                    <button class="button-secondary" id="ai-refresh" type="button">Обновить</button>
+                  </div>
+                </div>
+                <div class="setting-item" id="ai-row-wizard">
+                  <div class="setting-info">
+                    <span class="setting-name">Установка и модели</span>
+                    <div class="setting-desc">Поможет установить Ollama, запустить её и скачать модель</div>
+                  </div>
+                  <div class="setting-control">
+                    <button class="button-secondary" id="ai-setup-open" type="button">Открыть мастер</button>
+                  </div>
                 </div>
               </div>
               <p class="settings-note" id="ai-note"></p>

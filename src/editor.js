@@ -487,10 +487,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     let ignoreTabClick = false;
     const editorContainer = document.querySelector('.editor-container');
+    // These nodes leave the document while a plugin tab is open. A fresh query would miss them, so the note editor would not come back.
     const editorWrap = document.querySelector('.editor-wrapper');
     const toolsDock = document.querySelector('.tools-dock');
-    // These nodes leave the document while a plugin tab is open. A fresh query would miss them, so the note editor would not come back.
-    const editorHost = () => editorWrap.parentElement && editorWrap.parentElement.classList.contains('editor-stage') ? editorWrap.parentElement : editorWrap;
     let paneGrid = null;
     function ensureLayout() {
         const ids = documents.map(doc => doc.id);
@@ -659,8 +658,7 @@ document.addEventListener('DOMContentLoaded', () => {
             activePane,
             documentBar,
             tabBar,
-            // The chat sits in .editor-stage next to the note. Move that whole row, or the next redraw pulls the note out and leaves an empty strip.
-            editor: editorHost(),
+            editor: editorWrap,
             tools: toolsDock,
             doc: id => documents.find(item => item.id === id),
             isView,
@@ -670,7 +668,7 @@ document.addEventListener('DOMContentLoaded', () => {
             fillTabs,
             onFocus: id => { const index = documents.findIndex(doc => doc.id === id); if (index >= 0) switchTab(index); },
             onResize: (id, ratio, save) => { layout = window.FgsPanes.setRatio(layout, id, ratio); if (save) persistWorkspace(); },
-            filled: () => { settleTabScroll(); tabLens.place(); }
+            filled: () => { window.FgsAssistant?.attach(); settleTabScroll(); tabLens.place(); }
         });
     }
     // A file from the picker or dropped on the window becomes a new tab.

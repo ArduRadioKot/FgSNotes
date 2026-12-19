@@ -819,7 +819,7 @@ function mountBoard(host, tab, existing, origin) {
     }
     function onKey(event) {
         if (!back.isConnected || !back.offsetParent || typing || confirmClose.open ||
-            !back.closest('.pane-leaf.is-active') || back.closest('[inert]')) return;
+            !back.closest('.pane-leaf.is-active') || back.closest('[inert]') || event.target.closest('.ai-panel')) return;
         if (event.code === 'Space') {
             if (event.target.closest('button, input') && event.type === 'keydown') return;
             if (event.type === 'keydown' && !spaceDown) { spaceDown = true; sync(); event.preventDefault(); }

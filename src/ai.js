@@ -102,7 +102,7 @@ const md = text => parseMarkdown(text).replace(/<img [^>]*?alt="([^"]*)"[^>]*>/g
     const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     const snippetOf = (text, length = 120) => { const flat = text.replace(/\s+/g, ' ').trim(); return flat.length > length ? flat.slice(0, length) + '…' : flat; };
 
-    let panel, editor, chats, chat, running = null, unsubscribe = null;
+    let panel, divider, editor, chats, chat, running = null, unsubscribe = null;
     let editing = -1;                   // index of the message being edited
     let ctxMode = 'auto';               // auto: the selection if there is one; note: the whole note; none: nothing
 
@@ -139,7 +139,7 @@ const md = text => parseMarkdown(text).replace(/<img [^>]*?alt="([^"]*)"[^>]*>/g
     }
     // What the next message would carry along. In "auto" mode a selection that is already in this chat is not attached twice.
     function pendingContext() {
-        if (ctxMode === 'none') return null;
+        if (!editor.isConnected || ctxMode === 'none') return null;
         if (ctxMode === 'note') return noteContext();
         const selection = selectionContext();
         return selection && selection.text !== chat.lastCtx ? selection : null;
@@ -161,7 +161,7 @@ const md = text => parseMarkdown(text).replace(/<img [^>]*?alt="([^"]*)"[^>]*>/g
     let chatWidth = DEFAULT_WIDTH, restoreWidth = 0;
     try { chatWidth = Number(localStorage.getItem('fgsnotes.chat.width')) || DEFAULT_WIDTH; } catch { /* default */ }
     function setWidth(value, persist) {
-        const stage = $('.editor-stage');
+        const stage = divider.parentElement;
         const max = stage ? Math.max(MIN_WIDTH, stage.clientWidth * 0.65) : 720;
         chatWidth = Math.round(Math.min(max, Math.max(MIN_WIDTH, value)));
         $('.editor-container').style.setProperty('--ai-w', chatWidth + 'px');
@@ -173,7 +173,7 @@ const md = text => parseMarkdown(text).replace(/<img [^>]*?alt="([^"]*)"[^>]*>/g
         }
         if (persist) { try { localStorage.setItem('fgsnotes.chat.width', String(chatWidth)); } catch { /* ignore */ } }
     }
-    function setupResize(divider, stage) {
+    function setupResize() {
         divider.addEventListener('pointerdown', event => {
             if (event.button !== 0) return;
             divider.setPointerCapture(event.pointerId);
@@ -184,7 +184,7 @@ const md = text => parseMarkdown(text).replace(/<img [^>]*?alt="([^"]*)"[^>]*>/g
         divider.addEventListener('pointermove', event => {
             if (!divider.hasPointerCapture(event.pointerId)) return;
             // The chat is on the right: its width is the distance from the pointer to the stage's right edge.
-            setWidth(stage.getBoundingClientRect().right - event.clientX - 4, false);
+            setWidth(divider.parentElement.getBoundingClientRect().right - event.clientX - 4, false);
         });
         const stopDragging = () => {
             if (!divider.classList.contains('dragging')) return;
@@ -205,6 +205,13 @@ const md = text => parseMarkdown(text).replace(/<img [^>]*?alt="([^"]*)"[^>]*>/g
     }
 
     // --- panel ------------------------------------------------------------------------------------
+    // Panes are redrawn on tab changes. Move the same panel and divider together, preserving the draft.
+    function attach() {
+        if (!panel) return;
+        $('.pane-leaf.is-active > .editor-stage')?.append(divider, panel);
+        // The editor value and selection are restored after the panes are drawn.
+        if (!panel.hidden) queueMicrotask(renderAttach);
+    }
     function build() {
         panel = document.createElement('section');
         panel.className = 'ai-panel';
@@ -238,12 +245,7 @@ const md = text => parseMarkdown(text).replace(/<img [^>]*?alt="([^"]*)"[^>]*>/g
                     <button type="submit" class="ai-send icon-button" aria-label="Отправить">${icon('send')}</button>
                 </form>
             </div>`;
-        // The chat is the third pane next to the editor and the preview: a stage holds the existing wrapper and the chat side by side.
-        const wrapper = $('.editor-wrapper');
-        const stage = document.createElement('div');
-        stage.className = 'editor-stage';
-        wrapper.parentNode.insertBefore(stage, wrapper);
-        const divider = document.createElement('div');
+        divider = document.createElement('div');
         divider.className = 'chat-divider';
         divider.setAttribute('role', 'separator');
         divider.setAttribute('aria-orientation', 'vertical');
@@ -251,8 +253,8 @@ const md = text => parseMarkdown(text).replace(/<img [^>]*?alt="([^"]*)"[^>]*>/g
         divider.tabIndex = 0;
         divider.title = tr('Потяните для изменения ширины. Двойной щелчок возвращает ширину по умолчанию.');
         divider.hidden = true;
-        stage.append(wrapper, divider, panel);
-        setupResize(divider, stage);
+        attach();
+        setupResize();
 
         $('.ai-model', panel).addEventListener('click', () => setup());
         $('[data-setup]', panel).addEventListener('click', () => setup());
@@ -595,7 +597,7 @@ const md = text => parseMarkdown(text).replace(/<img [^>]*?alt="([^"]*)"[^>]*>/g
         run();
     }
     function quickAction(action) {
-        if (running || !action) return;
+        if (running || !action || !editor.isConnected) return;
         const ctx = action.before ? beforeContext() : (pendingContext() || selectionContext() || noteContext());
         send(tr(action.prompt), ctx, tr(action.label));
     }
@@ -684,6 +686,7 @@ const md = text => parseMarkdown(text).replace(/<img [^>]*?alt="([^"]*)"[^>]*>/g
             return run();
         }
         if (kind === 'copy') { navigator.clipboard.writeText(message.content).catch(() => {}); flash(index, 'Скопировано'); return; }
+        if (!editor.isConnected) return;
         const ctx = chat.messages[index - 1] && chat.messages[index - 1].ctx;
         const doc = editor.value;
         const selected = ctx && ctx.scope === 'selection';
@@ -713,14 +716,14 @@ const md = text => parseMarkdown(text).replace(/<img [^>]*?alt="([^"]*)"[^>]*>/g
     function open() {
         if (!panel) { chats = loadChats(); newChatIfNeeded(); build(); }
         panel.hidden = false;
-        $('.chat-divider').hidden = false;
+        divider.hidden = false;
         $('.editor-container').classList.add('has-chat');
         setWidth(chatWidth, false);
         $('#ai-button').setAttribute('aria-expanded', 'true');
         showHistory(false);
         render();
         input().focus();
-        checkConnection().then(ready => { if (!ready) $('[data-setup]', panel).focus(); });
+        checkConnection().then(ready => { if (!ready && !panel.hidden) $('[data-setup]', panel).focus(); });
     }
     // A chat that has been idle for a while is not worth continuing: a hotkey press starts a fresh one.
     function newChatIfNeeded() {
@@ -731,10 +734,10 @@ const md = text => parseMarkdown(text).replace(/<img [^>]*?alt="([^"]*)"[^>]*>/g
         if (!panel || panel.hidden) return;
         stop();
         panel.hidden = true;
-        $('.chat-divider').hidden = true;
+        divider.hidden = true;
         $('.editor-container').classList.remove('has-chat');
         $('#ai-button').setAttribute('aria-expanded', 'false');
-        editor.focus();
+        (editor.isConnected ? editor : $('#ai-button')).focus();
     }
     // The hotkey: closed → open the chat with the selection attached; open but focus is in the note → jump to the field; focus in the chat → close.
     function hotkey() {
@@ -743,7 +746,9 @@ const md = text => parseMarkdown(text).replace(/<img [^>]*?alt="([^"]*)"[^>]*>/g
         if (panel.contains(document.activeElement)) return close();
         ctxMode = ctxMode === 'none' ? 'none' : 'auto';
         renderAttach();
-        input().focus();
+        if (!$('.ai-offline', panel).hidden) $('[data-setup]', panel).focus();
+        else if (!$('.ai-history', panel).hidden) $('[data-head="history"]', panel).focus();
+        else input().focus();
     }
 
     // --- settings panel -----------------------------------------------------------------------------
@@ -850,7 +855,7 @@ const md = text => parseMarkdown(text).replace(/<img [^>]*?alt="([^"]*)"[^>]*>/g
         editor = $('#markdown-editor');
         $('#ai-button').addEventListener('click', () => { if (!panel || panel.hidden) open(); else close(); });
         // The shortcut that opens the chat is set in shortcuts.js; it calls this.
-        window.FgsAssistant = { toggle: hotkey };
+        window.FgsAssistant = { toggle: hotkey, attach };
         // Each platform shows only what it can run: models on the phone, or the programs on the computer.
         document.querySelectorAll(desktop ? '#ai-provider optgroup[data-device]' : '#ai-provider optgroup[data-desktop]').forEach(group => group.remove());
         $('#ai-url-field').addEventListener('change', () => {
