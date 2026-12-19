@@ -158,7 +158,7 @@
             style.setProperty('--lg-px', instance.px.x.toFixed(3));
             style.setProperty('--lg-py', instance.py.x.toFixed(3));
             style.setProperty('--lg-light-offset', ((instance.px.x - 0.5) * 24 * c.pointerTracking).toFixed(2) + 'deg');
-            if (instance.displace) {
+            if (instance.displace && c.distortionAnimation) {
                 const gain = 1 + c.distortionAnimation * (0.14 * instance.hover.x - 0.1 * instance.press.x);
                 displacement.setScale(instance.displace, instance.maxShift * 2 * gain, instance.split);
             }

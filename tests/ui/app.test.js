@@ -315,6 +315,23 @@ test('split view scrolls the note and the preview together', async () => {
     await context.close();
 });
 
+test('a short preview does not scroll the last line being typed behind the tools', async t => {
+    const { context, page, errors } = await open({ reducedMotion: 'reduce' });
+    t.after(() => context.close());
+    const editor = page.locator('#markdown-editor');
+    await editor.fill(Array(45).fill('строка').join('\n'));
+    await editor.press('Enter');
+    await page.keyboard.insertText('Финал');
+    await page.waitForFunction(() => document.getElementById('preview').textContent.includes('Финал'));
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const { lastLine, dock } = await editor.evaluate(input => ({
+        lastLine: input.getBoundingClientRect().top + input.scrollHeight - input.scrollTop - parseFloat(getComputedStyle(input).paddingBottom),
+        dock: document.querySelector('.tool-lens').getBoundingClientRect().top
+    }));
+    assert.ok(lastLine < dock);
+    assert.deepEqual(errors, []);
+});
+
 test('switching tabs keeps the place in the note and the tab strip', async () => {
     const { context, page, errors } = await open();
     const tab = page.locator('.tab-glass.is-on');
@@ -397,7 +414,35 @@ test('settings navigation keeps its icons and translates with the panel title', 
     await context.close();
 });
 
-test('desktop glass follows quality and transparency settings and remembers an explicit opt-out', async () => {
+test('plugin actions share the main glass toolbar and overflow in a short window', async t => {
+    const { context, page, errors } = await open();
+    t.after(() => context.close());
+    const buttons = page.locator('.sidebar-plugin-buttons .plugin-tool');
+    await page.waitForSelector('.sidebar-plugin-buttons [data-plugin="sync.js"]');
+    const names = () => buttons.evaluateAll(items => items.map(button => button.dataset.plugin));
+    const original = await names();
+    assert.deepEqual(original, ['calendar.js', 'exildraw.js', 'sync.js']);
+    const toolbar = page.locator('.sidebar-main-buttons');
+    assert.equal(await toolbar.locator('.plugin-tool').count(), original.length);
+    assert.equal(await toolbar.locator('.sidebar-plugin-buttons .glass-surface').count(), 0);
+    const spacing = await toolbar.evaluate(group => {
+        const boxes = [...group.querySelectorAll('.sidebar-button')].filter(button => button.offsetHeight)
+            .map(button => button.getBoundingClientRect());
+        return boxes.slice(1).map((box, i) => box.top - boxes[i].bottom);
+    });
+    assert.ok(spacing.every(gap => gap === spacing[0]));
+    await page.setViewportSize({ width: 900, height: 525 });
+    await page.click('.plugin-more');
+    assert.equal(await page.locator('.plugin-menu [role="menuitem"]').count() + await buttons.count() - 1, original.length);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.isVisible('.plugin-menu'), false);
+    await page.setViewportSize({ width: 900, height: 800 });
+    await page.waitForSelector('.sidebar-plugin-buttons [data-plugin="sync.js"]');
+    assert.deepEqual(await names(), original);
+    assert.deepEqual(errors, []);
+});
+
+test('desktop glass works immediately, keeps tuning optional and remembers an explicit opt-out', async () => {
     const { context, page, errors } = await open();
     const mode = () => page.getAttribute('html', 'data-liquid-glass');
     const filter = selector => page.locator(selector).evaluate(node => getComputedStyle(node).backdropFilter);
@@ -405,6 +450,11 @@ test('desktop glass follows quality and transparency settings and remembers an e
     assert.match(await filter('.tool-lens'), /blur\(/);
     assert.equal(await filter('.editor-column'), 'none');
     await page.click('#settings-button');
+    assert.equal(await page.isChecked('#glass-enabled'), true);
+    assert.equal(await page.isVisible('#glass-details'), false);
+    await page.click('#glass-disclosure');
+    assert.equal(await page.getAttribute('#glass-disclosure', 'aria-expanded'), 'true');
+    await page.selectOption('#liquid-glass', 'clear');
     await page.selectOption('#glass-quality', 'high');
     await page.waitForFunction(() => getComputedStyle(document.querySelector('.settings-window')).backdropFilter.includes('url('));
     await page.locator('#glass-window-transparency').fill('65');
@@ -412,20 +462,68 @@ test('desktop glass follows quality and transparency settings and remembers an e
     await page.selectOption('#glass-quality', 'low');
     assert.match(await filter('.tool-lens'), /^blur\(/);
     assert.equal(await page.locator('feDisplacementMap').count(), 0);
-    await page.selectOption('#liquid-glass', 'off');
+    assert.equal(await page.locator('.glass-surface').count(), 0);
+    await page.click('#glass-enabled');
+    assert.equal(await page.isVisible('#glass-details'), false);
+    assert.equal(await page.isDisabled('#glass-disclosure'), true);
     assert.equal(await filter('.settings-window'), 'none');
     assert.equal(await page.isDisabled('#glass-window-transparency'), true);
     await reopen(page);
     assert.equal(await mode(), 'off');
     assert.equal(await filter('.tool-lens'), 'none');
+    await page.click('#settings-button');
+    await page.locator('#glass-enabled').press('Space');
+    assert.equal(await mode(), 'clear');
+    assert.equal(await page.inputValue('#glass-window-transparency'), '65');
+    assert.equal(await page.isVisible('#glass-details'), false);
     assert.deepEqual(errors, []);
     await context.close();
+});
+
+test('the toolbar glint follows the pointer while both scrollports extend behind it', async t => {
+    const { context, page, errors } = await open();
+    t.after(() => context.close());
+    const lens = page.locator('.tool-lens');
+    const box = await lens.boundingBox();
+    for (const selector of ['#markdown-editor', '#preview']) {
+        const area = await page.locator(selector).evaluate(node => ({
+            edge: node.getBoundingClientRect().bottom, pane: node.parentElement.getBoundingClientRect().bottom,
+            space: parseFloat(getComputedStyle(node).paddingBottom)
+        }));
+        assert.ok(Math.abs(area.edge - area.pane) <= 1 && area.edge > box.y + box.height, selector);
+        assert.ok(area.edge - area.space < box.y, selector);
+    }
+    if (!await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'))) {
+        assert.equal(await page.locator('.glass-surface').count(), 0);
+        return;
+    }
+    await page.waitForSelector('.view-glass[data-glass-ready]');
+    await page.waitForSelector('.sidebar-main-buttons[data-glass-ready]');
+    await page.waitForSelector('.tool-lens[data-glass-ready]');
+    for (const part of [0.35, 0.65]) {
+        await page.mouse.move(box.x + box.width * part, box.y + 4);
+        // Compare two patches of the actual WebGL output, excluding the HTML hover fill.
+        await page.waitForFunction(fraction => {
+            const canvas = document.querySelector('.tool-lens .glass-surface');
+            const peak = at => {
+                const pixels = canvas.getContext('2d').getImageData(canvas.width * at - 5, 6, 10, 12).data;
+                let max = 0;
+                for (let i = 0; i < pixels.length; i += 4) max = Math.max(max, pixels[i] * pixels[i + 3] / 255);
+                return max;
+            };
+            return peak(fraction) > peak(1 - fraction) + 35;
+        }, part, { timeout: 5000 });
+    }
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.waitForSelector('.glass-surface', { state: 'detached' });
+    assert.deepEqual(errors, []);
 });
 
 test('glass controls follow native keyboard events and keep working without WebGL2', async () => {
     const { context, page, errors } = await open();
     const check = async () => {
         await page.click('#settings-button');
+        await page.click('#glass-disclosure');
         const range = page.locator('#glass-window-transparency');
         const before = Number(await range.inputValue());
         await range.press('ArrowRight');
@@ -479,4 +577,123 @@ test('a mermaid block is drawn in the preview', async () => {
     assert.match(await page.locator('.preview-content .mermaid-block svg').innerHTML(), /A/);
     assert.deepEqual(errors, []);
     await context.close();
+});
+
+async function drawStroke(page, y) {
+    const box = await page.locator('.exd-live').boundingBox();
+    await page.mouse.move(box.x + box.width * .4, box.y + box.height * y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * .6, box.y + box.height * (y + .1), { steps: 6 });
+    await page.mouse.up();
+}
+
+test('drawing: insert a stroke and a shape, then edit the embedded SVG in place', async t => {
+    const { context, page, errors } = await open();
+    t.after(() => context.close());
+    const board = page.locator('.exd-back');
+    const action = name => board.locator(`[data-action="${name}"]`);
+    const readScene = async () => {
+        const note = await page.inputValue('#markdown-editor');
+        const images = [...note.matchAll(/!\[exildraw\]\(data:image\/svg\+xml;base64,([A-Za-z0-9+/=]+)\)/g)];
+        assert.equal(images.length, 1);
+        const svg = Buffer.from(images[0][1], 'base64').toString('utf8');
+        return page.evaluate(source => {
+            const doc = new DOMParser().parseFromString(source, 'image/svg+xml');
+            return JSON.parse(doc.querySelector('metadata#exildraw').textContent);
+        }, svg);
+    };
+
+    await page.click('.new-tab-button');
+    await page.click('.plugin-tool[data-plugin="exildraw.js"]');
+    await board.locator('[data-tool="pen"]').click();
+    const swatch = board.locator('.exd-sw[data-color]:not([aria-pressed="true"])').first();
+    const ink = await swatch.getAttribute('data-color');
+    await swatch.click();
+    await board.locator('.exd-wd[data-width="7"]').click();
+    assert.equal(await board.locator('.exd-sw[aria-pressed="true"]').getAttribute('data-color'), ink);
+    await drawStroke(page, .35);
+    const rect = board.locator('[data-tool="rect"]');
+    await rect.click();
+    assert.equal(await rect.getAttribute('aria-pressed'), 'true');
+    await drawStroke(page, .55);
+    await action('undo').click();
+    assert.ok(await action('redo').isEnabled());
+    await action('redo').click();
+    await action('insert').click();
+    const original = await readScene();
+    assert.deepEqual(original.map(el => el.type), ['pen', 'rect']);
+    assert.equal(original[0].color, ink);
+    assert.equal(original[0].width, 7);
+    assert.ok(original[0].points.length > 1);
+
+    await page.click('#preview img[alt="exildraw"]');
+    await board.locator('[data-tool="text"]').click();
+    await board.locator('.exd-live').click();
+    await board.locator('.exd-text').fill('Набросок & план');
+    await board.locator('.exd-text').press('Enter');
+    await page.evaluate(() => window.FgsSettings.update({ theme: 'light' }));
+    assert.equal(await page.getAttribute('html', 'data-theme'), 'light');
+    const themedInk = await board.locator('.exd-sw').first().getAttribute('data-color');
+    await action('insert').click();
+    const updated = await readScene();
+    assert.deepEqual(updated.slice(0, -1), original);
+    assert.equal(updated.at(-1).text, 'Набросок & план');
+    assert.equal(updated.at(-1).color, themedInk);
+    assert.deepEqual(errors, []);
+});
+
+test('drawing: a narrow tab keeps a full canvas, grid and zoom controls', async t => {
+    const { context, page, errors } = await open({ viewport: { width: 780, height: 720 }, reducedMotion: 'reduce' });
+    t.after(() => context.close());
+    await page.click('.plugin-tool[data-plugin="exildraw.js"]');
+    const board = page.locator('.exd-back');
+    const action = name => board.locator(`[data-action="${name}"]`);
+    const zoom = async () => parseInt(await action('zoom').textContent(), 10);
+    const insets = await board.locator('.exd-live').evaluate(canvas => {
+        const tab = canvas.closest('.plugin-view').getBoundingClientRect();
+        const bounds = canvas.getBoundingClientRect();
+        return ['left', 'top', 'right', 'bottom'].map(side => Math.abs(tab[side] - bounds[side]));
+    });
+    assert.ok(insets.every(px => px <= 1), `Canvas insets: ${insets}`);
+    const grid = action('grid');
+    const before = await grid.getAttribute('aria-pressed');
+    await grid.click();
+    assert.equal(await grid.getAttribute('aria-pressed'), before === 'true' ? 'false' : 'true');
+    await drawStroke(page, .4);
+    await action('zoom-in').click();
+    assert.ok(await zoom() > 100);
+    await action('zoom').click();
+    assert.equal(await zoom(), 100);
+    await action('zoom-out').click();
+    const reduced = await zoom();
+    assert.ok(reduced < 100);
+    await action('fit').click();
+    assert.ok(await zoom() > reduced);
+    assert.deepEqual(errors, []);
+});
+
+test('phone drawing: the dock yields to the palette and cancelling close keeps the drawing', async t => {
+    const { context, page, errors } = await open(phone);
+    t.after(() => context.close());
+    await page.waitForSelector('.plugin-tool[data-plugin="exildraw.js"]', { state: 'attached' });
+    await page.tap('.m-header .m-icon:last-child');
+    await page.getByRole('button', { name: /Exildraw/ }).tap();
+    const board = page.locator('.exd-back');
+    await board.waitFor();
+    assert.equal(await page.isVisible('.sidebar-toolbar'), false);
+    const fits = await board.evaluate(el => {
+        const bounds = el.getBoundingClientRect();
+        return [...el.querySelectorAll('.exd-dock button')].every(button => {
+            const box = button.getBoundingClientRect();
+            return box.left >= bounds.left && box.right <= bounds.right && box.bottom <= bounds.bottom;
+        });
+    });
+    assert.ok(fits);
+    await swipe(page, [110, 340], [254, 411]);
+    await board.locator('[data-action="close"]').tap();
+    await board.getByRole('button', { name: 'Отмена' }).tap();
+    await board.locator('[data-action="insert"]').tap();
+    await page.waitForSelector('.sidebar-toolbar');
+    assert.match(await page.inputValue('#markdown-editor'), /!\[exildraw\]/);
+    assert.deepEqual(errors, []);
 });

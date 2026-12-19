@@ -1,6 +1,7 @@
 // Adapt Liquid Glass UI's shared WebGL renderer to existing native form controls.
 // The browser still owns value, pointer capture, focus, keyboard and form events.
 import { bindSurfaces } from './surfaces'
+export { bindSurfaces }
 import { drawTrack, scaleOptics } from './components/controls/glass/draw'
 import { pressedLens, saturate, sliderOptics, stepSpring, PRESS } from './components/controls/glass/physics'
 import { getGlassRuntime, type GlassViewSpec } from './components/controls/glass/runtime'
@@ -85,7 +86,10 @@ async function mount(input: HTMLInputElement, runtime: Runtime): Promise<Mounted
 
 // One renderer for the visible section. An async renderer may finish after a section closes.
 export function bindSettings(modal: HTMLElement) {
-    bindSurfaces()
+    // Keep references while the formatting toolbar moves in and out of panes.
+    bindSurfaces(document.querySelectorAll<HTMLElement>(
+        '.sidebar-main-buttons, .sidebar-bottom-buttons, .tool-lens, .view-glass, #settings-modal .close-modal, #glass-disclosure'
+    ))
     const root = document.documentElement
     const motion = matchMedia('(prefers-reduced-motion: reduce)')
     const active = new Map<HTMLInputElement, Promise<Mounted>>()

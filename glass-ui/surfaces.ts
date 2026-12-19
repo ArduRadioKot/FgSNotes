@@ -11,12 +11,14 @@ function mountSurface(host: HTMLElement, engine: GlassEngine) {
     host.prepend(canvas)
 
     const thumb = host.classList.contains('view-glass')
+    const toolbar = host.classList.contains('tool-lens')
     const target = thumb ? host.parentElement! : host
-    const vertical = host.classList.contains('sidebar-main-buttons') || host.classList.contains('sidebar-bottom-buttons')
+    const vertical = !!host.closest('.sidebar-toolbar')
     const hover = { x: 0, v: 0 }
     const press = { x: 0, v: 0 }
     let inside = false, down = false, w = 0, h = 0
-    let color: Rgb = [0,0,0], surface: Rgb = [0,0,0]
+    let color: Rgb = [0, 0, 0], surface: Rgb = [0, 0, 0]
+    let glint = 1, transmission = 0, light = false
     const rgb = (css: string) => engine.resolveColor(css).slice(0, 3) as Rgb
     const view: GlassView = {
         canvas, ctx, dirty: true, visible: false, button: !thumb, pull: false,
@@ -33,8 +35,12 @@ function mountSurface(host: HTMLElement, engine: GlassEngine) {
                 surface = rgb(style.getPropertyValue('--window-bg'))
                 const base = rgb(style.getPropertyValue('--card-bg'))
                 const ink = rgb(style.getPropertyValue('--text-color'))
-                const light = style.colorScheme.includes('light')
-                color = mixRgb(base, ink, light ? 0 : thumb ? .20 : .077)
+                light = style.colorScheme.includes('light')
+                color = mixRgb(base, ink, light ? 0 : thumb ? .185 : .115)
+                // Use the same theme and preset as the live Chromium backdrop.
+                glint = .48 + Number(style.getPropertyValue('--lg-specular'))
+                const opacity = Number(style.getPropertyValue('--lg-opacity'))
+                transmission = thumb ? .08 : Math.max(.08, (toolbar ? .59 : .44) - opacity)
             }
             if (!w || !h) return null
             const rect = host.getBoundingClientRect()
@@ -49,9 +55,13 @@ function mountSurface(host: HTMLElement, engine: GlassEngine) {
                 cx: padding + w / 2, cy: padding + h / 2, hx, hy,
                 radius: Math.min(hx, hy), bodyX: 0, unit, color, surface,
                 bevel: DESIGN_HEIGHT * .42 + press.x * 11.6,
-                shadow: .09 + press.x * .03, shadowSoftness: 23, shadowOffset: 11,
-                strength: 1, edgeClear: .2, cursorLight: true, pointerLight: true,
-                screenX: rect.left + rect.width / 2, screenY: rect.top + rect.height / 2, scale: 1,
+                shadow: (light ? .095 : .21) + press.x * .03, shadowSoftness: 23, shadowOffset: 11,
+                strength: 1, edgeClear: .25, cursorLight: true, pointerLight: true,
+                tune: {
+                    glint: glint + .12 * hover.x, transmission, rim: .52, rimWidth: .75,
+                    fresnel: 1.8, inner: light ? 1.18 : .85, reflection: light ? .64 : .55, caustic: .72,
+                },
+                screenX: rect.left + rect.width / 2, screenY: rect.top + rect.height / 2, scale: rect.width / w,
             }
         },
         drawn() { if (!host.hasAttribute('data-glass-ready')) host.dataset.glassReady = '' },
@@ -86,11 +96,9 @@ function mountSurface(host: HTMLElement, engine: GlassEngine) {
     }
 }
 
-export function bindSurfaces() {
+export function bindSurfaces(groups: NodeListOf<HTMLElement>) {
     const root = document.documentElement
     const motion = matchMedia('(prefers-reduced-motion: reduce)')
-    // The toolbar moves between panes and leaves the DOM for plugin tabs.
-    const groups = document.querySelectorAll<HTMLElement>('.sidebar-main-buttons, .sidebar-bottom-buttons, .tool-lens, .view-glass, #settings-modal .close-modal')
     const active: (() => void)[] = []
     function sync() {
         const enabled = root.dataset.liquidGlass && root.dataset.liquidGlass !== 'off' &&
@@ -103,7 +111,13 @@ export function bindSurfaces() {
         const engine = getGlassEngine()
         if (engine) groups.forEach(host => active.push(mountSurface(host, engine)))
     }
-    new MutationObserver(sync).observe(root, { attributes: true, attributeFilter: ['data-liquid-glass', 'data-lg-quality'] })
+    const observer = new MutationObserver(sync)
+    observer.observe(root, { attributes: true, attributeFilter: ['data-liquid-glass', 'data-lg-quality'] })
     motion.addEventListener('change', sync)
     sync()
+    return () => {
+        observer.disconnect()
+        motion.removeEventListener('change', sync)
+        active.splice(0).forEach(dispose => dispose())
+    }
 }

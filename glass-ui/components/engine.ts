@@ -169,6 +169,9 @@ export type GlassLens = {
     /** × rim light [1] and × its line's thickness [1]. */
     rim?: number
     rimWidth?: number
+    /** Extra edge reflections on buttons. Transmission reveals the live backdrop behind a tinted face (0–1). */
+    glint?: number
+    transmission?: number
     /** × fresnel glow on the lit side [1], × inner shading [1], × top reflection [1], × warm caustic [1]. */
     fresnel?: number
     inner?: number
@@ -978,6 +981,7 @@ uniform vec2 uBlobShape, uBlobNeck, uBlobFade;
 uniform float uRim, uCaustic, uInner, uTopRefl, uTopBase, uRimWidth, uFresnel;
 uniform float uShadow, uShadowSoft, uShadowOffset, uShadowFlush;
 uniform float uLightMix, uEdgeClear;
+uniform vec4 uGlint; // cursor in CSS pixels from centre, strength, transmission
 uniform vec3 uSurface, uColor, uBorder;
 uniform float uBorderWidth, uBorderAlpha;
 // An outline (GlassLens.outline): its colour and opacity, and its width.
@@ -1669,6 +1673,28 @@ void main() {
   // Caustic: warm light gathering inside the bottom edge.
   glass += vec3(1.0, 0.92, 0.86) * smoothstep(0.72, 0.98, depth) * down * uCaustic * lit;
 
+  // Two softbox reflections on the curved ends and a short highlight that travels
+  // along the rim. Use the actual boundary, including the spring's deformation.
+  float face = 1.0;
+  if (uGlint.z > 0.0) {
+    float inset = max(0.0, -dist / uCssPx);
+    float along = uHalf.x > uHalf.y ? nx : ny;
+    float key = dot(dir, vec2(-0.65, -0.76));
+    float endLight = max(key, 0.0) * (1.0 - smoothstep(-0.82, 0.38, along))
+                   + max(-key, 0.0) * 0.76 * smoothstep(-0.38, 0.82, along);
+    vec2 delta = (local / uCssPx - uGlint.xy) / 42.0;
+    float spot = exp(-dot(delta, delta)) * uLightMix;
+    float glint = (endLight * endLight + 0.86 * spot) * uGlint.z * lit;
+    float line = 1.0 - smoothstep(0.16, 1.13, abs(inset - 0.62));
+    float soft = exp(-inset * 0.34);
+    float shine = glint * (0.78 * line + 0.15 * soft) + 0.042 * spot;
+    // A brighter surface needs a little shade just below the reflection.
+    glass *= 1.0 - 0.12 * glint * smoothstep(1.0, 2.4, inset) * (1.0 - smoothstep(2.4, 6.8, inset));
+    glass = mix(glass, vec3(0.98, 0.995, 1.0), min(1.0, shine));
+    // Keep the bevel reflective even on a very transparent toolbar.
+    face -= uGlint.w * smoothstep(0.5, 5.0, inset) * (1.0 - spot * 0.35);
+  }
+
   // Bordered body (outline buttons): a flat line just inside the edge.
   glass = mix(glass, lineColor, smoothstep(-lineWidth - aa, -lineWidth + aa, dist) * lineAlpha);
   // An outline on the very edge, over that line: what is left of the line shows just inside it.
@@ -1684,7 +1710,7 @@ void main() {
   }
   // ...and the line of a blob with its own glass, in its own shade.
   glass = mix(glass, vec3(uBlobLine.w), smoothstep(-uBlobLine.x - aa, -uBlobLine.x + aa, dist) * uBlobLine.y * own);
-  vec4 col = mix(outsideCol, vec4(clamp(glass, 0.0, 1.0), 1.0), mask * cover);
+  vec4 col = mix(outsideCol, vec4(clamp(glass, 0.0, 1.0) * face, face), mask * cover);
   // Front layer (selected labels) sits on the frosted pill and fades as the lens clears.
   vec4 fg = texture(uFront, gl_FragCoord.xy / uSize) * mask * cover * uFrost * step(0.5, uTextured);
   outColor = fg + col * (1.0 - fg.a);
@@ -2946,6 +2972,10 @@ function createEngine(): GlassEngine | null {
     const { aim, mix: lightMix } = aimOf(m)
     set('uLightDir', Math.cos(aim), Math.sin(aim))
     set('uLightMix', lightMix)
+    const dx = (pointer.x - m.screenX) / (m.scale || 1), dy = (pointer.y - m.screenY) / (m.scale || 1)
+    const glint = m.strength * (k.glint ?? (v.button ? 0.8 : 0))
+    const nearRim = glint && lightMix && Math.abs(dx) < m.hx + 112 && Math.abs(dy) < m.hy + 112
+    set('uGlint', nearRim ? dx : -10000, nearRim ? dy : -10000, glint, clamp(k.transmission ?? 0))
     const glow = m.glow ?? flashOf(v)
     set('uGlow', (glow?.x ?? 0) / unit, (glow?.y ?? 0) / unit, (glow?.r ?? 0) / unit, Math.max(0, glow?.amount ?? 0))
     set('uGlowHalo', glow?.halo ? (glow.halo.around === 'blob' && blob ? 2 : 1) : 0, clamp(glow?.halo?.amount ?? 0))

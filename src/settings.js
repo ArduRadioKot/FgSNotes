@@ -109,16 +109,10 @@ function applyAccent(value, theme) {
     root.style.setProperty('--selection', value + (light ? '40' : '59'));
 }
 
+// A drawing tab takes the note panes out of the DOM until the note is shown again.
+const notePanes = { editor: document.getElementById('markdown-editor'), preview: document.getElementById('preview') };
 function applySettings(settings) {
-    
-    const editor = document.getElementById('markdown-editor');
-    const preview = document.getElementById('preview');
-    
-    if (!editor || !preview) {
-        console.error('Editor or preview elements not found');
-        return;
-    }
-    
+    const { editor, preview } = notePanes;
     const fontSizeMap = {
         small: '13px',
         medium: '14px',
@@ -303,8 +297,9 @@ function applyGlass(settings) {
     glass.configure({ preset, quality }, { persist: false });
     glass.attach(formattingLens);
     glass.attachAll('[data-glass="dialog"]', {
-        interactive: false,
-        overrides: { refraction: 0.4, displacement: 16, edgeWidth: 14, blur: 22, highlight: 0.2, dispersion: 0, specular: 0.36 }
+        // Only move the edge reflection. The fields and their backdrop stay still.
+        overrides: { refraction: 0.4, displacement: 16, edgeWidth: 14, blur: 22, highlight: 0,
+            dispersion: 0, specular: 0.48, press: 0, distortionAnimation: 0 }
     });
 }
 

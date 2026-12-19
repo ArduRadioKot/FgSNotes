@@ -179,6 +179,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     function syncSplitScroll(from, to) {
         if (scrollLock || workspace.dataset.view !== 'split' || !from || !to) return;
+        // A shorter preview resets its scrollTop when it is rebuilt. That
+        // synthetic scroll must not pull the typing position back to the top.
+        if (from.scrollHeight <= from.clientHeight) return;
         scrollLock = true;
         copyScroll(from, to);
         scrollLock = false;
@@ -747,8 +750,19 @@ document.addEventListener('DOMContentLoaded', () => {
         button.addEventListener('mousedown', event => event.preventDefault());
         button.addEventListener('click', () => applyFormat(button.dataset.format));
     });
-    editor.addEventListener('input', () => {
+    // Chromium can leave the caret behind the floating tools as the last line
+    // wraps. Scroll the end padding into view only when typing at the very end.
+    let revealFrame = 0;
+    editor.addEventListener('input', event => {
         schedulePreview();
+        if (event.isTrusted && !revealFrame && !window.fgsPlatform.touchShell.matches) {
+            revealFrame = requestAnimationFrame(() => {
+                revealFrame = 0;
+                if (document.activeElement !== editor || editor.selectionStart !== editor.textLength) return;
+                const end = editor.scrollHeight - editor.clientHeight;
+                if (end - editor.scrollTop > 24) editor.scrollTop = end;
+            });
+        }
         saveCurrentDocument();
         document.getElementById('save-status').textContent = t('Сохранение…');
         clearTimeout(saveTimer);

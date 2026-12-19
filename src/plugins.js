@@ -59,7 +59,9 @@
     // --- plugin buttons: the left rail, with an overflow menu --------------------------------------------------------------------
     const buttons = [];                 // { file, title, icon, run } in the order plugins registered them
     const phone = window.fgsPlatform.touchShell;
-    let rail = null, menu = null, layoutFrame = 0, resizeWatcher = null;
+    const rail = document.querySelector('.sidebar-plugin-buttons');
+    const footer = document.querySelector('.sidebar-bottom-buttons');
+    let menu = null, layoutFrame = 0;
     // Every plugin icon ends up the same size: a custom SVG loses its own width/height, gets the app's icon class and a 16x16 grid if it has none.
     const iconMarkup = icon => {
         if (!/^\s*</.test(icon)) return window.icon ? window.icon(icon) : '';
@@ -124,44 +126,26 @@
         document.querySelectorAll('.plugin-tool').forEach(node => node.remove());
         closeMenu();
         const bar = document.querySelector('.editor-tools');
-        if (!buttons.length) { if (rail) rail.hidden = true; return; }
-        // Calendar and Exildraw sit with the top actions. The other plugins stay in the rail under them.
+        rail.hidden = true;
+        if (!buttons.length) return;
+        // Keep Calendar and Exildraw first in the group on both form factors.
         const pinned = buttons.filter(entry => entry.file === 'calendar.js' || entry.file === 'exildraw.js');
-        const rest = buttons.filter(entry => entry.file !== 'calendar.js' && entry.file !== 'exildraw.js');
+        const ordered = [...pinned, ...buttons.filter(entry => !pinned.includes(entry))];
         if (phone.matches) {          // the rail is a bottom pill on a phone: plugin buttons go to the formatting bar
-            if (rail) rail.hidden = true;
-            if (bar) [...pinned, ...rest].forEach(entry => bar.appendChild(railButton(entry, 'tool-button')));
+            if (bar) ordered.forEach(entry => bar.appendChild(railButton(entry, 'tool-button')));
             return;
         }
-        const main = document.querySelector('.sidebar-main-buttons');
-        if (main) {
-            // Calendar, then Excalidraw, directly under the AI button. The rest of the rail stays below.
-            const anchor = document.getElementById('ai-button');
-            let after = anchor && anchor.parentElement === main ? anchor : null;
-            pinned.forEach(entry => {
-                const button = railButton(entry, 'sidebar-button icon-button');
-                if (after) { after.after(button); after = button; }
-                else main.appendChild(button);
-            });
-        }
-        if (!rest.length) { if (rail) rail.hidden = true; return; }
-        if (!rail) {
-            const toolbar = document.querySelector('.sidebar-toolbar');
-            if (!toolbar) return;
-            rail = document.createElement('div');
-            rail.className = 'sidebar-plugin-buttons';
-            rail.setAttribute('aria-label', tr('Плагины'));
-            toolbar.insertBefore(rail, toolbar.querySelector('.sidebar-bottom-buttons'));
-            resizeWatcher = new ResizeObserver(() => layout());
-            resizeWatcher.observe(rail);
-        }
+        // With the plugin rows hidden, the footer's auto margin is exactly the spare height.
+        // Each added button takes the same space as a built-in action, including its leading gap.
+        const styles = getComputedStyle(rail.parentElement);
+        const step = parseFloat(styles.getPropertyValue('--rail-size')) + parseFloat(styles.rowGap);
+        const available = parseFloat(getComputedStyle(footer).marginTop);
+        const capacity = Math.max(1, Math.floor(available / step));
         rail.hidden = false;
-        // 36px buttons with a 4px gap; the separator on top takes 12px.
-        const capacity = Math.max(1, Math.floor((rail.clientHeight - 12 + 4) / 40));
-        const direct = rest.length <= capacity ? rest : rest.slice(0, capacity - 1);
+        const direct = ordered.length <= capacity ? ordered : ordered.slice(0, capacity - 1);
         for (const entry of direct) rail.appendChild(railButton(entry, 'sidebar-button icon-button'));
-        if (direct.length < rest.length) {
-            const overflow = rest.slice(direct.length);
+        if (direct.length < ordered.length) {
+            const overflow = ordered.slice(direct.length);
             const more = railButton({ title: `Ещё плагины (${overflow.length})`, icon: 'more', keepMenu: true, run() {} }, 'sidebar-button icon-button');
             more.classList.add('plugin-more');
             more.setAttribute('aria-haspopup', 'menu');
@@ -171,11 +155,15 @@
         }
     }
     function layout() { if (!layoutFrame) layoutFrame = setTimeout(doLayout, 16); }
+    const railResize = new ResizeObserver(layout);
+    railResize.observe(rail.closest('.sidebar-toolbar'));
+    rail.parentElement.querySelectorAll('.ai-only').forEach(button => railResize.observe(button));
     phone.addEventListener('change', layout);
 
     // --- API handed to a plugin ----------------------------------------------------------------------------------------------
+    // The shared editor remains the source note while a plugin tab is active.
+    const noteEditor = document.getElementById('markdown-editor');
     function makeApi(file, state) {
-        const editor = () => document.getElementById('markdown-editor');
         const track = fn => { state.cleanups.push(fn); };
         const storageKey = key => `fgsnotes.plugin.${file}.${key}`;
         const api = {
@@ -202,12 +190,12 @@
                 track(() => { buttons.splice(buttons.indexOf(entry), 1); layout(); });
             },
             editor: {
-                get: () => editor().value,
-                set(text) { const area = editor(); area.value = String(text); area.dispatchEvent(new Event('input', { bubbles: true })); },
-                insert(text) { const area = editor(); area.focus(); const from = area.selectionStart, to = area.selectionEnd; area.setRangeText(String(text), from, to, 'end'); area.dispatchEvent(new Event('input', { bubbles: true })); },
-                selection: () => { const area = editor(); return area.value.slice(area.selectionStart, area.selectionEnd); },
-                cursor: () => { const area = editor(); return { from: area.selectionStart, to: area.selectionEnd }; },
-                replace(from, to, text) { const area = editor(); area.focus(); area.setRangeText(String(text), from, to, 'end'); area.dispatchEvent(new Event('input', { bubbles: true })); }
+                get: () => noteEditor.value,
+                set(text) { const area = noteEditor; area.value = String(text); area.dispatchEvent(new Event('input', { bubbles: true })); },
+                insert(text) { const area = noteEditor; area.focus(); const from = area.selectionStart, to = area.selectionEnd; area.setRangeText(String(text), from, to, 'end'); area.dispatchEvent(new Event('input', { bubbles: true })); },
+                selection: () => { const area = noteEditor; return area.value.slice(area.selectionStart, area.selectionEnd); },
+                cursor: () => { const area = noteEditor; return { from: area.selectionStart, to: area.selectionEnd }; },
+                replace(from, to, text) { const area = noteEditor; area.focus(); area.setRangeText(String(text), from, to, 'end'); area.dispatchEvent(new Event('input', { bubbles: true })); }
             },
             // A tab next to the notes whose content the plugin draws itself. render(element, tab) runs once; opening the same key
             // again brings the tab forward. tab: { close(), backToNote(), setTitle(text), created }.

@@ -32,6 +32,8 @@
     padding: var(--lg-border-width);
     --glint: calc(var(--lg-specular) * (1 - var(--lg-press) * .35));
     background:
+        radial-gradient(108px 108px at calc(var(--lg-px) * 100%) calc(var(--lg-py) * 100%),
+            rgb(var(--lg-rim-rgb) / calc(var(--glint) * var(--lg-hover) * 2.4)), transparent),
         radial-gradient(ellipse 32% 78% at 6% 0%, rgb(var(--lg-rim-rgb) / var(--glint)), transparent),
         radial-gradient(ellipse 30% 66% at 96% 100%, rgb(var(--lg-rim-rgb) / calc(var(--glint) * .7)), transparent),
         conic-gradient(from calc(var(--lg-light-angle) + var(--lg-light-offset) - var(--lg-spec-width)),
