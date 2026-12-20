@@ -93,13 +93,11 @@
     .m-drawer-head, .m-sheet-head { display: flex; align-items: center; flex: none; gap: var(--space-2); padding: var(--space-2) var(--space-3) var(--space-2) var(--space-5); }
     .m-drawer-head strong, .m-sheet-head strong { font-size: 22px; font-weight: 650; letter-spacing: -.025em; }
     .m-count { padding: 3px var(--space-2); border-radius: 999px; background: var(--fill); color: var(--text-muted); font-size: var(--ui-body); font-weight: 500; font-variant-numeric: tabular-nums; }
-    .m-drawer-close, .m-sheet-close { flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--fill); color: var(--text-color); }
-    .m-sheet-close { margin-left: auto; }
-    .m-drawer-head button.nl-sort { margin-left: auto; height: 44px; padding-inline: var(--space-2); background: transparent; color: var(--link-color); font-size: 13px; white-space: nowrap; }
-    @media (max-width: 368px) {
-        .m-count { display: none; }
-        .m-drawer-head button.nl-sort { padding-inline: var(--space-1); }
-    }
+    .m-drawer-close, .m-sheet-close, .m-drawer-head .nl-sort.icon-button { flex: none; width: 44px; height: 44px; padding: 0; border-radius: 50%; background: var(--fill); color: var(--text-color); }
+    .m-sheet-close, .m-drawer-head .nl-sort { margin-left: auto; }
+    .m-drawer-head .nl-sort .icon { width: 20px; height: 20px; }
+    .m-drawer-head .nl-sort[aria-pressed=true] { color: var(--link-color); background: color-mix(in srgb, var(--accent-color) 14%, transparent); }
+    @media (max-width: 368px) { .m-count { display: none; } }
     :is(.m-drawer-close, .m-sheet-close) .icon { width: 17px; height: 17px; }
     /* the notes list in the drawer: finger-sized rows; the pin button shows on pinned notes, a long press pins the rest */
     .m-notes { --nl-surface: var(--card-bg); margin: 0 var(--space-3); gap: var(--space-2); }

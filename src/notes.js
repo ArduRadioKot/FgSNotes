@@ -81,13 +81,19 @@
         apply(start);
     }
 
+    function updateSortButton(button, sort) {
+        button.title = t(sort === 'recent' ? 'Сначала новые' : 'По порядку');
+        button.setAttribute('aria-label', t('Сначала новые'));
+        button.setAttribute('aria-pressed', String(sort === 'recent'));
+    }
+
     function mount(host, { onOpen = () => {} } = {}) {
         let sort = 'manual', tag = '';
         try { if (localStorage.getItem(SORT_KEY) === 'recent') sort = 'recent'; } catch { /* the default order */ }
         host.classList.add('nl');
         host.innerHTML = `
             <label class="nl-search">${icon('search')}<input type="search" placeholder="Поиск по заметкам" aria-label="Поиск по заметкам" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-            <div class="nl-bar"><div class="nl-tags" data-scrub role="group" aria-label="Теги"></div><button type="button" class="nl-sort"></button></div>
+            <div class="nl-bar"><div class="nl-tags" data-scrub role="group" aria-label="Теги"></div><button type="button" class="icon-button nl-sort">${icon('sort')}</button></div>
             <div class="nl-scroll">
                 <ul class="nl-list"></ul>
                 <p class="nl-empty" hidden>Ничего не найдено</p>
@@ -198,7 +204,7 @@
             host.querySelector('.nl-empty').hidden = shown.notes.length > 0;
             const chip = (value, label) => { const node = el('button', 'nl-tag' + (value === tag ? ' is-on' : '')); node.type = 'button'; node.textContent = label; node.setAttribute('aria-pressed', String(value === tag)); node.addEventListener('click', () => { tag = value; refresh(); }); return node; };
             host.querySelector('.nl-tags').replaceChildren(...(tags.length ? [chip('', t('Все')), ...tags.map(name => chip(name, '#' + name))] : []));
-            sortButton.textContent = t(sort === 'recent' ? 'Сначала новые' : 'По порядку');
+            updateSortButton(sortButton, sort);
             const closed = actions().trash();
             trashBox.hidden = !closed.length || !!search.value.trim() || !!tag;
             trashBox.querySelector('.nl-count').textContent = closed.length;
@@ -404,9 +410,7 @@
                 if (tag && !known.includes(tag)) tag = '';
                 items = arrange(all, { query: search.value, tag, sort }).notes;
                 tags.replaceChildren(...(known.length ? [chip('', t('Все')), ...known.map(name => chip(name, '#' + name))] : []));
-                sortButton.title = t(sort === 'recent' ? 'Сначала новые' : 'По порядку');
-                sortButton.setAttribute('aria-label', t('Сначала новые'));
-                sortButton.setAttribute('aria-pressed', String(sort === 'recent'));
+                updateSortButton(sortButton, sort);
             } else items = closed.filter(note => words.every(word => (note.title + '\n' + note.content).toLowerCase().includes(word)));
             tags.hidden = !notes || !tags.children.length;
             sortButton.hidden = !notes;

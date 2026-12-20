@@ -201,9 +201,14 @@ fgs.addStyle(`
 .cal-nav, .cal-seg, .cal-round { position: relative; border-radius: 40px; }
 .cal-seg { padding: 3px; background: var(--lg-track, var(--fill)); }
 .cal-seg button { position: relative; height: 30px; border-radius: 20px; min-width: 68px; padding: 0 11px; color: var(--text-muted); font-weight: 500; }
-.cal-seg button.on { color: var(--text-color); background: var(--lg-sheen, none), var(--lg-selected, var(--thumb)); box-shadow: var(--lg-edge, var(--shadow-thumb)), 0 1px 5px rgb(0 0 0 / .12); font-weight: 600; }
+.cal-seg button.on { isolation: isolate; color: var(--text-color); font-weight: 600; }
+/* The glass canvas includes room for its shadow. Keep that extra area out of
+   scroll measurements without clipping the shadow, the label or the focus ring. */
+.cal-seg .cal-lens { position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; contain: layout; }
+.cal-seg button.on .cal-lens { background: var(--lg-sheen, none), var(--lg-selected, var(--thumb)); box-shadow: var(--lg-edge, var(--shadow-thumb)), 0 1px 5px rgb(0 0 0 / .12); }
+.cal-seg.is-dragging .cal-lens { visibility: hidden; }
 .cal-nav, .cal-round { background: var(--lg-sheen, none), var(--lg-control, var(--fill)); box-shadow: var(--lg-edge, none); }
-.cal-nav { padding: 2px; }
+.cal-nav { padding: 2px; contain: layout; }
 .cal-nav button { height: 32px; min-width: 32px; border-radius: 18px; }
 .cal-nav .today-btn { padding: 0 6px; font-weight: 500; }
 .cal-round { width: 36px; height: 36px; }
@@ -696,7 +701,7 @@ function build(root, tab) {
             <header class="cal-bar">
                 <div class="cal-title">${titleText()}</div>
                 <div class="cal-seg" data-scrub role="group" aria-label="Вид">${[['day', 'День'], ['week', 'Неделя'], ['month', 'Месяц']].map(([id, name]) =>
-                    `<button data-calview="${id}" aria-pressed="${view === id}" class="${view === id ? 'on' : ''}">${name}</button>`).join('')}</div>
+                    `<button data-calview="${id}" aria-pressed="${view === id}" class="${view === id ? 'on' : ''}"><span class="cal-lens" aria-hidden="true"></span>${name}</button>`).join('')}</div>
                 <div class="cal-commands">
                     <div class="cal-nav">
                         <button data-a="prev" aria-label="Назад">${icon('chevron')}</button>
@@ -728,7 +733,7 @@ function build(root, tab) {
             }
             root.querySelector('.cal-seg').replaceWith(dragging);
         }
-        releaseGlass = window.FgsGlassControls?.bindSurfaces(root.querySelectorAll('.cal-nav, .cal-seg .on, .cal-round[data-a="menu"]'));
+        releaseGlass = window.FgsGlassControls?.bindSurfaces(root.querySelectorAll('.cal-nav, .cal-seg .on .cal-lens, .cal-round[data-a="menu"]'));
         const scroller = root.querySelector('.cal-view');
         if (view !== 'month') scroller.scrollTop = scrolled ?? Math.max(0, (new Date().getHours() - 2) * HOUR);
         else if (mainScroll) root.querySelector('.cal-main').scrollTop = mainScroll;

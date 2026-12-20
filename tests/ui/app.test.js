@@ -268,13 +268,25 @@ test('phone: long titles, note filters and action controls fit a narrow screen a
     await menu.tap();
     const drawer = page.locator('.m-drawer');
     assert.equal(await menu.getAttribute('aria-expanded'), 'true');
-    await drawer.locator('.nl-sort').tap();
+    const sort = drawer.getByRole('button', { name: 'Сначала новые' });
+    const close = drawer.locator('.m-drawer-close');
+    assert.equal(await sort.getAttribute('aria-pressed'), 'false');
+    const initialClose = await close.boundingBox();
+    await sort.tap();
+    assert.equal(await sort.getAttribute('aria-pressed'), 'true');
     await drawer.getByRole('button', { name: '#проект', exact: true }).tap();
     assert.equal(await drawer.locator('.nl-item').count(), 1);
     for (const selector of ['.m-drawer-head', '.nl-open', '.m-drawer-foot']) {
         assert.ok(await drawer.locator(selector).evaluate(fits), selector);
     }
-    await drawer.locator('.m-drawer-close').tap();
+    // Both actions must fit inside the drawer even with wide Cyrillic glyphs on Linux.
+    const head = await drawer.locator('.m-drawer-head').boundingBox();
+    assert.deepEqual(await close.boundingBox(), initialClose);
+    for (const button of [sort, close]) {
+        const box = await button.boundingBox();
+        assert.ok(box.width >= 44 && box.height >= 44 && box.x + box.width <= head.x + head.width);
+    }
+    await close.tap();
     assert.equal(await menu.getAttribute('aria-expanded'), 'false');
     await page.tap('.m-header .m-icon:last-child');
     await page.setViewportSize({ width: 568, height: 320 });
@@ -1652,10 +1664,21 @@ test('phone calendar: toolbar and event sheet fit and a saved event appears in t
         const box = el.getBoundingClientRect();
         return box.width > 0 && box.left >= 0 && box.right <= innerWidth + 1 && el.scrollWidth <= el.clientWidth + 1;
     };
-    assert.ok(await calendar.evaluate(fits));
-    for (const selector of ['[data-a="new"]', '[data-calview="month"]', '[data-calview="week"]', '[data-calview="day"]']) {
-        assert.ok(await bar.locator(selector).evaluate(fits), selector);
+    // The glass renderer sizes each canvas on its first frame. The CSS fallback has no canvases.
+    await page.waitForFunction(() => {
+        const toolbar = document.querySelector('.cal-bar');
+        return toolbar && [...toolbar.querySelectorAll('.glass-surface')].every(canvas => canvas.parentElement.hasAttribute('data-glass-ready'));
+    });
+    for (const width of [phone.viewport.width, 320]) {
+        await page.setViewportSize({ ...phone.viewport, width });
+        assert.ok(await calendar.evaluate(fits), `calendar at ${width}px`);
+        for (const selector of ['[data-a="new"]', '[data-a="today"]', '.cal-seg', '[data-calview="month"]', '[data-calview="week"]', '[data-calview="day"]']) {
+            assert.ok(await bar.locator(selector).evaluate(fits), `${selector} at ${width}px`);
+        }
+        assert.ok(await bar.evaluate(el => el.querySelector('.cal-seg').getBoundingClientRect().right <=
+            el.querySelector('.cal-nav').getBoundingClientRect().left), `calendar controls overlap at ${width}px`);
     }
+    await page.setViewportSize(phone.viewport);
     const cell = calendar.locator('.cal-cell:not(.out):not(.today)').nth(8);
     const date = await cell.getAttribute('data-cell');
     await cell.tap();
