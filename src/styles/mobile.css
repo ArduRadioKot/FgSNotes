@@ -152,8 +152,7 @@
     .settings-nav-item.is-active { background: transparent; color: var(--text-color); }
     .settings-nav-item:hover,
     :is(.settings-nav-item, .settings-nav-reset):active { background: var(--hover-color); }
-    /* the same icon tiles as on a computer, a size up; the list is a menu here, so nothing stays selected */
-    .settings-nav-item > .icon, .settings-nav-item.is-active > .icon { width: 20px; height: 20px; color: var(--text-muted); }
+    .settings-nav-item[data-settings-section] > .icon { width: 22px; height: 22px; }
     .settings-nav-item.is-active { font-weight: 400; }
     .settings-reset-confirm { margin: 0; padding: 14px 16px; border-radius: var(--m-radius); background: var(--card-bg); }
     .settings-reset-confirm p { font-size: 15px; }
@@ -177,7 +176,7 @@
     .settings-main-header .close-modal { width: 44px; height: 44px; border-radius: 50%; color: var(--text-color); background: var(--m-shine), var(--m-glass); box-shadow: var(--m-depth); }
     .settings-main-header .close-modal .icon { width: 18px; height: 18px; }
     .settings-main-body { padding: 4px 6px calc(24px + env(safe-area-inset-bottom)); }
-    .settings-panel.is-active:not([data-settings-panel="appearance"]), .settings-group { padding: 2px 16px; border-radius: var(--m-radius); background: var(--card-bg); box-shadow: none; }
+    .settings-panel.is-active:not(:has(.settings-group)), .settings-group { padding: 2px 16px; border-radius: var(--m-radius); background: var(--card-bg); box-shadow: none; }
     .setting-item { flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px 0; }
     .setting-name { font-size: 16px; }
     .setting-desc { font-size: 13px; }

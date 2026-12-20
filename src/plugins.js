@@ -392,57 +392,134 @@
             input.click();
         });
     }
-    async function fetchText(url) {
-        const response = await fetch(url, { headers: { Accept: 'application/octet-stream, application/json, text/plain, */*' } });
-        if (!response.ok) throw new Error(tr('Не удалось скачать плагин из community'));
-        return response.text();
+    const catalog = desktop ? null : window.FgsPluginCatalog.create((url, options) => fetch(url, options));
+    async function installCommunity(entry) {
+        if (desktop) return window.electron.installCommunityPlugin(entry.id);
+        const confirm = tr('Установить плагин «{name}»?', { name: entry.name }) + '\n\n' +
+            tr('Плагин может читать все ваши заметки. Устанавливайте только те плагины, которым доверяете.');
+        if (!window.confirm(confirm)) return { canceled: true, installed: [] };
+        const { id, manifest, main, css } = await catalog.download(entry.id);
+        const stored = read(BUNDLES, {});
+        stored[id] = { manifest, main, css };
+        try { localStorage.setItem(BUNDLES, JSON.stringify(stored)); }
+        catch { return { installed: [], error: tr('Не удалось сохранить плагин') }; }
+        return { canceled: false, installed: [`obsidian:${id}`] };
     }
-    async function installCommunity(idHint) {
-        const status = document.getElementById('save-status');
-        const asked = (idHint || window.prompt(tr('Id плагина Obsidian community (например obsidian-excalidraw-plugin):'), 'obsidian-excalidraw-plugin') || '').trim();
-        if (!asked) return { canceled: true, installed: [] };
-        try {
-            if (status) status.textContent = tr('Скачивание плагина…');
-            const list = await (await fetch('https://raw.githubusercontent.com/obsidianmd/obsidian-releases/master/community-plugins.json')).json();
-            const entry = list.find(item => item && (item.id === asked || String(item.name || '').toLowerCase() === asked.toLowerCase()));
-            if (!entry || !entry.repo) throw new Error(tr('Плагин «{id}» не найден в community', { id: asked }));
-            const release = await (await fetch(`https://api.github.com/repos/${entry.repo}/releases/latest`, { headers: { Accept: 'application/vnd.github+json' } })).json();
-            const assets = Array.isArray(release.assets) ? release.assets : [];
-            const pick = name => {
-                const asset = assets.find(item => item && item.name === name);
-                return asset ? asset.browser_download_url : `https://github.com/${entry.repo}/releases/latest/download/${name}`;
-            };
-            const manifestText = await fetchText(pick('manifest.json'));
-            const main = await fetchText(pick('main.js'));
-            let css = '';
-            try { css = await fetchText(pick('styles.css')); } catch { /* optional */ }
-            let manifest;
-            try { manifest = JSON.parse(manifestText); } catch { throw new Error(tr('В папке нужны manifest.json и main.js')); }
-            const id = String(manifest.id || entry.id || asked).replace(/[^a-zA-Z0-9._-]/g, '').slice(0, 80);
-            const mainBytes = (typeof TextEncoder !== 'undefined') ? new TextEncoder().encode(main).length : main.length;
-            if (mainBytes > 6 * 1024 * 1024) throw new Error(tr('Плагин Obsidian больше 6 МБ'));
-            const bundle = { id, manifest, main, css };
-            let result;
-            if (desktop && window.electron.installObsidianBundle) {
-                result = await window.electron.installObsidianBundle(bundle);
-            } else {
-                if (!window.confirm(tr('Установить плагин «{name}»?', { name: manifest.name || id }) + '\n\n' + tr('Плагин: это программа. Он выполняется внутри FgSNotes и видит все ваши заметки. Устанавливайте только те плагины, которым доверяете.'))) {
-                    return { canceled: true, installed: [] };
+
+    // Electron does not implement window.prompt. A native dialog element keeps
+    // focus above Settings and returns it to the opener on Escape or close.
+    function openCatalog() {
+        const dialog = document.createElement('dialog');
+        dialog.className = 'plugin-catalog';
+        dialog.setAttribute('aria-labelledby', 'catalog-title');
+        const placeholder = tr('Название, автор или ID');
+        dialog.innerHTML = `<header>
+                <h2 id="catalog-title">${tr('Каталог плагинов Obsidian')}</h2>
+                <button type="button" class="icon-button" aria-label="${tr('Закрыть')}">${icon('close')}</button>
+            </header>
+            <label>${icon('search')}<input type="search" autofocus placeholder="${placeholder}" aria-label="${placeholder}"></label>
+            <div class="catalog-feedback"><span role="status"></span>
+                <button type="button" class="button-secondary" hidden>${tr('Ещё раз')}</button>
+            </div>
+            <div class="catalog-results" data-i18n-skip></div>
+            <footer>${tr('Не все плагины Obsidian совместимы с FgSNotes. Устанавливайте только те, которым доверяете.')}</footer>`;
+        const search = dialog.querySelector('input');
+        const results = dialog.querySelector('.catalog-results');
+        const status = dialog.querySelector('[role="status"]');
+        const retry = dialog.querySelector('.catalog-feedback button');
+        const close = dialog.querySelector('header button');
+        let entries = [], installed, busy = false;
+
+        function filter() {
+            const query = search.value.toLowerCase().trim();
+            const matches = entries.filter(entry => [entry.name, entry.id, entry.author].some(field => field.toLowerCase().includes(query)));
+            status.textContent = matches.length ? '' : tr('Нет совпадений');
+            results.replaceChildren();
+            results.scrollTop = 0;
+            let shown = 0;
+            const more = document.createElement('button');
+            more.type = 'button';
+            more.className = 'button-secondary catalog-more';
+            more.textContent = tr('Показать ещё');
+            function appendBatch() {
+                const end = Math.min(shown + 40, matches.length);
+                while (shown < end) {
+                    const entry = matches[shown++];
+                    const exists = installed.has(`obsidian:${entry.id}`);
+                    const row = document.createElement('div');
+                    row.className = 'catalog-entry';
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.className = 'button-secondary';
+                    button.disabled = exists;
+                    button.textContent = tr(exists ? 'Установлен' : 'Установить');
+                    button.setAttribute('aria-label', button.textContent + ' ' + entry.name);
+                    button.addEventListener('click', () => installEntry(entry, button));
+                    const title = document.createElement('strong');
+                    title.textContent = entry.name;
+                    const detail = document.createElement('small');
+                    detail.textContent = [entry.author, entry.id].filter(Boolean).join(' · ');
+                    row.append(title, detail, button);
+                    if (entry.description) {
+                        const desc = document.createElement('p');
+                        desc.textContent = entry.description;
+                        row.append(desc);
+                    }
+                    results.append(row);
                 }
-                const stored = read(BUNDLES, {});
-                stored[id] = { manifest, main, css };
-                write(BUNDLES, stored);
-                result = { canceled: false, installed: [`obsidian:${id}`] };
+                if (shown < matches.length) results.append(more);
+                else more.remove();
             }
-            if (result && result.error && status) status.textContent = result.error;
-            for (const file of (result && result.installed) || []) { setEnabled(file, true); stop(file); await start(file); }
-            changed();
-            if (status && result && result.installed && result.installed.length) status.textContent = tr('Плагин установлен');
-            return result;
-        } catch (error) {
-            if (status) status.textContent = (error && error.message) || String(error);
-            return { canceled: false, installed: [], error: (error && error.message) || String(error) };
+            more.addEventListener('click', appendBatch);
+            appendBatch();
         }
+        async function load() {
+            retry.hidden = true;
+            status.textContent = tr('Загрузка каталога…');
+            try {
+                const [items, names] = await Promise.all([desktop ? window.electron.listCommunityPlugins() : catalog.list(), files()]);
+                entries = items;
+                installed = new Set(names);
+                filter();
+            } catch {
+                status.textContent = tr('Не удалось загрузить каталог. Проверьте подключение к интернету.');
+                retry.hidden = false;
+            }
+        }
+        async function installEntry(entry, button) {
+            if (busy) return;
+            busy = true;
+            search.readOnly = results.inert = true;
+            status.textContent = tr('Скачивание плагина…');
+            try {
+                const result = await installCommunity(entry);
+                if (result.canceled) { status.textContent = ''; return; }
+                if (result.error) { status.textContent = result.error; return; }
+                for (const file of result.installed) {
+                    installed.add(file);
+                    setEnabled(file, true);
+                    stop(file);
+                    await start(file);
+                    status.textContent = running.get(file)?.error || tr('Плагин установлен');
+                }
+                button.disabled = true;
+                button.textContent = tr('Установлен');
+                button.setAttribute('aria-label', button.textContent + ' ' + entry.name);
+            } catch (error) {
+                status.textContent = tr(error.message === 'size' ? 'Плагин превышает допустимый размер' : 'Не удалось скачать плагин из каталога');
+            } finally {
+                busy = false;
+                search.readOnly = results.inert = false;
+                if (dialog.open) (button.disabled ? search : button).focus({ preventScroll: true });
+            }
+        }
+        search.addEventListener('input', () => { if (entries.length) filter(); });
+        retry.addEventListener('click', load);
+        close.addEventListener('click', () => dialog.close());
+        dialog.addEventListener('close', () => dialog.remove(), { once: true });
+        document.body.append(dialog);
+        dialog.showModal();
+        load();
     }
     async function install() {
         if (desktop) {
@@ -511,7 +588,7 @@
                 </div>
             </div>`;
         }));
-        host.querySelector('[data-plugin-list]').innerHTML = rows.join('') || `<div class="setting-item plugin-empty"><div class="setting-info"><div class="setting-desc">${tr('Плагинов пока нет. Нажмите «Установить плагин», «Плагин Obsidian» или «Из community».')}</div></div></div>`;
+        host.querySelector('[data-plugin-list]').innerHTML = rows.join('') || `<div class="setting-item plugin-empty"><div class="setting-info"><div class="setting-desc">${tr('Плагинов пока нет. Нажмите «Установить плагин», «Плагин Obsidian» или «Из каталога».')}</div></div></div>`;
         if (window.FgsI18n) window.FgsI18n.apply(host);
     }
     function mount(host) {
@@ -525,7 +602,7 @@
                 <div class="setting-control plugin-actions">
                     ${desktop ? `<button type="button" class="button-secondary" data-act="folder">${tr('Открыть папку')}</button>` : ''}
                     <button type="button" class="button-secondary" data-act="obsidian">${tr('Плагин Obsidian')}</button>
-                    <button type="button" class="button-secondary" data-act="community">${tr('Из community')}</button>
+                    <button type="button" class="button-secondary" data-act="community">${tr('Из каталога')}</button>
                     <button type="button" class="button-secondary" data-act="install">${tr('Установить плагин')}</button>
                 </div>
             </div>
@@ -538,7 +615,7 @@
             const row = button.closest('.plugin-row');
             if (button.dataset.act === 'install') await install();
             else if (button.dataset.act === 'obsidian') await installObsidian();
-            else if (button.dataset.act === 'community') await installCommunity();
+            else if (button.dataset.act === 'community') openCatalog();
             else if (button.dataset.act === 'folder') window.electron.openPluginsFolder();
             else if (button.dataset.act === 'remove') {
                 const file = row.dataset.file;
@@ -574,7 +651,7 @@
         const obsidianBtn = host.querySelector('[data-act="obsidian"]');
         if (obsidianBtn) obsidianBtn.textContent = tr('Плагин Obsidian');
         const communityBtn = host.querySelector('[data-act="community"]');
-        if (communityBtn) communityBtn.textContent = tr('Из community');
+        if (communityBtn) communityBtn.textContent = tr('Из каталога');
         draw(host);
     });
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(init, 0));

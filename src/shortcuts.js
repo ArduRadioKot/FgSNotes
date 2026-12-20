@@ -39,7 +39,7 @@
         { id: 'theme', group: 'Вид', label: 'Светлая или тёмная тема', combo: 'Mod+Shift+KeyD', run: () => {
             const select = document.getElementById('theme');
             if (!select) return;
-            select.value = select.value === 'light' ? 'dark' : 'light';
+            select.value = document.documentElement.dataset.theme.endsWith('light') ? 'dark' : 'light';
             select.dispatchEvent(new Event('change', { bubbles: true }));
         } },
         { id: 'settings', group: 'Вид', label: 'Настройки', combo: 'Mod+Comma', run: click('#settings-button'), button: '#settings-button' },
@@ -145,9 +145,11 @@
         panel.append(intro);
         groups.forEach(group => {
             const title = document.createElement('h3');
-            title.className = 'shortcut-group';
+            title.className = 'settings-heading';
             title.textContent = t(group);
-            panel.append(title);
+            const rows = document.createElement('div');
+            rows.className = 'settings-group';
+            panel.append(title, rows);
             ACTIONS.filter(action => action.group === group).forEach(action => {
                 const combo = comboOf(action, saved);
                 const row = document.createElement('div');
@@ -177,7 +179,7 @@
                 reset.addEventListener('click', () => { note = null; const next = overrides(); delete next[action.id]; save(next); });
                 control.append(key, reset);
                 row.append(info, control);
-                panel.append(row);
+                rows.append(row);
             });
         });
         const all = document.createElement('button');

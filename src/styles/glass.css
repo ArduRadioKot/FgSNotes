@@ -4,7 +4,7 @@
 
 :root[data-liquid-glass]:not([data-liquid-glass="off"]) {
     --lg-panel: color-mix(in srgb, var(--card-bg) calc(var(--lg-island) * 100%), transparent);
-    --tab-fill: var(--lg-panel);
+    --tab-fill: color-mix(in srgb, var(--editor-bg) calc(var(--lg-island) * 100%), transparent);
     --lg-control: color-mix(in srgb, var(--raised) 68%, transparent);
     --lg-sheen: linear-gradient(160deg, rgb(255 255 255 / .062), transparent 55%, rgb(255 255 255 / .022));
     --lg-gleam: radial-gradient(ellipse 42% 100% at 12% 0%, rgb(255 255 255 / .58), transparent),
@@ -31,14 +31,16 @@
 [data-liquid-glass]:not([data-liquid-glass="off"]) .workspace {
     background:
         radial-gradient(60% 78% at 0 0, color-mix(in srgb, var(--text-color) 6%, transparent), transparent 80%),
-        radial-gradient(38% 78% at 0 66%, rgb(94 163 145 / .09), transparent),
+        radial-gradient(38% 78% at 0 66%, rgb(108 154 141 / .065), transparent),
         color-mix(in srgb, var(--lg-tint) calc(var(--lg-substrate) * 100%), transparent);
 }
 /* The active tab and the document share a continuous surface. */
-[data-liquid-glass]:not([data-liquid-glass="off"]) :is(.editor-column, .preview-column, .editor-stage > .ai-panel) {
-    background: var(--lg-panel);
+[data-liquid-glass]:not([data-liquid-glass="off"]) .editor-column { background: var(--tab-fill); }
+[data-liquid-glass]:not([data-liquid-glass="off"]) .preview-column {
+    background: color-mix(in srgb, var(--preview-bg) calc(var(--lg-island) * 100%), transparent);
 }
 [data-liquid-glass]:not([data-liquid-glass="off"]) .editor-stage > .ai-panel {
+    background: var(--lg-panel);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-color) 5%, transparent);
 }
 [data-liquid-glass]:not([data-liquid-glass="off"]) :is(.sidebar-main-buttons, .sidebar-bottom-buttons) {
@@ -83,8 +85,12 @@
 }
 
 /* A thicker material for windows. The opacity slider affects the settings window only. */
-[data-liquid-glass]:not([data-liquid-glass="off"]) .settings-window {
-    background: color-mix(in srgb, var(--window-bg) calc(var(--sg-opacity) * 100%), transparent);
+[data-liquid-glass]:not([data-liquid-glass="off"]) #settings-modal .settings-window {
+    background: color-mix(in srgb, var(--settings-pane, var(--window-bg)) calc(var(--sg-opacity) * 100%), transparent);
+}
+[data-liquid-glass]:not([data-liquid-glass="off"]) .settings-history {
+    background: var(--lg-sheen), var(--fill-hover);
+    box-shadow: var(--lg-edge), 0 1px 3px rgb(var(--lg-shadow-rgb) / .08);
 }
 [data-liquid-glass]:not([data-liquid-glass="off"]) .notes-window {
     --sg-opacity: .8;
@@ -94,16 +100,16 @@
 }
 [data-liquid-glass]:not([data-liquid-glass="off"]) .settings-window .settings-nav { background: var(--lg-sheen), var(--fill); }
 [data-liquid-glass]:not([data-liquid-glass="off"]) .settings-window .settings-main { background: transparent; }
-[data-liquid-glass]:not([data-liquid-glass="off"]) .settings-window :is(.settings-group, .settings-panel.is-active:not([data-settings-panel="appearance"])) {
-    background: color-mix(in srgb, var(--card-bg) calc(38% + var(--sg-opacity) * 58%), transparent);
+[data-liquid-glass]:not([data-liquid-glass="off"]) .settings-window :is(.settings-group, .settings-panel.is-active:not(:has(.settings-group))) {
+    background: color-mix(in srgb, var(--settings-row, var(--card-bg)) calc(38% + var(--sg-opacity) * 58%), transparent);
 }
 
 /* Compact controls share a 32px height. Native selects keep their keyboard handling. */
-[data-liquid-glass]:not([data-liquid-glass="off"]) .settings-window :is(.setting-control select, .setting-text, .button-secondary, .nl-search) {
+[data-liquid-glass]:not([data-liquid-glass="off"]) .settings-window :is(.setting-text, .button-secondary, .nl-search) {
     min-height: 32px;
     border-radius: 16px;
     padding-inline-start: 13px;
-    box-shadow: var(--lg-edge), 0 1px 3px rgb(var(--lg-shadow-rgb) / .08);
+    box-shadow: inset 0 0 0 .5px var(--separator);
 }
 [data-liquid-glass]:not([data-liquid-glass="off"]) .settings-window .setting-text {
     background: var(--lg-track);
@@ -114,7 +120,7 @@
     background-image: var(--lg-sheen);
 }
 /* Matching, static reflections for native controls and the low-power path. */
-[data-liquid-glass]:not([data-liquid-glass="off"]) :is(.accent-swatch, .accent-custom, .settings-window .button-secondary,
+[data-liquid-glass]:not([data-liquid-glass="off"]) :is(.accent-swatch, .accent-custom,
     .sidebar-main-buttons, .sidebar-bottom-buttons, .view-glass):not([data-glass-ready])::after {
     content: '';
     position: absolute;

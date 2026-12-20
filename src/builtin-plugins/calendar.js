@@ -1,6 +1,6 @@
 // ==FgsPlugin==
 // @name        Календарь
-// @version     3.0
+// @version     3.1
 // @description Календарь в стиле Apple Calendar на отдельной вкладке: день, неделя и месяц, свои события, даты и задачи из заметки, Google Календарь, импорт и экспорт .ics.
 // @author      FgSNotes
 // ==/FgsPlugin==
@@ -11,9 +11,9 @@ const MONTHS = ['январь', 'февраль', 'март', 'апрель', '�
 const MONTHS_OF = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
 const WEEKDAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 const CALENDARS = [
-    { id: 'note', name: 'Из заметки', color: '#ff3b30', readonly: true },
-    { id: 'my', name: 'Мои события', color: '#0a84ff' },
-    { id: 'import', name: 'Импортированные', color: '#34c759' }
+    { id: 'note', name: 'Из заметки', color: '#ee7067', readonly: true },
+    { id: 'my', name: 'Мои события', color: '#4098f1' },
+    { id: 'import', name: 'Импортированные', color: '#30ad78' }
 ];
 const HOUR = 52;          // px per hour in the day and week views
 
@@ -178,114 +178,248 @@ const validIcsAddress = address => /^https:\/\/calendar\.google\.com\/calendar\/
 const message = error => String((error && error.message) || error).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 
 fgs.addStyle(`
-.cal { --cal-line: color-mix(in srgb, var(--text-color) 12%, transparent); --cal-red: #ff3b30; display: grid; grid-template-columns: 236px minmax(0, 1fr); height: 100%; min-height: 0; color: var(--text-color); font-size: 13px; user-select: none; position: relative; }
-.cal-side { display: flex; flex-direction: column; gap: 18px; padding: 16px 14px; border-right: 1px solid var(--cal-line); overflow: auto; }
-.cal-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.cal button { font: inherit; color: inherit; cursor: pointer; }
+.plugin-view:has(.cal) { overflow: hidden; border-radius: var(--pane-radius); background: var(--tab-fill); }
+.plugin-view-body:has(> .cal) { position: relative; flex: 1; }
+.cal {
+    --cal-line: color-mix(in srgb, var(--text-color) 9%, transparent);
+    --cal-tint: color-mix(in srgb, var(--accent-color) 10%, transparent);
+    --cal-red: var(--danger-color);
+    position: absolute; inset: 0; container: calendar / size; isolation: isolate;
+    display: flex; flex-direction: column; font-size: 13px; font-variant-numeric: tabular-nums;
+    color: var(--text-color); user-select: none; -webkit-user-select: none;
+}
+.cal :where(button) { border: 0; padding: 0; gap: 5px; background: transparent; color: inherit; font: inherit; border-radius: 9px; }
+.cal button:focus-visible { outline: 2px solid var(--accent-color); outline-offset: -2px; }
+.cal :where(button):hover { background-color: var(--fill); }
+.cal button:active:enabled { background-color: var(--fill-hover); }
+.cal [data-a="prev"] .icon, .cal [data-a="mprev"] .icon { transform: rotate(180deg); }
+.cal-bar { flex: none; display: grid; grid-template-columns: 1fr auto 1fr; gap: 14px; align-items: center; padding: 19px 22px 18px 24px; }
+.cal-title { min-width: 0; font-size: clamp(20px, 2.4cqw, 28px); letter-spacing: -.035em; font-weight: 400; color: var(--text-muted); line-height: 1.17; }
+.cal-title b { font-weight: 650; color: var(--text-color); }
+.cal-commands, .cal-actions, .cal-nav, .cal-seg { display: flex; align-items: center; }
+.cal-commands, .cal-actions { justify-self: end; gap: 9px; }
+.cal-nav, .cal-seg, .cal-round { position: relative; border-radius: 40px; }
+.cal-seg { padding: 3px; background: var(--lg-track, var(--fill)); }
+.cal-seg button { position: relative; height: 30px; border-radius: 20px; min-width: 68px; padding: 0 11px; color: var(--text-muted); font-weight: 500; }
+.cal-seg button.on { color: var(--text-color); background: var(--lg-sheen, none), var(--lg-selected, var(--thumb)); box-shadow: var(--lg-edge, var(--shadow-thumb)), 0 1px 5px rgb(0 0 0 / .12); font-weight: 600; }
+.cal-nav, .cal-round { background: var(--lg-sheen, none), var(--lg-control, var(--fill)); box-shadow: var(--lg-edge, none); }
+.cal-nav { padding: 2px; }
+.cal-nav button { height: 32px; min-width: 32px; border-radius: 18px; }
+.cal-nav .today-btn { padding: 0 6px; font-weight: 500; }
+.cal-round { width: 36px; height: 36px; }
+.cal-round .icon { width: 19px; height: 19px; stroke-width: 1.45; }
+.cal-plus { color: var(--accent-text); background: var(--lg-sheen, none), var(--accent-color); }
+.cal-plus:is(:hover, :active:enabled), .cal-sheet button.primary:hover { background-color: color-mix(in srgb, var(--accent-color) 88%, var(--text-color)); }
+.cal-main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(236px, 22cqw, 310px); padding: 0 18px 18px; gap: 18px; }
+.cal-view, .cal-side { min-height: 0; min-width: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+/* The selected date, its appointments and the calendar filters share one inspector. */
+.cal-side { display: flex; flex-direction: column; gap: 20px; padding: 18px; border-radius: 18px; background: color-mix(in srgb, var(--text-color) 4%, transparent); }
+.cal-side h4 { margin: 0 0 8px; color: var(--text-muted); font-weight: 550; font-size: 12px; }
+.cal-date { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.cal-date div { min-width: 0; flex: 1; }
+.cal-date strong { display: block; font-size: 21px; letter-spacing: -.03em; font-weight: 630; }
+.cal-date span { display: block; color: var(--text-muted); font-size: 12px; margin-bottom: 3px; }
+.cal-date button { width: 30px; height: 30px; border-radius: 50%; color: var(--link-color); background: var(--cal-tint); }
+.cal-empty { color: var(--text-muted); font-size: 13px; line-height: 1.5; padding: 4px 0; }
+.cal-up, .cal-list { display: grid; gap: 3px; }
+.cal-up button, .cal-check { min-width: 0; justify-content: flex-start; gap: 10px; padding: 7px; margin: 0 -7px; text-align: left; }
+.cal-up button::before { content: ''; width: 3px; border-radius: 4px; background: var(--c); align-self: stretch; flex: none; }
+.cal-up span { overflow-wrap: anywhere; font-weight: 540; line-height: 1.4; }
+.cal-up small { display: block; font-weight: 400; color: var(--text-muted); font-size: 12px; margin-top: 2px; }
+.cal-up .done span { text-decoration: line-through; color: var(--text-muted); }
+.cal-sources { margin-top: auto; padding-top: 16px; border-top: 1px solid var(--cal-line); }
+.cal-check i { flex: none; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 5px; background: var(--c); color: #fff; }
+.cal-check .icon { width: 13px; height: 13px; stroke-width: 2; }
+.cal-check span { min-width: 0; overflow-wrap: anywhere; }
+.cal-check.off i { background: transparent; box-shadow: inset 0 0 0 1.5px var(--c); }
+.cal-check.off .icon { visibility: hidden; }
+.cal-check.off { color: var(--text-muted); }
 .cal-mini-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; font-weight: 600; }
-.cal-mini-head button, .cal-nav button { border: 0; background: transparent; border-radius: 6px; width: 24px; height: 24px; color: var(--text-muted); }
-.cal-mini-head button:hover, .cal-nav button:hover { background: var(--hover-color); color: var(--text-color); }
+.cal-mini-head button { width: 26px; height: 26px; color: var(--text-muted); }
+.cal-mini-head span::first-letter { text-transform: uppercase; }
 .cal-mini { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px 0; text-align: center; font-size: 12px; }
 .cal-mini span.dow { color: var(--text-muted); font-size: 11px; padding: 2px 0; }
-.cal-mini button { height: 26px; border: 0; border-radius: 50%; background: transparent; position: relative; }
-.cal-mini button.out { color: var(--text-muted); opacity: .55; }
-.cal-mini button:hover { background: var(--hover-color); }
-.cal-mini button.today { background: var(--cal-red); color: #fff; font-weight: 600; }
-.cal-mini button.sel:not(.today) { background: var(--active-bg); font-weight: 600; }
-.cal-mini button.dot::after { content: ''; position: absolute; left: 50%; bottom: 1px; width: 3px; height: 3px; margin-left: -1.5px; border-radius: 50%; background: currentColor; opacity: .6; }
-.cal-side h4 { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--text-muted); }
-.cal-list { display: grid; gap: 2px; }
-.cal-check { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 6px; cursor: pointer; }
-.cal-check:hover { background: var(--hover-color); }
-.cal-check i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--c); background: var(--c); flex: none; }
-.cal-check.off i { background: transparent; }
-.cal-up { display: grid; gap: 6px; }
-.cal-up button { display: grid; grid-template-columns: 8px 1fr; gap: 8px; align-items: start; padding: 4px 6px; border: 0; border-radius: 6px; background: transparent; text-align: left; }
-.cal-up button:hover { background: var(--hover-color); }
-.cal-up i { width: 8px; height: 8px; margin-top: 4px; border-radius: 50%; background: var(--c); }
-.cal-up small { display: block; color: var(--text-muted); }
-.cal-bar { display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-bottom: 1px solid var(--cal-line); }
-.cal-title { font-size: 22px; font-weight: 400; letter-spacing: -.01em; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cal-title b { font-weight: 700; }
-.cal-nav { display: flex; align-items: center; gap: 2px; margin-left: auto; }
-.cal-nav .today-btn { width: auto; padding: 0 12px; border: 1px solid var(--cal-line); border-radius: 6px; height: 26px; margin: 0 4px; color: var(--text-color); }
-.cal-seg { display: inline-flex; padding: 2px; border-radius: 8px; background: var(--active-bg); }
-.cal-seg button { height: 24px; padding: 0 14px; border: 0; border-radius: 6px; background: transparent; }
-.cal-seg button.on { background: var(--card-bg); box-shadow: 0 1px 2px var(--shadow-color); font-weight: 600; }
-.cal-plus { width: 28px; height: 28px; border: 0; border-radius: 50%; background: var(--active-bg); font-size: 18px; line-height: 1; }
-.cal-plus:hover { background: var(--hover-color); }
-.cal-view { flex: 1; min-height: 0; overflow: auto; }
-/* month */
-.cal-month { display: grid; grid-template-rows: auto 1fr; height: 100%; min-height: 420px; }
+.cal-mini button { width: 26px; height: 26px; justify-self: center; border-radius: 50%; position: relative; }
+.cal-mini button.out { opacity: .48; }
+.cal-mini button.dot::after { content: ''; position: absolute; bottom: 1px; width: 3px; height: 3px; border-radius: 50%; background: currentColor; }
+/* Month */
+.cal-month { display: grid; grid-template-rows: 32px minmax(0, 1fr); height: 100%; }
 .cal-dows, .cal-weeks { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
-.cal-dows div { padding: 8px 10px 6px; text-align: right; color: var(--text-muted); font-size: 12px; border-left: 1px solid var(--cal-line); }
-.cal-dows div:first-child { border-left: 0; }
-.cal-weeks { grid-auto-rows: minmax(92px, 1fr); }
-.cal-cell { border-top: 1px solid var(--cal-line); border-left: 1px solid var(--cal-line); padding: 4px 4px 2px; min-width: 0; overflow: hidden; display: flex; flex-direction: column; gap: 2px; }
-.cal-cell:nth-child(7n+1) { border-left: 0; }
-.cal-cell.out .num { color: var(--text-muted); }
-.cal-cell.sel { background: color-mix(in srgb, var(--text-color) 5%, transparent); }
-.cal-cell .num { align-self: flex-end; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px; display: grid; place-items: center; font-size: 13px; }
-.cal-cell.today .num { background: var(--cal-red); color: #fff; font-weight: 600; }
-.cal-cell .num.first { font-weight: 700; }
-.cal-ev { display: flex; align-items: center; gap: 5px; padding: 1px 5px; border: 0; border-radius: 4px; background: transparent; text-align: left; font-size: 12px; line-height: 1.5; width: 100%; min-width: 0; color: var(--text-color); }
-.cal-ev .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cal-ev .tm { color: var(--text-muted); flex: none; margin-left: auto; }
-.cal-ev .d { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
-.cal-ev.allday { background: color-mix(in srgb, var(--c) 26%, transparent); color: color-mix(in srgb, var(--c) 70%, var(--text-color)); font-weight: 500; }
-.cal-ev.done .t { text-decoration: line-through; opacity: .6; }
-.cal-ev:hover { background: color-mix(in srgb, var(--c) 18%, transparent); }
-.cal-more { color: var(--text-muted); font-size: 11.5px; padding: 0 6px; }
-/* day / week */
-.cal-head { display: grid; grid-template-columns: 52px repeat(var(--n), minmax(0, 1fr)); border-bottom: 1px solid var(--cal-line); }
+.cal-dows div { padding: 6px 0 0 14px; color: var(--text-muted); font-size: 12px; font-weight: 550; }
+.cal-weeks { grid-template-rows: repeat(var(--rows), minmax(74px, 1fr)); }
+.cal-cell {
+    position: relative; container: date / size; cursor: pointer; min-width: 0; overflow: hidden;
+    display: flex; flex-direction: column; gap: 3px; padding: 5px; border-top: 1px solid var(--cal-line);
+}
+.cal-cell:not(:nth-child(7n+1)) { border-left: 1px solid var(--cal-line); }
+.cal-cell:nth-child(7n+6), .cal-cell:nth-child(7n) { background: color-mix(in srgb, var(--text-color) 2.5%, transparent); }
+.cal-cell .num, .cal-head .n { flex: none; min-width: 28px; height: 28px; padding: 0 5px; display: grid; place-items: center; border-radius: 18px; font-size: 14px; font-weight: 500; }
+.cal-cell .num { align-self: flex-start; background-color: transparent; }
+.cal-cell.out .num { color: var(--text-faint); }
+.cal-cell:hover { background: var(--fill); }
+.cal-cell.sel { background: var(--cal-tint); }
+.cal-cell.sel .num, .cal-mini .sel, .cal-head .sel .n { background: var(--accent-color); color: var(--accent-text); font-weight: 650; }
+.cal-cell.today:not(.sel) .num, .cal-mini .today:not(.sel), .cal-head .today:not(.sel) .n { box-shadow: inset 0 0 0 1.5px var(--accent-color); color: var(--link-color); }
+.cal-ev {
+    flex: none; justify-content: flex-start; padding: 0 6px; height: 21px; border-radius: 6px; text-align: left;
+    font-size: 12px; font-weight: 500; width: 100%; min-width: 0; background: color-mix(in srgb, var(--c) 14%, transparent);
+}
+.cal-ev .t, .cal-block b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal-ev .tm { color: var(--text-muted); margin-left: auto; font-size: 11px; }
+.cal-ev .d { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--c); }
+.cal-ev.allday { background: color-mix(in srgb, var(--c) 22%, transparent); color: color-mix(in srgb, var(--c) 45%, var(--text-color)); }
+.cal-ev.done .t { text-decoration: line-through; opacity: .65; }
+.cal-ev:hover { background: color-mix(in srgb, var(--c) 26%, transparent); }
+.cal-more { position: absolute; right: 7px; top: 12px; color: var(--text-muted); font-size: 11px; }
+.cal-more::after { content: attr(data-third); }
+.cal-dots { display: none; justify-content: center; gap: 3px; }
+.cal-dots i { background: var(--c); width: 5px; height: 5px; border-radius: 50%; }
+@container date (max-width: 113px) { .cal-cell .tm { display: none; } }
+@container date (max-height: 100px) {
+    .cal-cell .cal-ev:nth-of-type(4) { display: none; }
+    .cal-more::after { content: attr(data-second); }
+}
+@container date (max-height: 76px) {
+    .cal-cell .cal-ev:nth-of-type(3) { display: none; }
+    .cal-more::after { content: attr(data-first); }
+}
+@container date (max-width: 75px) or (max-height: 53px) {
+    .cal-cell :is(.cal-ev, .cal-more) { display: none; }
+    .cal-dots { display: flex; justify-content: flex-start; margin-left: 7px; }
+}
+/* Day / week */
+.cal-head, .cal-allday, .cal-grid { display: grid; grid-template-columns: 64px repeat(var(--n), minmax(0, 1fr)); }
 .cal-sticky { position: sticky; top: 0; z-index: 3; background: var(--card-bg); }
-.cal-head .col { padding: 8px 6px 6px; text-align: center; border-left: 1px solid var(--cal-line); display: grid; gap: 2px; justify-items: center; }
-.cal-head .col .w { color: var(--text-muted); font-size: 12px; }
-.cal-head .col .n { min-width: 28px; height: 28px; padding: 0 6px; border-radius: 14px; display: grid; place-items: center; font-size: 18px; }
-.cal-head .col.today .n { background: var(--cal-red); color: #fff; font-weight: 600; }
-.cal-head .col.today .w { color: var(--cal-red); }
-.cal-allday { display: grid; grid-template-columns: 52px repeat(var(--n), minmax(0, 1fr)); border-bottom: 1px solid var(--cal-line); }
-.cal-allday .lbl { padding: 6px 6px 0 0; text-align: right; color: var(--text-muted); font-size: 11px; }
-.cal-allday .col { border-left: 1px solid var(--cal-line); padding: 3px; display: grid; gap: 2px; align-content: start; min-height: 26px; }
-.cal-grid { display: grid; grid-template-columns: 52px repeat(var(--n), minmax(0, 1fr)); position: relative; }
+.cal-head .col { display: flex; gap: 5px; padding: 4px 0 8px; align-items: center; min-width: 0; }
+.cal-head .w { color: var(--text-muted); font-size: 12px; }
+.cal-head .today .w { color: var(--link-color); }
+.cal-allday { border-block: 1px solid var(--cal-line); max-height: 27cqh; overflow-y: auto; }
+.cal-allday .lbl { padding-top: 8px; color: var(--text-muted); font-size: 11px; }
+.cal-allday .col { min-width: 0; border-left: 1px solid var(--cal-line); padding: 4px; display: grid; gap: 2px; align-content: start; min-height: 32px; }
+.cal-grid { position: relative; }
 .cal-hours > div { height: ${HOUR}px; position: relative; }
-.cal-hours span { position: absolute; top: -7px; right: 8px; font-size: 11px; color: var(--text-muted); }
+.cal-hours span { position: absolute; top: -7px; right: 12px; font-size: 11px; color: var(--text-muted); }
 .cal-hours > div:first-child span { display: none; }
 .cal-day { position: relative; border-left: 1px solid var(--cal-line); background-image: linear-gradient(to bottom, var(--cal-line) 1px, transparent 1px); background-size: 100% ${HOUR}px; }
-.cal-day.today { background-color: color-mix(in srgb, var(--cal-red) 4%, transparent); }
-.cal-block { position: absolute; left: 2px; right: 3px; padding: 3px 6px; border: 0; border-radius: 6px; background: color-mix(in srgb, var(--c) 24%, var(--card-bg)); color: color-mix(in srgb, var(--c) 62%, var(--text-color)); text-align: left; overflow: hidden; font-size: 12px; line-height: 1.3; }
+.cal-day.today { background-color: color-mix(in srgb, var(--accent-color) 4%, transparent); }
+.cal-block { position: absolute; display: block; padding: 3px 7px; border-radius: 7px; background: color-mix(in srgb, var(--c) 18%, var(--card-bg)); color: color-mix(in srgb, var(--c) 48%, var(--text-color)); box-shadow: inset 3px 0 var(--c); text-align: left; overflow: hidden; font-size: 12px; line-height: 1.45; }
 .cal-block b { display: block; font-weight: 600; }
-.cal-block span { opacity: .8; }
-.cal-block:hover { background: color-mix(in srgb, var(--c) 34%, var(--card-bg)); }
+.cal-block span { font-size: 11px; white-space: nowrap; }
+.cal-block:hover { background: color-mix(in srgb, var(--c) 32%, var(--card-bg)); }
 .cal-block.done b { text-decoration: line-through; }
-.cal-now { position: absolute; left: 0; right: 0; height: 0; border-top: 2px solid var(--cal-red); z-index: 1; pointer-events: none; }
-.cal-now::before { content: ''; position: absolute; left: -5px; top: -6px; width: 10px; height: 10px; border-radius: 50%; background: var(--cal-red); }
-/* sheet */
-.cal-veil { position: absolute; inset: 0; z-index: 10; display: grid; place-items: center; background: rgba(0, 0, 0, .28); }
-.cal-sheet { width: min(380px, calc(100% - 24px)); padding: 16px; border-radius: var(--radius-xl, 16px); background: var(--card-bg); box-shadow: inset 0 0 0 1px var(--border-color); display: grid; gap: 10px; user-select: text; }
-.cal-sheet input[type="text"], .cal-sheet input[type="date"], .cal-sheet input[type="time"], .cal-sheet select, .cal-sheet textarea { width: 100%; padding: 7px 9px; border: 1px solid var(--cal-line); border-radius: 7px; background: var(--code-bg); color: inherit; font: inherit; }
-.cal-sheet textarea { min-height: 64px; resize: vertical; }
-.cal-sheet .title { font-size: 17px; font-weight: 600; }
+.cal-now { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid var(--cal-red); z-index: 1; pointer-events: none; }
+.cal-now::before { content: ''; position: absolute; left: -4px; top: -5px; width: 9px; height: 9px; border-radius: 50%; background: var(--cal-red); }
+/* Sheets and menus */
+.cal-veil { position: absolute; inset: 0; z-index: 10; display: grid; place-items: center; padding: 10px; background: var(--overlay); backdrop-filter: blur(5px); }
+.cal-sheet {
+    width: min(420px, 100%); max-height: 100%; padding: 20px; overflow: auto; overscroll-behavior: contain;
+    border-radius: 22px; background: var(--card-bg); box-shadow: var(--shadow-float);
+    display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; user-select: text;
+}
+.cal-sheet :is(input:not([type="checkbox"]), select, textarea) {
+    min-width: 0; width: 100%; padding: 8px 10px; border: 0; border-radius: 10px;
+    background: var(--fill); color: inherit; font: inherit; line-height: 1.4;
+}
+.cal-sheet :is(input, select, textarea):focus-visible { outline: 2px solid var(--accent-color); }
+.cal-sheet textarea { min-height: 74px; resize: vertical; }
+.cal-sheet .title, .cal-sheet input.title { background: transparent; padding: 7px 10px; font-size: 20px; font-weight: 600; letter-spacing: -.025em; }
 .cal-sheet .row { display: flex; align-items: center; gap: 8px; }
-.cal-sheet .row > label { color: var(--text-muted); width: 74px; flex: none; }
-.cal-sheet .row > :not(label) { flex: 1; min-width: 0; }
-.cal-sheet .acts { display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px; }
+.cal-sheet .row label { color: var(--text-muted); width: 82px; flex: none; }
+.cal-sheet .row input[type="date"] { flex: 1.3; }
+.cal-sheet .row input[type="time"] { flex: 1; }
+.cal-sheet .row input[type="checkbox"] { appearance: none; width: 42px; height: 24px; margin: 0 0 0 auto; border-radius: 14px; padding: 3px; cursor: pointer; background: var(--thumb); box-shadow: inset 0 0 0 1px var(--separator); }
+.cal-sheet .row input[type="checkbox"]::before { content: ''; display: block; width: 18px; height: 18px; border-radius: 50%; background: white; box-shadow: var(--shadow-thumb); }
+.cal-sheet .row input[type="checkbox"]:checked { background: var(--accent-color); }
+.cal-sheet .row input[type="checkbox"]:checked::before { transform: translateX(18px); }
+@media (forced-colors: active) { .cal-sheet .row input[type="checkbox"] { appearance: auto; } }
+.cal-sheet .acts { display: flex; gap: 6px; justify-content: flex-end; align-items: center; flex-wrap: wrap; }
 .cal-sheet .acts .spacer { flex: 1; }
-.cal-sheet button { height: 30px; padding: 0 14px; border: 0; border-radius: 7px; background: var(--active-bg); }
+.cal-sheet button { min-height: 34px; padding: 0 14px; border-radius: 19px; background: var(--fill); font-weight: 500; }
+.cal-sheet button:hover { background: var(--fill-hover); }
+.cal-sheet button:has(.icon) { width: 34px; padding: 0; }
 .cal-sheet button.primary { background: var(--accent-color); color: var(--accent-text); }
 .cal-sheet button.danger { color: var(--cal-red); }
 .cal-sheet h5 { margin: 6px 0 0; font-size: 13px; font-weight: 600; }
 .cal-sheet p { margin: 0; color: var(--text-muted); font-size: 12px; line-height: 1.45; }
-.cal-sheet input[type="password"] { width: 100%; padding: 7px 9px; border: 1px solid var(--cal-line); border-radius: 7px; background: var(--code-bg); color: inherit; font: inherit; }
-.cal-menu { position: absolute; z-index: 9; right: 18px; top: 52px; min-width: 200px; padding: 5px; border-radius: var(--radius-lg, 12px); background: var(--card-bg); box-shadow: inset 0 0 0 1px var(--cal-line); display: grid; }
-.cal-menu button { height: 30px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; text-align: left; }
-.cal-menu button:hover { background: var(--hover-color); }
-@media (max-width: 860px) { .cal { grid-template-columns: 1fr; } .cal-side { display: none; } .cal-title { font-size: 18px; } }
+.cal-menu { max-height: calc(100% - 70px); overflow: auto; position: absolute; z-index: 9; right: 20px; top: 61px; max-width: calc(100% - 32px); padding: 6px; border-radius: 16px; background: var(--raised); box-shadow: var(--shadow-float); display: grid; }
+.cal-menu button { min-height: 35px; padding: 5px 10px; justify-content: flex-start; gap: 10px; text-align: left; }
+.cal-menu .icon { color: var(--text-muted); }
+.cal-menu button:hover { background: var(--fill); }
+@media (max-width: 720px), (hover: none) and (pointer: coarse) {
+    .workspace:has(.cal) .sidebar-toolbar { display: none; }
+}
+@container calendar (max-width: 950px) {
+    .cal-main { grid-template-columns: minmax(0, 1fr) 220px; gap: 10px; padding: 0 12px 12px; }
+    .cal-side { padding: 14px; }
+    .cal-bar { grid-template-columns: 1fr auto auto; padding: 15px 14px; gap: 10px; }
+    .cal-seg button { min-width: 55px; }
+    .cal-menu { top: 56px; right: 14px; }
+}
+@container calendar (max-width: 820px) {
+    .cal-bar { grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
+    .cal-title { font-size: clamp(17px, 5cqw, 23px); }
+    .cal-commands { display: contents; }
+    .cal-actions { grid-area: 1 / 2; justify-self: end; }
+    .cal-nav { justify-self: end; }
+    .cal-seg { justify-self: start; }
+}
+@container calendar (max-width: 669px) {
+    .cal-main { display: flex; flex-direction: column; overflow: auto; }
+    .cal-main.month .cal-view { flex: none; }
+    .cal-main.month .cal-side { flex: none; overflow: visible; }
+    .cal-view { flex: 1; }
+    .cal-main:not(.month) .cal-side { flex: none; max-height: 34cqh; }
+    .cal-main:not(.month) .cal-side > :not(.cal-sources) { display: none; }
+    .cal-main:not(.month) .cal-sources { border: 0; padding: 0; }
+    .cal-main:not(.month) .cal-sources h4 { display: none; }
+    .cal-main:not(.month) .cal-list { display: flex; flex-wrap: wrap; gap: 0 18px; }
+    .cal-main:not(.month) .cal-side { padding-block: 4px; }
+    .cal-month { height: auto; }
+    .cal-weeks { grid-template-rows: repeat(var(--rows), clamp(46px, min(10.5cqw, 9.5cqh), 64px)); }
+    .cal-dows div { text-align: center; padding-left: 0; }
+    .cal-cell, .cal-cell:not(:nth-child(7n+1)) { border: 0; border-radius: 12px; align-items: center; padding: 2px 0; gap: 2px; }
+    .cal-cell:nth-child(n) { background: transparent; }
+    .cal-cell:hover { background: var(--fill); }
+    .cal-cell .num { align-self: center; min-width: 32px; height: 32px; font-size: 15px; }
+    .cal-cell :is(.cal-ev, .cal-more) { display: none; }
+    .cal-cell .cal-dots { display: flex; margin: 0; }
+    .cal-head .col { flex-direction: column; gap: 1px; }
+    .cal-head, .cal-allday, .cal-grid { grid-template-columns: 46px repeat(var(--n), minmax(0, 1fr)); }
+    .cal-hours span { right: 5px; }
+    .cal-allday .lbl { font-size: 10px; }
+    .cal-main.week .cal-block { padding: 3px; font-size: 11px; }
+    .cal-main.week .cal-block span { display: none; }
+}
+@container calendar (max-width: 525px) {
+    .cal-bar { gap: 12px 4px; padding: 13px 10px; }
+    .cal-main { padding: 0 8px 8px; }
+    .cal-nav button { min-width: 29px; }
+    .cal-nav .today-btn { padding: 0 3px; }
+    .cal-seg button { min-width: 0; padding: 0 9px; font-size: 12px; }
+    .cal-sheet { padding: 14px; }
+    .cal-sheet .row { gap: 5px; }
+    .cal-sheet .row label { width: 66px; }
+    .cal-sheet .row input { padding-inline: 5px; }
+    .cal-sheet button { padding: 0 10px; }
+    .cal-menu { top: 54px; }
+}
+@container calendar (max-width: 355px) {
+    .cal-seg button { padding-inline: 5px; }
+    .cal-nav .today-btn { font-size: 12px; }
+    .cal-sheet .row:has(input[type="time"]) { flex-wrap: wrap; }
+    .cal-sheet .row:has(input[type="time"]) label { width: 100%; }
+}
+
 `);
 
 const open = () => {
-    const tab = fgs.openTab({ key: 'calendar', title: 'Календарь', icon: 'calendar', render: build });
-    if (tab && !tab.created) tab.element.nbRefresh && tab.element.nbRefresh();
+    let dispose;
+    const tab = fgs.openTab({
+        key: 'calendar', title: 'Календарь', icon: 'calendar',
+        render(root, handle) { dispose = build(root, handle); },
+        onClose() { dispose?.(); }
+    });
+    if (tab && !tab.created) tab.element.nbRefresh?.();
 };
 
 function build(root, tab) {
@@ -295,7 +429,7 @@ function build(root, tab) {
     let stored = fgs.storage.get('events', []);
     let hidden = new Set(fgs.storage.get('hidden', []));
     let events = [];
-    let timer = 0;
+    let closeMenu, releaseGlass;
 
     let remote = [], remoteCalendars = [], lastFetch = 0, fetching = null;
     const allCalendars = () => [...CALENDARS, ...remoteCalendars];
@@ -342,20 +476,40 @@ function build(root, tab) {
     }
     function miniMonth() {
         const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1), start = weekStart(first), today = iso(new Date());
-        let html = `<div class="cal-mini-head"><span>${MONTHS[cursor.getMonth()]} ${cursor.getFullYear()}</span><span><button data-a="mprev" aria-label="Предыдущий месяц">‹</button><button data-a="mnext" aria-label="Следующий месяц">›</button></span></div><div class="cal-mini">${WEEKDAYS.map(d => `<span class="dow">${d}</span>`).join('')}`;
+        let html = `<div class="cal-mini-head"><span>${MONTHS[cursor.getMonth()]} ${cursor.getFullYear()}</span><span><button data-a="mprev" aria-label="Предыдущий месяц">${icon('chevron')}</button><button data-a="mnext" aria-label="Следующий месяц">${icon('chevron')}</button></span></div><div class="cal-mini">${WEEKDAYS.map(d => `<span class="dow">${d}</span>`).join('')}`;
         for (let i = 0; i < 42; i++) {
             const d = addDays(start, i), key = iso(d);
             html += `<button data-day="${key}" class="${d.getMonth() !== cursor.getMonth() ? 'out ' : ''}${key === today ? 'today ' : ''}${key === selected ? 'sel ' : ''}${eventsOn(key).length ? 'dot' : ''}">${d.getDate()}</button>`;
         }
         return html + '</div>';
     }
-    function upcoming() {
-        const list = [];
-        for (let i = 0; i < 14 && list.length < 6; i++) { const key = iso(addDays(new Date(), i)); for (const e of eventsOn(key)) if (list.length < 6 && (i > 0 || e.allDay || (e.start || '') >= hhmm(new Date().getHours() * 60 + new Date().getMinutes()) || true)) list.push({ e, key }); }
-        return list.length ? list.map(({ e, key }) => `<button data-open="${esc(e.id)}" style="--c:${calendarOf(e.calendar).color}"><i></i><span>${esc(e.title)}<small>${fromIso(key).getDate()} ${MONTHS_OF[fromIso(key).getMonth()]}${e.start ? ', ' + e.start : ''}</small></span></button>`).join('') : '<div style="color:var(--text-muted);padding:4px 6px">Ничего не запланировано</div>';
+    function agenda() {
+        const date = fromIso(selected);
+        const weekday = date.toLocaleDateString('ru-RU', { weekday: 'long' });
+        const day = weekday[0].toUpperCase() + weekday.slice(1);
+        const heading = selected === iso(new Date()) ? 'Сегодня, ' + weekday : day;
+        const row = (e, when) => `<button data-open="${esc(e.id)}" class="${e.done ? 'done' : ''}" style="--c:${esc(calendarOf(e.calendar).color)}">
+            <span>${esc(e.title)}<small>${esc(when)}</small></span></button>`;
+        const list = eventsOn(selected).map(e => row(e, e.allDay || !e.start ? 'Весь день' : e.start + (e.end ? ' – ' + e.end : '')));
+        const upcoming = [];
+        for (let i = 1; i <= 14 && upcoming.length < 4; i++) {
+            const d = addDays(date, i), key = iso(d);
+            for (const e of eventsOn(key)) {
+                if (e.date !== key) continue;
+                upcoming.push(row(e, d.getDate() + ' ' + MONTHS_OF[d.getMonth()] + (e.allDay || !e.start ? '' : ', ' + e.start)));
+                if (upcoming.length === 4) break;
+            }
+        }
+        return `<section class="cal-agenda">
+            <div class="cal-date"><div><span>${heading}</span><strong>${date.getDate()} ${MONTHS_OF[date.getMonth()]}</strong></div>
+                ${view === 'day' ? '' : `<button data-a="open-day" title="Открыть день" aria-label="Открыть день">${icon('chevron')}</button>`}
+            </div>
+            <div class="cal-up">${list.join('') || '<div class="cal-empty">Нет событий</div>'}</div>
+            ${upcoming.length ? `<h4 style="margin-top:20px">Ближайшие события</h4><div class="cal-up">${upcoming.join('')}</div>` : ''}
+        </section>`;
     }
     function evPill(e) {
-        const c = calendarOf(e.calendar).color;
+        const c = esc(calendarOf(e.calendar).color);
         const timed = !e.allDay && e.start;
         return `<button class="cal-ev ${e.allDay ? 'allday' : ''} ${e.done ? 'done' : ''}" style="--c:${c}" data-open="${esc(e.id)}" title="${esc(e.title)}">${e.allDay ? '' : '<span class="d"></span>'}<span class="t">${e.task ? (e.done ? '☑ ' : '☐ ') : ''}${esc(e.title)}</span>${timed ? `<span class="tm">${e.start}</span>` : ''}</button>`;
     }
@@ -368,9 +522,16 @@ function build(root, tab) {
         for (let i = 0; i < rows * 7; i++) {
             const d = addDays(start, i), key = iso(d), list = eventsOn(key);
             const shown = list.slice(0, 3);
-            cells += `<div class="cal-cell ${d.getMonth() !== cursor.getMonth() ? 'out' : ''} ${key === today ? 'today' : ''} ${key === selected ? 'sel' : ''}" data-cell="${key}"><span class="num ${d.getDate() === 1 ? 'first' : ''}">${d.getDate() === 1 ? d.getDate() + ' ' + MONTHS_OF[d.getMonth()].slice(0, 3) : d.getDate()}</span>${shown.map(evPill).join('')}${list.length > 3 ? `<span class="cal-more">ещё ${list.length - 3}</span>` : ''}</div>`;
+            const more = n => list.length > n ? '+' + (list.length - n) : '';
+            const dots = shown.map(e => `<i style="--c:${esc(calendarOf(e.calendar).color)}"></i>`).join('');
+            const label = d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
+            cells += `<div class="cal-cell ${d.getMonth() !== cursor.getMonth() ? 'out' : ''} ${key === today ? 'today' : ''} ${key === selected ? 'sel' : ''}" data-cell="${key}">
+                <button class="num" aria-label="${label}" aria-pressed="${key === selected}">${d.getDate()}</button>
+                <div class="cal-dots" aria-hidden="true">${dots}</div>${shown.map(evPill).join('')}
+                ${list.length > 1 ? `<span class="cal-more" data-first="${more(1)}" data-second="${more(2)}" data-third="${more(3)}"></span>` : ''}
+            </div>`;
         }
-        return `<div class="cal-month"><div class="cal-dows">${WEEKDAYS.map(d => `<div>${d}</div>`).join('')}</div><div class="cal-weeks" style="grid-template-rows:repeat(${rows},minmax(92px,1fr))">${cells}</div></div>`;
+        return `<div class="cal-month"><div class="cal-dows">${WEEKDAYS.map(d => `<div>${d}</div>`).join('')}</div><div class="cal-weeks" style="--rows:${rows}">${cells}</div></div>`;
     }
     function packed(list) {
         // Overlapping timed events share the width of the day.
@@ -386,13 +547,13 @@ function build(root, tab) {
     }
     function timeGrid(days) {
         const today = iso(new Date());
-        const head = `<div class="cal-head" style="--n:${days.length}"><div></div>${days.map(d => `<div class="col ${iso(d) === today ? 'today' : ''}"><span class="w">${WEEKDAYS[(d.getDay() + 6) % 7]}</span><span class="n">${d.getDate()}</span></div>`).join('')}</div>`;
+        const head = `<div class="cal-head" style="--n:${days.length}"><div></div>${days.map(d => `<button class="col ${iso(d) === today ? 'today' : ''} ${iso(d) === selected ? 'sel' : ''}" data-day="${iso(d)}"><span class="w">${WEEKDAYS[(d.getDay() + 6) % 7]}</span><span class="n">${d.getDate()}</span></button>`).join('')}</div>`;
         const allday = `<div class="cal-allday" style="--n:${days.length}"><div class="lbl">весь день</div>${days.map(d => `<div class="col" data-cell="${iso(d)}">${eventsOn(iso(d)).filter(e => e.allDay || !e.start).map(evPill).join('')}</div>`).join('')}</div>`;
         const hours = `<div class="cal-hours">${Array.from({ length: 24 }, (_, h) => `<div><span>${pad(h)}:00</span></div>`).join('')}</div>`;
         const cols = days.map(d => {
             const key = iso(d);
             const blocks = packed(eventsOn(key).filter(e => !e.allDay && e.start)).map(({ e, from, to, col, cols }) => {
-                const c = calendarOf(e.calendar).color;
+                const c = esc(calendarOf(e.calendar).color);
                 return `<button class="cal-block ${e.done ? 'done' : ''}" style="--c:${c};top:${from / 60 * HOUR}px;height:${Math.max(22, (to - from) / 60 * HOUR - 2)}px;left:calc(${col / cols * 100}% + 2px);right:calc(${(cols - col - 1) / cols * 100}% + 3px)" data-open="${esc(e.id)}"><b>${esc(e.title)}</b><span>${e.start}${e.end ? '–' + e.end : ''}</span></button>`;
             }).join('');
             const now = new Date();
@@ -409,17 +570,17 @@ function build(root, tab) {
         const veil = document.createElement('div');
         veil.className = 'cal-veil';
         veil.innerHTML = `<div class="cal-sheet" role="dialog" aria-label="Событие">
-            <input type="text" class="title" placeholder="Новое событие" value="${esc(e.title)}">
-            <div class="row"><label>Календарь</label><select id="cs-cal">${allCalendars().filter(c => !c.readonly || c.id === e.calendar).map(c => `<option value="${esc(c.id)}" ${c.id === e.calendar ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>
-            <div class="row"><label>Весь день</label><input type="checkbox" id="cs-all" ${e.allDay ? 'checked' : ''} style="flex:none"></div>
-            <div class="row"><label>Начало</label><input type="date" id="cs-date" value="${e.date}"><input type="time" id="cs-start" value="${e.start || '09:00'}"></div>
-            <div class="row"><label>Конец</label><input type="date" id="cs-end-date" value="${e.endDate || e.date}"><input type="time" id="cs-end" value="${e.end || '10:00'}"></div>
-            <textarea id="cs-notes" placeholder="Заметки">${esc(e.notes || '')}</textarea>
-            <div class="acts">${isNew || readonly ? '' : '<button type="button" class="danger" data-s="del">Удалить</button>'}<button type="button" data-s="insert" title="Вставить дату в заметку">Дата в заметку</button><span class="spacer"></span><button type="button" data-s="cancel">${readonly ? 'Закрыть' : 'Отмена'}</button>${readonly ? '' : '<button type="button" class="primary" data-s="save">Сохранить</button>'}</div></div>`;
+            <input type="text" class="title" aria-label="Название события" placeholder="Новое событие" value="${esc(e.title)}">
+            <div class="row"><label for="cs-cal">Календарь</label><select id="cs-cal">${allCalendars().filter(c => !c.readonly || c.id === e.calendar).map(c => `<option value="${esc(c.id)}" ${c.id === e.calendar ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>
+            <div class="row"><label for="cs-all">Весь день</label><input type="checkbox" role="switch" id="cs-all" ${e.allDay ? 'checked' : ''}></div>
+            <div class="row"><label for="cs-date">Начало</label><input type="date" id="cs-date" value="${e.date}"><input type="time" id="cs-start" aria-label="Время начала" value="${e.start || '09:00'}"></div>
+            <div class="row"><label for="cs-end-date">Конец</label><input type="date" id="cs-end-date" value="${e.endDate || e.date}"><input type="time" id="cs-end" aria-label="Время окончания" value="${e.end || '10:00'}"></div>
+            <textarea id="cs-notes" aria-label="Заметки" placeholder="Заметки">${esc(e.notes || '')}</textarea>
+            <div class="acts">${isNew || readonly ? '' : `<button type="button" class="danger" data-s="del" title="Удалить" aria-label="Удалить">${icon('trash')}</button>`}<button type="button" data-s="insert" title="Вставить дату в заметку" aria-label="Вставить дату в заметку">${icon('compose')}</button><span class="spacer"></span><button type="button" data-s="cancel">${readonly ? 'Закрыть' : 'Отмена'}</button>${readonly ? '' : '<button type="button" class="primary" data-s="save">Сохранить</button>'}</div></div>`;
         root.querySelector('.cal').append(veil);
         const q = s => veil.querySelector(s);
         if (readonly) veil.querySelectorAll('input, select, textarea').forEach(field => { field.disabled = true; });
-        const sync = () => { q('#cs-start').style.visibility = q('#cs-end').style.visibility = q('#cs-all').checked ? 'hidden' : ''; };
+        const sync = () => { q('#cs-start').hidden = q('#cs-end').hidden = q('#cs-all').checked; };
         q('#cs-all').addEventListener('change', sync); sync();
         setTimeout(() => q('.title').focus(), 0);
         const close = () => veil.remove();
@@ -523,24 +684,42 @@ function build(root, tab) {
     // --- drawing ---
     function draw() {
         collect();
-        const scrollTop = (root.querySelector('.cal-view') || {}).scrollTop;
+        const scrolled = root.querySelector('.cal-main:not(.month) .cal-view')?.scrollTop;
+        const mainScroll = root.querySelector('.cal-main.month')?.scrollTop;
+        const sideScroll = root.querySelector('.cal-side')?.scrollTop;
+        releaseGlass?.();
         root.innerHTML = `<div class="cal">
-            <aside class="cal-side">
-                <div>${miniMonth()}</div>
-                <div><h4>Календари</h4><div class="cal-list">${allCalendars().map(c => `<label class="cal-check ${hidden.has(c.id) ? 'off' : ''}" style="--c:${esc(c.color)}" data-cal="${esc(c.id)}"><i></i><span>${esc(c.name)}</span></label>`).join('')}</div></div>
-                <div><h4>Ближайшие</h4><div class="cal-up">${upcoming()}</div></div>
-            </aside>
-            <section class="cal-main">
-                <div class="cal-bar"><div class="cal-title">${titleText()}</div>
-                    <div class="cal-seg" role="group" aria-label="Вид">${[['day', 'День'], ['week', 'Неделя'], ['month', 'Месяц']].map(([id, n]) => `<button data-calview="${id}" class="${view === id ? 'on' : ''}">${n}</button>`).join('')}</div>
-                    <div class="cal-nav"><button data-a="prev" aria-label="Назад">‹</button><button class="today-btn" data-a="today">Сегодня</button><button data-a="next" aria-label="Вперёд">›</button></div>
-                    <button class="cal-plus" data-a="new" aria-label="Новое событие" title="Новое событие">+</button>
-                    <button class="cal-plus" data-a="menu" aria-label="Ещё" title="Google Календарь, импорт и экспорт">…</button>
+            <header class="cal-bar">
+                <div class="cal-title">${titleText()}</div>
+                <div class="cal-seg" role="group" aria-label="Вид">${[['day', 'День'], ['week', 'Неделя'], ['month', 'Месяц']].map(([id, name]) =>
+                    `<button data-calview="${id}" aria-pressed="${view === id}" class="${view === id ? 'on' : ''}">${name}</button>`).join('')}</div>
+                <div class="cal-commands">
+                    <div class="cal-nav">
+                        <button data-a="prev" aria-label="Назад">${icon('chevron')}</button>
+                        <button class="today-btn" data-a="today">Сегодня</button>
+                        <button data-a="next" aria-label="Вперёд">${icon('chevron')}</button>
+                    </div>
+                    <div class="cal-actions">
+                        <button class="cal-round" data-a="menu" aria-label="Ещё" aria-expanded="false" title="Google Календарь, импорт и экспорт">${icon('more')}</button>
+                        <button class="cal-round cal-plus" data-a="new" aria-label="Новое событие" title="Новое событие">${icon('plus')}</button>
+                    </div>
                 </div>
+            </header>
+            <div class="cal-main ${view}">
                 <div class="cal-view">${view === 'month' ? monthView() : view === 'week' ? timeGrid(Array.from({ length: 7 }, (_, i) => addDays(weekStart(cursor), i))) : timeGrid([cursor])}</div>
-            </section></div>`;
+                <aside class="cal-side">
+                    ${view !== 'month' ? `<div>${miniMonth()}</div>` : ''}
+                    ${agenda()}
+                    <section class="cal-sources"><h4>Календари</h4><div class="cal-list">
+                        ${allCalendars().map(c => `<button type="button" class="cal-check ${hidden.has(c.id) ? 'off' : ''}" aria-pressed="${!hidden.has(c.id)}" style="--c:${esc(c.color)}" data-cal="${esc(c.id)}"><i>${icon('check')}</i><span>${esc(c.name)}</span></button>`).join('')}
+                    </div></section>
+                </aside>
+            </div></div>`;
+        releaseGlass = window.FgsGlassControls?.bindSurfaces(root.querySelectorAll('.cal-nav, .cal-seg .on, .cal-round[data-a="menu"]'));
         const scroller = root.querySelector('.cal-view');
-        scroller.scrollTop = scrollTop !== undefined && view !== 'month' ? scrollTop : (view === 'month' ? 0 : Math.max(0, (new Date().getHours() - 2) * HOUR));
+        if (view !== 'month') scroller.scrollTop = scrolled ?? Math.max(0, (new Date().getHours() - 2) * HOUR);
+        else if (mainScroll) root.querySelector('.cal-main').scrollTop = mainScroll;
+        if (sideScroll) root.querySelector('.cal-side').scrollTop = sideScroll;
     }
 
     const step = dir => {
@@ -552,29 +731,60 @@ function build(root, tab) {
         const t = event.target;
         let el;
         if ((el = t.closest('[data-open]'))) return openEvent(el.dataset.open);
-        if ((el = t.closest('[data-calview]'))) { view = el.dataset.calview; fgs.storage.set('view', view); return draw(); }
+        if ((el = t.closest('[data-calview]'))) { view = el.dataset.calview; cursor = fromIso(selected); fgs.storage.set('view', view); return draw(); }
         if ((el = t.closest('[data-cal]'))) { event.preventDefault(); hidden.has(el.dataset.cal) ? hidden.delete(el.dataset.cal) : hidden.add(el.dataset.cal); fgs.storage.set('hidden', [...hidden]); return draw(); }
         if ((el = t.closest('[data-day]'))) { selected = el.dataset.day; cursor = fromIso(selected); return draw(); }
-        if ((el = t.closest('[data-cell]'))) { if (selected !== el.dataset.cell) { selected = el.dataset.cell; root.querySelectorAll('.cal-cell.sel').forEach(c => c.classList.remove('sel')); el.classList.add('sel'); } return; }
+        if ((el = t.closest('[data-cell]'))) {
+            if (selected === el.dataset.cell) return;
+            selected = el.dataset.cell;
+            // Keep the cell under the pointer for the second half of a double click.
+            root.querySelectorAll('.cal-cell.sel').forEach(cell => {
+                cell.classList.remove('sel');
+                cell.querySelector('.num').setAttribute('aria-pressed', 'false');
+            });
+            if (el.classList.contains('cal-cell')) {
+                el.classList.add('sel');
+                el.querySelector('.num').setAttribute('aria-pressed', 'true');
+            }
+            root.querySelector('.cal-agenda').outerHTML = agenda();
+            root.querySelector('.cal-side').scrollTop = 0;
+            return;
+        }
         if ((el = t.closest('[data-a]'))) {
             const a = el.dataset.a;
-            root.querySelectorAll('.cal-menu').forEach(m => m.remove());
+            if (closeMenu) return closeMenu();
             if (a === 'prev') step(-1); else if (a === 'next') step(1);
             else if (a === 'today') { cursor = new Date(); selected = iso(cursor); draw(); }
-            else if (a === 'mprev') { cursor = new Date(cursor.getFullYear(), cursor.getMonth() - 1, 1); draw(); }
-            else if (a === 'mnext') { cursor = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1); draw(); }
+            else if (a === 'mprev') { cursor = new Date(cursor.getFullYear(), cursor.getMonth() - 1, 1); selected = iso(cursor); draw(); }
+            else if (a === 'mnext') { cursor = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1); selected = iso(cursor); draw(); }
+            else if (a === 'open-day') root.querySelector('[data-calview=day]').click();
             else if (a === 'new') sheet({ date: selected });
             else if (a === 'menu') {
                 const menu = document.createElement('div');
                 menu.className = 'cal-menu';
-                menu.innerHTML = '<button data-m="google">Google Календарь…</button><button data-m="import">Импортировать .ics…</button><button data-m="export">Экспортировать мои события (.ics)</button><button data-m="insert">Вставить выбранную дату в заметку</button>';
+                menu.innerHTML = `<button data-m="google">${icon('calendar')}Google Календарь…</button>
+                    <button data-m="import">${icon('folder')}Импортировать .ics…</button>
+                    <button data-m="export">${icon('download')}Экспортировать мои события (.ics)</button>
+                    <button data-m="insert">${icon('compose')}Вставить выбранную дату в заметку</button>`;
                 root.querySelector('.cal').append(menu);
-                setTimeout(() => document.addEventListener('mousedown', function off(ev) { if (!menu.contains(ev.target)) { menu.remove(); document.removeEventListener('mousedown', off); } }), 0);
+                el.setAttribute('aria-expanded', 'true');
+                const onOutside = ev => { if (!menu.contains(ev.target) && !el.contains(ev.target)) closeMenu(); };
+                const onEscape = ev => { if (ev.key === 'Escape') { ev.stopPropagation(); closeMenu(); el.focus(); } };
+                closeMenu = () => {
+                    menu.remove();
+                    el.setAttribute('aria-expanded', 'false');
+                    document.removeEventListener('pointerdown', onOutside);
+                    document.removeEventListener('keydown', onEscape, true);
+                    closeMenu = null;
+                };
+                document.addEventListener('pointerdown', onOutside);
+                document.addEventListener('keydown', onEscape, true);
+                menu.firstElementChild.focus();
             }
             return;
         }
         if ((el = t.closest('[data-m]'))) {
-            el.closest('.cal-menu').remove();
+            closeMenu();
             if (el.dataset.m === 'google') googleSheet();
             else if (el.dataset.m === 'import') {
                 const file = await fgs.pickFile({ accept: '.ics,text/calendar' });
@@ -600,12 +810,12 @@ function build(root, tab) {
         }
     });
     // keep the red "now" line and the note's dates current
-    timer = setInterval(redraw, 60000);
-    tab.element.nbRefresh = draw;
-    tab.element.addEventListener('plugin-view-show', () => { draw(); refreshRemote(); });     // the note may have changed while another tab was in front
-    fgs.onUnload(() => clearInterval(timer));
+    const timer = setInterval(redraw, 60000);
+    tab.element.nbRefresh = redraw;
+    tab.element.addEventListener('plugin-view-show', () => { redraw(); refreshRemote(); });
     draw();
     refreshRemote();
+    return () => { clearInterval(timer); closeMenu?.(); releaseGlass?.(); };
 }
 
 fgs.addButton({ title: 'Календарь', icon: 'calendar', run: open });

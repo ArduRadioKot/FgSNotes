@@ -49,7 +49,7 @@
         const set = (name, value) => style.setProperty('--lg-' + name, value);
         set('blur', (c.blur + c.frost * 12) + 'px');
         set('opacity', String(Math.min(0.85, effectiveOpacity + c.frost * 0.18)));
-        set('tint', c.tint);
+        set('tint', 'var(--theme-glass-tint, ' + c.tint + ')');
         set('saturation', c.saturation); set('brightness', c.brightness); set('contrast', c.contrast);
         set('border-width', c.borderWidth + 'px');
         set('highlight', c.highlight); set('edge-highlight', c.edgeHighlight);

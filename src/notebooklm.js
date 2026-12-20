@@ -343,13 +343,17 @@
             element.innerHTML = `<header class="lm-top">
                 <div class="lm-top-copy"><h2></h2><p class="lm-lead"></p></div>
                 <div class="lm-tabs" role="tablist">${paneTab('sources')}${paneTab('chat')}${paneTab('studio')}</div>
-                <p class="lm-status" data-i18n-skip hidden></p>
+                <p class="lm-status" role="status" data-i18n-skip hidden></p>
+                <button type="button" class="ai-model" data-lm="model" aria-haspopup="dialog" aria-expanded="false"><span class="ai-model-name" data-i18n-skip></span>${icon('chevron-down')}</button>
             </header>
             <div class="lm-layout">
                 <section class="lm-col lm-sources-pane" data-pane="sources">
                     <header class="lm-col-head"><h3 class="lm-col-title" data-col="sources"></h3><span class="lm-source-count" data-i18n-skip>0</span></header>
-                    <div class="lm-drop" role="button" tabindex="0"><span class="lm-drop-mark" aria-hidden="true">${icon('plus')}</span><span class="lm-drop-label"></span></div>
-                    <div class="lm-actions">${iconButton('files', 'plus')}${iconButton('notes', 'book')}${iconButton('web', 'link')}</div>
+                    <button class="lm-drop" type="button" data-lm="files">
+                        <span class="lm-papers" aria-hidden="true"><i>${icon('book')}</i><i>${icon('link')}</i><i>${icon('file')}</i></span>
+                        <strong class="lm-btn-label"></strong><span class="lm-drop-label"></span>
+                    </button>
+                    <div class="lm-actions">${iconButton('notes', 'book')}${iconButton('web', 'link')}</div>
                     <form class="lm-url" data-lm="url-form" hidden>
                         <p class="lm-picker-title"></p>
                         <input type="url" class="lm-url-field" data-lm="url" inputmode="url" spellcheck="false" autocomplete="off" placeholder="https://">
@@ -364,7 +368,7 @@
                 </section>
                 <div class="lm-sash" data-edge="sources" role="separator" aria-orientation="vertical" tabindex="0"></div>
                 <section class="lm-col lm-chat ai-panel" data-pane="chat">
-                    <header class="ai-head"><span class="ai-avatar" aria-hidden="true">${icon('sparkles')}</span><div class="ai-heading"><span class="ai-title" data-col="chat"></span><button type="button" class="ai-model" data-lm="model"><span class="ai-model-name" data-i18n-skip></span></button></div></header>
+                    <header class="ai-head"><span class="ai-title" data-col="chat"></span></header>
                     <div class="ai-scroll lm-chat-log"></div>
                     <div class="ai-composer">
                         <div class="ai-attach" data-lm="attach"></div>
@@ -375,14 +379,14 @@
                 <div class="lm-sash" data-edge="studio" role="separator" aria-orientation="vertical" tabindex="0"></div>
                 <section class="lm-col lm-studio" data-pane="studio">
                     <header class="lm-studio-head">
-                        <span class="lm-studio-mark" aria-hidden="true">${icon('sparkles')}</span>
                         <div class="lm-studio-copy"><h3 class="lm-col-title" data-col="studio"></h3><p class="lm-studio-lead"></p></div>
                     </header>
                     <div class="lm-formats" role="radiogroup"></div>
-                    <div class="lm-chosen" aria-live="polite"><strong class="lm-chosen-title"></strong><span class="lm-chosen-hint"></span></div>
+                    <p class="lm-chosen" aria-live="polite"></p>
                     <pre class="lm-preview" data-i18n-skip hidden></pre>
                     <div class="lm-studio-foot">
                         <p class="lm-studio-note"></p>
+                        <p class="lm-studio-privacy" data-i18n-skip></p>
                         <button type="button" class="button-primary lm-go" data-lm="go"><span class="lm-go-icon" aria-hidden="true"></span><span class="lm-btn-label"></span></button>
                     </div>
                 </section>
@@ -392,7 +396,7 @@
                 button.type = 'button';
                 button.dataset.kind = format.id;
                 button.setAttribute('role', 'radio');
-                button.innerHTML = `<span class="lm-format-mark" aria-hidden="true">${icon(format.icon)}</span><strong></strong><span class="lm-format-hint"></span>`;
+                button.innerHTML = `<span class="lm-format-mark" aria-hidden="true">${icon(format.icon)}</span><strong></strong>${icon('check')}`;
                 element.querySelector('.lm-formats').append(button);
             });
             const tab = window.FgsActions.openViewTab({
@@ -423,11 +427,9 @@
                     button.tabIndex = on ? 0 : -1;
                     button.title = tr(format.hint);
                     button.querySelector('strong').textContent = tr(format.title);
-                    button.querySelector('.lm-format-hint').textContent = tr(format.hint);
                 });
                 const chosen = FORMATS.find(item => item.id === state.kind) || FORMATS[0];
-                element.querySelector('.lm-chosen-title').textContent = tr(chosen.title);
-                element.querySelector('.lm-chosen-hint').textContent = tr(chosen.hint);
+                element.querySelector('.lm-chosen').textContent = tr(chosen.hint);
             }
             function paintPanes() {
                 element.querySelectorAll('.lm-tab').forEach(button => {
@@ -443,11 +445,7 @@
             function paintSources() {
                 const box = element.querySelector('.lm-sources');
                 box.replaceChildren();
-                if (!state.sources.length) {
-                    const empty = el('p', 'lm-empty');
-                    empty.textContent = tr('Пока пусто. Файлы, заметки и сайты появятся здесь, когда вы их добавите.');
-                    box.append(empty);
-                } else state.sources.forEach(source => {
+                state.sources.forEach(source => {
                     const row = el('div', 'lm-source');
                     const mark = el('span', 'lm-mark', icon(source.kind === 'note' ? 'book' : source.kind === 'web' ? 'link' : 'file'));
                     mark.setAttribute('aria-hidden', 'true');
@@ -493,14 +491,14 @@
                 };
                 element.querySelector('h2').textContent = boardTitle();
                 tab.setTitle(boardTitle());
-                element.querySelector('.lm-lead').textContent = tr('Перетащите вкладку или файлы сюда. Открытые заметки не подключаются сами.');
+                element.querySelector('.lm-lead').textContent = tr('Открытые заметки не подключаются автоматически.');
                 element.querySelector('.lm-drop-label').textContent = touch()
-                    ? tr('Нажмите, чтобы выбрать файлы .md и .txt')
-                    : tr('Перетащите вкладку, файлы .md и .txt или нажмите, чтобы выбрать');
+                    ? tr('Файлы .md и .txt')
+                    : tr('Или перетащите сюда вкладку, файл .md или .txt');
                 element.querySelector('[data-col="sources"]').textContent = tr('Источники');
                 element.querySelector('[data-col="chat"]').textContent = tr('Чат');
                 element.querySelector('[data-col="studio"]').textContent = tr('Студия');
-                element.querySelector('.lm-studio-lead').textContent = tr('Соберите из источников новую заметку в одном из форматов.');
+                element.querySelector('.lm-studio-lead').textContent = tr('Выберите формат заметки');
                 element.querySelector('.lm-formats').setAttribute('aria-label', tr('Студия'));
                 element.querySelector('.lm-tabs').setAttribute('aria-label', tr('Разделы подборки'));
                 ['sources', 'chat', 'studio'].forEach(name => {
@@ -508,7 +506,7 @@
                 });
                 element.querySelector('.lm-go-icon').innerHTML = icon(state.busy ? 'stop' : 'sparkles');
                 paintPanes();
-                element.querySelector('.lm-picker-title').textContent = tr('Выберите заметки');
+                element.querySelector('.lm-picker .lm-picker-title').textContent = tr('Выберите заметки');
                 label('[data-lm="cancel"]', tr('Отмена'));
                 label('[data-lm="confirm"]', tr('Добавить выбранные'));
                 label('[data-lm="files"]', tr('Добавить файлы'));
@@ -520,11 +518,14 @@
                 label('[data-lm="url-add"]', tr('Добавить'));
                 label('[data-lm="go"]', tr(state.busy ? 'Остановить' : 'Собрать заметку'));
                 element.querySelector('[data-lm="ask"]').placeholder = tr('Спросите по источникам');
-                element.querySelector('.lm-privacy').textContent = window.FgsAi.privacy();
-                const modelName = element.querySelector('.ai-model-name');
+                const privacy = window.FgsAi.sourcePrivacy();
+                element.querySelector('.lm-privacy').textContent = privacy;
+                element.querySelector('.lm-studio-privacy').textContent = privacy;
                 const modelButton = element.querySelector('[data-lm="model"]');
-                if (modelName && window.FgsAi.modelLabel) modelName.textContent = window.FgsAi.modelLabel();
-                if (modelButton) { modelButton.title = tr('Сменить модель'); modelButton.setAttribute('aria-label', tr('Сменить модель')); }
+                const caption = window.FgsAi.modelLabel();
+                modelButton.querySelector('.ai-model-name').textContent = caption;
+                modelButton.title = tr('Сменить провайдера или модель');
+                modelButton.setAttribute('aria-label', modelButton.title + ' · ' + caption);
                 element.querySelectorAll('.lm-sash').forEach(sash => {
                     sash.title = tr('Потяните для изменения ширины. Двойной щелчок возвращает ширину по умолчанию.');
                     sash.setAttribute('aria-label', tr('Граница панелей'));
@@ -536,7 +537,9 @@
             }
             function closeUrl() {
                 state.linking = false;
-                element.querySelector('.lm-url').hidden = true;
+                const form = element.querySelector('.lm-url');
+                if (form.contains(document.activeElement)) element.querySelector('[data-lm="web"]').focus();
+                form.hidden = true;
             }
             function openUrl() {
                 if (state.busy || state.fetching) return;
@@ -590,7 +593,9 @@
             }
             function closePicker() {
                 state.picking = false;
-                element.querySelector('.lm-picker').hidden = true;
+                const picker = element.querySelector('.lm-picker');
+                if (picker.contains(document.activeElement)) element.querySelector('[data-lm="notes"]').focus();
+                picker.hidden = true;
                 element.querySelector('.lm-picker-list').replaceChildren();
             }
             function openPicker() {
@@ -710,9 +715,9 @@
             function paintMessages() {
                 const log = element.querySelector('.ai-scroll');
                 if (!state.messages.length) {
-                    const chips = ['Объясни простыми словами', 'В чём источники расходятся', 'Какие вопросы остаются']
-                        .map(q => `<button type="button" class="ai-chip" data-lm="chip" data-q="${q}">${tr(q)}</button>`).join('');
-                    log.innerHTML = `<div class="ai-empty"><h3>${tr('Чат по источникам')}</h3><p class="lm-chat-lead">${tr('Ответ только по источникам этой подборки. Открытая заметка в него не входит.')}</p><div class="ai-chips lm-chips">${chips}</div></div>`;
+                    const chips = [['bulb', 'Объясни простыми словами'], ['columns', 'В чём источники расходятся'], ['info', 'Какие вопросы остаются']]
+                        .map(([symbol, q]) => `<button type="button" class="ai-chip" data-lm="chip" data-q="${q}">${icon(symbol)}${tr(q)}${icon('chevron')}</button>`).join('');
+                    log.innerHTML = `<div class="ai-empty"><span class="ai-emblem">${icon('sparkles')}</span><h3>${tr('Чат по источникам')}</h3><p class="lm-chat-lead">${tr('Ответы опираются только на материалы этой подборки.')}</p><div class="ai-chips lm-chips">${chips}</div></div>`;
                     return;
                 }
                 const last = state.messages[state.messages.length - 1];
@@ -873,11 +878,6 @@
                 next.focus();
             });
             const drop = element.querySelector('.lm-drop');
-            drop.addEventListener('keydown', event => {
-                if (event.key !== 'Enter' && event.key !== ' ') return;
-                event.preventDefault();
-                if (!state.busy) pickFiles();
-            });
             let depth = 0;
             element.addEventListener('dragenter', event => {
                 if (!hasFiles(event)) return;
@@ -976,8 +976,8 @@
                 return true;
             };
             paint();
-            const chosen = element.querySelector('.lm-format.is-on');
-            if (chosen) chosen.focus();
+            // Start at the first action, including when Studio is in a separate tab.
+            drop.focus({ preventScroll: true });
         }
 
         opener.addEventListener('click', () => openBoard());

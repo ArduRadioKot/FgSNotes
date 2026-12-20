@@ -331,7 +331,7 @@ function openBoard(existing) {
     const origin = { note: fgs.documents().find(doc => doc.active) || null, cursor: fgs.editor.cursor() };
     const key = existing ? `edit:${existing.data.length}:${existing.data.slice(-24)}` : 'new';
     let cleanup = () => {};
-    fgs.openTab({ key, title: tr(existing ? 'Рисунок (правка)' : 'Новый рисунок'), icon: 'edit', onClose: () => cleanup(), render: (element, tab) => { cleanup = mountBoard(element, tab, existing, origin); } });
+    fgs.openTab({ key, title: tr(existing ? 'Рисунок (правка)' : 'Новый рисунок'), icon: 'drawing', onClose: () => cleanup(), render: (element, tab) => { cleanup = mountBoard(element, tab, existing, origin); } });
 }
 
 function mountBoard(host, tab, existing, origin) {
@@ -867,7 +867,7 @@ function openFromCursor() {
     const under = drawings(fgs.editor.get()).find(item => from >= item.from && to <= item.to);
     openBoard(under || null);
 }
-fgs.addButton({ title: tr('Рисунок (Exildraw)'), icon: 'edit', run: openFromCursor });
+fgs.addButton({ title: tr('Рисунок (Exildraw)'), icon: 'drawing', run: openFromCursor });
 
 fgs.onPreview(preview => {
     preview.querySelectorAll(`img[alt="${MARK}"]`).forEach((img, index) => {

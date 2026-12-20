@@ -45,8 +45,8 @@
     };
     // Tint and lighting depend on the theme; dark mode is tuned separately, not just inverted.
     const themes = {
-        dark: { tint: '#101312', shadowRgb: '4 5 10', rimRgb: '255 255 255', opacityMul: 1, highlightMul: 1, innerShadowMul: 1, shadowMul: 1.4, brightnessAdd: 0 },
-        light: { tint: '#ecefed', shadowRgb: '25 30 44', rimRgb: '255 255 255', opacityMul: 1.35, highlightMul: 0.85, innerShadowMul: 0.8, shadowMul: 0.8, brightnessAdd: 0.02 }
+        dark: { tint: '#111312', shadowRgb: '4 5 10', rimRgb: '255 255 255', opacityMul: 1, highlightMul: 1, innerShadowMul: 1, shadowMul: 1.4, brightnessAdd: 0 },
+        light: { tint: '#edefee', shadowRgb: '25 30 44', rimRgb: '255 255 255', opacityMul: 1.35, highlightMul: 0.85, innerShadowMul: 0.8, shadowMul: 0.8, brightnessAdd: 0.02 }
     };
 
     function clampValue(key, value) {

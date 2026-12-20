@@ -43,7 +43,7 @@ async function loadSettings() {
             return { ...defaultSettings, ...config };
         } catch (error) {
             console.error('Error loading config from main process:', error);
-            return defaultSettings; // Fallback to default settings on error
+            return { ...defaultSettings, ...window.electron.bootConfig };
         }
     } else {
         try { return { ...defaultSettings, ...JSON.parse(localStorage.getItem('fgsnotes.settings')) }; }
@@ -62,34 +62,61 @@ function saveSettings(settings) {
 // Themes added by hand (a .css file picked on the device) are kept as text, so they work without the desktop themes folder.
 const customThemesKey = 'fgsnotes.customThemes';
 function loadCustomThemes() {
-    try { return JSON.parse(localStorage.getItem(customThemesKey)) || {}; } catch { return {}; }
+    try { return Object.assign(Object.create(null), JSON.parse(localStorage.getItem(customThemesKey))); }
+    catch { return Object.create(null); }
 }
 function saveCustomThemes(themes) {
-    try { localStorage.setItem(customThemesKey, JSON.stringify(themes)); } catch { /* storage full or unavailable */ }
+    try { localStorage.setItem(customThemesKey, JSON.stringify(themes)); return true; }
+    catch { return false; }
 }
 
-// Themes written for the old interface set --bg-color (the main background) and know nothing about --window-bg.
-// When a loaded theme does that, its --bg-color becomes the window colour and the colour scheme follows its brightness.
-function adaptLegacyTheme() {
+// The catalogue uses color-scheme. Older themes only set --bg-color and --card-bg.
+function customThemeScheme(root, fallback) {
+    const style = getComputedStyle(root);
+    const background = style.getPropertyValue('--bg-color').trim();
+    if (background && background !== style.getPropertyValue('--window-bg').trim()) {
+        root.style.setProperty('--window-bg', background);
+        root.style.setProperty('--syn-mark', 'var(--text-muted)');
+        root.dataset.legacyTheme = '';
+    }
+    if (['light', 'dark'].includes(style.colorScheme)) return style.colorScheme;
+    const card = style.getPropertyValue('--card-bg').trim();
+    let scheme = fallback;
+    // Normalise short hex, rgb() and named colours without parsing CSS by hand.
+    if (CSS.supports('color', card)) {
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 1;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = card;
+        ctx.fillRect(0, 0, 1, 1);
+        const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+        scheme = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 > 0.55 ? 'light' : 'dark';
+    }
+    root.style.colorScheme = scheme;
+    return scheme;
+}
+
+function applyPalette(settings, custom) {
     const root = document.documentElement;
-    if (root.dataset.legacyTheme !== undefined) {
+    root.classList.add('theme-switching');
+    if (root.hasAttribute('data-legacy-theme')) {
         root.style.removeProperty('--window-bg');
-        root.style.removeProperty('color-scheme');
         root.style.removeProperty('--syn-mark');
         delete root.dataset.legacyTheme;
     }
-    const style = getComputedStyle(root);
-    const background = style.getPropertyValue('--bg-color').trim();
-    if (!background || background === style.getPropertyValue('--window-bg').trim()) return;
-    root.dataset.legacyTheme = '';
-    root.style.setProperty('--window-bg', background);
-    root.style.setProperty('--syn-mark', 'var(--text-muted)');   // old themes have no syntax tokens; the muted text colour keeps Markdown marks readable
-    const card = style.getPropertyValue('--card-bg').trim().replace('#', '');
-    const hex = card.length === 3 ? card.replace(/./g, '$&$&') : card;
-    if (/^[0-9a-f]{6}$/i.test(hex)) {
-        const [r, g, b] = [0, 2, 4].map(index => parseInt(hex.slice(index, index + 2), 16));
-        root.style.setProperty('color-scheme', (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 > 0.55 ? 'light' : 'dark');
-    }
+    root.style.removeProperty('color-scheme');
+    root.toggleAttribute('data-custom-theme', custom);
+    const base = ['dark', 'light', 'legacy-dark', 'legacy-light'].includes(settings.theme) ? settings.theme : 'dark';
+    const fallback = base.endsWith('light') ? 'light' : 'dark';
+    // Sparse CSS files inherit the chosen base, never the previous file's mode.
+    if (custom && root.dataset.theme !== fallback) root.dataset.theme = fallback;
+    // Match native vibrancy, glass controls, diagrams and syntax defaults to the actual palette.
+    root.dataset.theme = custom ? customThemeScheme(root, fallback) : base;
+    requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('theme-switching')));
+    document.querySelector('meta[name="theme-color"]').content = getComputedStyle(root).getPropertyValue('--window-bg').trim();
+    localStorage.setItem('theme', root.dataset.theme);
+    applyAccent(settings.accent, root.dataset.theme);
+    window.electron?.setNativeTheme?.(root.dataset.theme);
 }
 
 // Accent colour picked by the person: overrides the theme's accent and the tokens derived from it.
@@ -182,64 +209,7 @@ function applySettings(settings) {
     // Highlighting is built in (highlight.js module); editor.js reacts to this flag.
     document.documentElement.dataset.codeHighlight = settings['code-highlight'] === 'on' ? 'on' : 'off';
 
-    // External theme: a file from the themes folder (desktop), or CSS added by hand and kept in storage (any platform)
-    const externalThemeLink = document.getElementById('external-theme-link');
-    const inlineTheme = document.getElementById('external-theme-style');
-    const externalThemeFileName = settings['external-theme'];
-
-    if (externalThemeFileName && externalThemeFileName.startsWith('custom:')) {
-        if (externalThemeLink) externalThemeLink.remove();
-        const css = loadCustomThemes()[externalThemeFileName.slice(7)];
-        if (css) {
-            const style = inlineTheme || Object.assign(document.createElement('style'), { id: 'external-theme-style' });
-            style.textContent = css;
-            if (!inlineTheme) document.head.appendChild(style);
-        } else if (inlineTheme) inlineTheme.remove();
-        adaptLegacyTheme();
-    } else if (externalThemeFileName && externalThemeFileName !== '') {
-        if (inlineTheme) inlineTheme.remove();
-        if (window.electron && window.electron.getThemesPath) {
-            window.electron.getThemesPath().then(themesPath => {
-                const themePath = `file://${themesPath}/${externalThemeFileName}`;
-                const previous = document.getElementById('external-theme-link');
-                if (previous && previous.href === encodeURI(themePath)) return;   // already loaded
-                // A fresh <link> per theme: changing href on an existing one does not fire "load" reliably,
-                // and the old theme stays until the new one has arrived.
-                const link = document.createElement('link');
-                link.rel = 'stylesheet';
-                link.onload = () => {
-                    if (previous) previous.remove();
-                    link.id = 'external-theme-link';
-                    adaptLegacyTheme();
-                };
-                link.onerror = () => link.remove();
-                link.href = themePath;
-                document.head.appendChild(link);
-            }).catch(error => {
-                console.error('Error getting themes path:', error);
-            });
-        } else {
-            console.error('Electron API or getThemesPath not available for external theme.');
-        }
-    } else {
-        if (externalThemeLink) externalThemeLink.remove();
-        if (inlineTheme) inlineTheme.remove();
-        adaptLegacyTheme();
-    }
-    
     editor.wrap = settings['word-wrap'] === 'on' ? 'soft' : 'off';
-
-    const theme = ['dark', 'light', 'legacy-dark', 'legacy-light'].includes(settings['theme']) ? settings['theme'] : 'dark';
-    // Every colour changes at once: with transitions on, each control would fade on its own and the switch would smear.
-    if (document.documentElement.dataset.theme !== theme) {
-        document.documentElement.dataset.theme = theme;
-        document.documentElement.classList.add('theme-switching');
-        requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove('theme-switching')));
-    }
-    document.querySelector('meta[name="theme-color"]').content = getComputedStyle(document.documentElement).getPropertyValue('--window-bg').trim();
-    localStorage.setItem('theme', theme);
-    applyAccent(settings['accent'], theme);
-    if (window.electron && window.electron.setNativeTheme) window.electron.setNativeTheme(theme);
 
     applyGlass(settings);
 }
@@ -311,8 +281,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const resetSettingsButton = document.getElementById('reset-settings');
     const panelTitle = document.getElementById('settings-panel-title');
     const navItems = [...document.querySelectorAll('.settings-nav-item')];
-    // Every section carries a small icon tile, as in System Settings.
-    const SECTION_ICONS = { appearance: 'palette', editor: 'edit', preview: 'eye', plugins: 'code', sync: 'refresh', mcp: 'link', shortcuts: 'check-square', ai: 'sparkles', about: 'info' };
+    const SECTION_ICONS = { appearance: 'palette', editor: 'edit', preview: 'eye', plugins: 'extensions', sync: 'refresh', mcp: 'link', shortcuts: 'keyboard', ai: 'sparkles', about: 'info' };
     navItems.forEach(item => { if (!item.querySelector('.icon')) item.insertAdjacentHTML('afterbegin', icon(SECTION_ICONS[item.dataset.settingsSection] || 'settings')); });
     resetSettingsButton.insertAdjacentHTML('afterbegin', icon('history'));
     // The section list is a tablist: arrow keys, Home and End move between sections and open them.
@@ -352,7 +321,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             <span data-i18n-skip></span>`;
         const input = label.querySelector('input');
         input.value = option.value;
-        label.querySelector('svg').dataset.theme = option.value;
+        // Catalogue themes target [data-theme] as well as :root.
+        label.querySelector('svg').dataset.themePreview = option.value;
         themeChoices.append(label);
         return { input, option, caption: label.querySelector('span') };
     });
@@ -360,12 +330,94 @@ document.addEventListener('DOMContentLoaded', async () => {
         themeSelect.value = event.target.value;
         themeSelect.dispatchEvent(new Event('change', { bubbles: true }));
     });
-    window.addEventListener('fgs-settings', ({ detail }) => {
-        themeSelect.value = detail.theme;
-        for (const { input, option } of previews) input.checked = option.selected;
-    });
-
     let currentSettings;
+    const externalThemeSelect = document.getElementById('external-theme');
+    const addThemeButton = document.getElementById('add-theme');
+    const removeThemeButton = document.getElementById('remove-theme');
+    const themeInfo = externalThemeSelect.closest('.setting-item').querySelector('.setting-info');
+    const themeError = document.createElement('div');
+    themeError.className = 'setting-desc';
+    themeError.setAttribute('role', 'status');
+    themeError.hidden = true;
+    themeInfo.append(themeError);
+    function showThemeError(message) {
+        themeError.textContent = t(message);
+        themeError.hidden = false;
+    }
+
+    // Keep the compact selector and the four desktop swatches mutually exclusive
+    // with an imported theme. Selecting the previous built-in palette must work too.
+    const customOption = new Option('', '');
+    customOption.disabled = customOption.hidden = true;
+    customOption.dataset.i18nSkip = '';
+    themeSelect.append(customOption);
+    function syncThemeControls() {
+        const external = currentSettings['external-theme'] || '';
+        themeSelect.value = external ? '' : currentSettings.theme;
+        for (const { input, option } of previews) input.checked = option.selected;
+        externalThemeSelect.value = external;
+        removeThemeButton.hidden = !external.startsWith('custom:');
+    }
+
+    let activeSheet, pendingSheet, selectedTheme;
+    function activateSheet(sheet) {
+        activeSheet?.remove();
+        activeSheet = sheet;
+        if (sheet && !sheet.isConnected) document.head.append(sheet);
+        applyPalette(currentSettings, !!sheet);
+    }
+    function themeUnavailable() {
+        pendingSheet?.remove();
+        pendingSheet = null;
+        currentSettings['external-theme'] = '';
+        selectedTheme = currentSettings.theme;
+        activateSheet(null);
+        syncThemeControls();
+        saveSettings(currentSettings);
+        showThemeError('Не удалось открыть тему. Проверьте CSS-файл.');
+    }
+    async function loadFolderTheme(file) {
+        const link = document.createElement('link');
+        pendingSheet = link;
+        try {
+            if (!/^[^/\\]+\.css$/i.test(file)) throw new Error('Invalid theme name');
+            const directory = await window.electron.getThemesPath();
+            if (pendingSheet !== link) return;
+            const url = new URL('file:///');
+            url.pathname = directory.replaceAll('%', '%25') + '/' + encodeURIComponent(file);
+            link.rel = 'stylesheet';
+            link.onload = () => {
+                if (pendingSheet !== link) return;
+                pendingSheet = null;
+                link.id = 'external-theme-link';
+                activateSheet(link);
+            };
+            link.onerror = () => { if (pendingSheet === link) themeUnavailable(); };
+            link.href = url.href;
+            document.head.append(link);
+        } catch { if (pendingSheet === link) themeUnavailable(); }
+    }
+    window.addEventListener('fgs-settings', () => {
+        syncThemeControls();
+        const external = currentSettings['external-theme'];
+        const choice = external || currentSettings.theme;
+        if (selectedTheme === choice) {
+            applyAccent(currentSettings.accent, document.documentElement.dataset.theme);
+            return;
+        }
+        selectedTheme = choice;
+        pendingSheet?.remove();
+        pendingSheet = null;
+        themeError.hidden = true;
+        if (!external) return activateSheet(null);
+        if (!external.startsWith('custom:')) return loadFolderTheme(external);
+        const css = loadCustomThemes()[external.slice(7)];
+        if (!css) return themeUnavailable();
+        const style = document.createElement('style');
+        style.id = 'external-theme-style';
+        style.textContent = css;
+        activateSheet(style);
+    });
 
     function readControlValue(element) {
         if (!element) return undefined;
@@ -401,14 +453,37 @@ document.addEventListener('DOMContentLoaded', async () => {
     function syncControlsFromSettings(settings) {
         syncAccentControls(settings);
         Object.keys(defaultSettings).forEach(key => {
-            if (key === 'liquid-glass') return; // applyGlass also resolves old preset names.
+            if (['liquid-glass', 'theme', 'external-theme'].includes(key)) return;
             writeControlValue(document.getElementById(key), settings[key]);
         });
     }
 
+    const settingsBody = settingsModal.querySelector('.settings-main-body');
+    const back = document.getElementById('settings-back');
+    const forward = document.getElementById('settings-forward');
+    const visits = [];
+    let visit = -1;
+    function navigate(step) {
+        const next = visits[visit + step];
+        if (!next) return;
+        visits[visit].top = settingsBody.scrollTop;
+        visit += step;
+        // Go through the tab so sections with their own refresh handlers run too.
+        next.item.click();
+        settingsBody.scrollTop = next.top;
+    }
+    back.addEventListener('click', () => navigate(-1));
+    forward.addEventListener('click', () => navigate(1));
+
     function showSettingsSection(sectionId) {
         const activeNav = navItems.find(item => item.dataset.settingsSection === sectionId) || navItems[0];
         const targetId = activeNav.dataset.settingsSection;
+        if (visits[visit]?.item !== activeNav) {
+            if (visit >= 0) visits[visit].top = settingsBody.scrollTop;
+            visits.splice(++visit, Infinity, { item: activeNav, top: 0 });
+        }
+        back.disabled = visit <= 0;
+        forward.disabled = visit === visits.length - 1;
 
         navItems.forEach(item => {
             const isActive = item === activeNav;
@@ -423,13 +498,17 @@ document.addEventListener('DOMContentLoaded', async () => {
             panel.hidden = !isActive;
         });
 
-        settingsModal.querySelector('.settings-main-body').scrollTop = 0;
+        settingsBody.scrollTop = 0;
+        if (activeNav.offsetWidth) activeNav.scrollIntoView({ block: 'nearest' });
         if (panelTitle) {
             panelTitle.textContent = activeNav.textContent.trim();
         }
     }
 
-    currentSettings = (window.electron && window.electron.bootConfig)
+    // Electron keeps the window's original launch arguments across reloads.
+    // Read the latest settings from the main process on a subsequent load.
+    const reload = performance.getEntriesByType('navigation')[0]?.type === 'reload';
+    currentSettings = (window.electron?.bootConfig && !reload)
         ? { ...defaultSettings, ...window.electron.bootConfig }
         : await loadSettings();
     applySettings(currentSettings);
@@ -438,25 +517,27 @@ document.addEventListener('DOMContentLoaded', async () => {
     syncControlsFromSettings(currentSettings);
 
     // Theme list: files from the themes folder (desktop) plus themes added by hand
-    const externalThemeSelect = document.getElementById('external-theme');
-    const addThemeButton = document.getElementById('add-theme');
-    const removeThemeButton = document.getElementById('remove-theme');
     let folderThemes = [];
     function refreshThemeList() {
-        if (!externalThemeSelect) return;
         const custom = Object.keys(loadCustomThemes());
-        const labelOf = (value, label) => !value ? t('Нет') : label.endsWith(' (добавлена)') ? t('{name} (добавлена)', { name: label.slice(0, -' (добавлена)'.length) }) : label;
-        externalThemeSelect.replaceChildren(...[['', 'Нет'], ...folderThemes.map(name => [name, name]), ...custom.map(name => ['custom:' + name, name + ' (добавлена)'])]
-            .map(([value, label]) => Object.assign(document.createElement('option'), { value, textContent: labelOf(value, label) })));
-        writeControlValue(externalThemeSelect, currentSettings['external-theme']);
-        if (externalThemeSelect.value !== (currentSettings['external-theme'] || '')) externalThemeSelect.value = '';
-        removeThemeButton.hidden = !String(externalThemeSelect.value).startsWith('custom:');
-    }
-    if (window.electron && window.electron.getThemesList && externalThemeSelect) {
-        try { folderThemes = await window.electron.getThemesList(); } catch { folderThemes = []; }
+        externalThemeSelect.replaceChildren(
+            new Option(t('Нет'), ''),
+            ...folderThemes.map(name => new Option(name, name)),
+            ...custom.map(name => new Option(t('{name} (добавлена)', { name }), 'custom:' + name))
+        );
+        syncThemeControls();
     }
     refreshThemeList();
-    externalThemeSelect?.addEventListener('change', () => { removeThemeButton.hidden = !externalThemeSelect.value.startsWith('custom:'); });
+    async function scanThemeFolder() {
+        if (!window.electron?.getThemesList) return;
+        try {
+            const names = await window.electron.getThemesList();
+            if (names.length === folderThemes.length && names.every((name, i) => name === folderThemes[i])) return;
+            folderThemes = names;
+            refreshThemeList();
+            if (!themeMenu.hidden) { renderThemeMenu(); placeThemeMenu(); }
+        } catch { showThemeError('Не удалось прочитать папку с темами.'); }
+    }
     addThemeButton?.addEventListener('click', () => {
         const input = document.createElement('input');
         input.type = 'file';
@@ -464,23 +545,23 @@ document.addEventListener('DOMContentLoaded', async () => {
         input.hidden = true;
         document.body.append(input);
         input.addEventListener('cancel', () => input.remove(), { once: true });
-        input.onchange = () => {
+        input.onchange = async () => {
             const file = input.files[0];
             input.remove();
             if (!file) return;
-            const reader = new FileReader();
-            reader.onload = () => {
-                const name = file.name.replace(/\.css$/i, '').replace(/[^\w .\-а-яё]/gi, '_').slice(0, 60) || 'theme';
-                const themes = loadCustomThemes();
-                themes[name] = String(reader.result).slice(0, 500000);
-                saveCustomThemes(themes);
-                currentSettings = { ...currentSettings, 'external-theme': 'custom:' + name, accent: 'default' };
-                syncAccentControls(currentSettings);
-                refreshThemeList();
-                applySettings(currentSettings);
-                saveSettings(currentSettings);
-            };
-            reader.readAsText(file);
+            let css;
+            try { css = await file.text(); } catch { /* Report unreadable files below. */ }
+            if (!/\.css$/i.test(file.name) || !css?.trim()) return showThemeError('Не удалось открыть тему. Проверьте CSS-файл.');
+            const name = file.name.replace(/\.css$/i, '').trim() || 'theme';
+            const themes = loadCustomThemes();
+            themes[name] = css;
+            if (!saveCustomThemes(themes)) return showThemeError('Не удалось сохранить темы. Проверьте свободное место.');
+            currentSettings = { ...currentSettings, 'external-theme': 'custom:' + name, accent: 'default' };
+            selectedTheme = null; // Importing the same file again updates its contents.
+            syncAccentControls(currentSettings);
+            refreshThemeList();
+            applySettings(currentSettings);
+            saveSettings(currentSettings);
         };
         input.click();
     });
@@ -489,7 +570,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (!value.startsWith('custom:')) return;
         const themes = loadCustomThemes();
         delete themes[value.slice(7)];
-        saveCustomThemes(themes);
+        if (!saveCustomThemes(themes)) return showThemeError('Не удалось сохранить темы. Проверьте свободное место.');
         currentSettings = { ...currentSettings, 'external-theme': '' };
         refreshThemeList();
         applySettings(currentSettings);
@@ -511,6 +592,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 ...currentSettings,
                 [key]: readControlValue(e.target)
             };
+            if (key === 'theme') currentSettings['external-theme'] = '';
             // A new theme brings its own accent; the picked accent would hide it.
             if (key === 'external-theme' && currentSettings.accent !== 'default') { currentSettings.accent = 'default'; syncAccentControls(currentSettings); }
             if (key === 'glass-window-transparency') applyGlass(currentSettings);
@@ -533,8 +615,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         const item = (kind, value, label, checked) => `<button type="button" role="menuitemradio" aria-checked="${checked}" data-kind="${kind}" data-value="${escapeText(value)}"><span class="check">${checked ? icon('check') : ''}</span><span class="label">${escapeText(label)}</span></button>`;
         const mode = ['dark', 'light', 'legacy-dark', 'legacy-light'].includes(currentSettings['theme']) ? currentSettings['theme'] : 'dark';
         const picked = currentSettings['external-theme'] || '';
-        const modes = [...document.getElementById('theme').options].map(option => item('mode', option.value, option.textContent, option.value === mode)).join('');
-        const themes = [...externalThemeSelect.options].map(option => item('theme', option.value, option.value ? option.textContent.replace(/\.css$/i, '') : t('Без сторонней темы'), option.value === picked)).join('');
+        const modes = previews.map(({ option }) => item('mode', option.value, option.textContent, !picked && option.value === mode)).join('');
+        const themes = [...externalThemeSelect.options].map(option => item('theme', option.value, option.value ? option.textContent.replace(/\.css$/i, '') : t('Без сторонней темы'), !!picked && option.value === picked)).join('');
         themeMenu.innerHTML = `<div class="theme-menu-title">${t('Режим')}</div>${modes}<div class="theme-menu-title">${t('Сторонние темы')}</div>${themes}<button type="button" class="theme-menu-more" data-kind="more">${t('Добавить или удалить…')}</button>`;
     }
     function closeThemeMenu() { themeMenu.hidden = true; themeButton?.setAttribute('aria-expanded', 'false'); }
@@ -561,11 +643,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
     function openThemeMenu() {
         refreshThemeList();
+        scanThemeFolder();
         renderThemeMenu();
         themeMenu.hidden = false;
         themeButton?.setAttribute('aria-expanded', 'true');
         placeThemeMenu();
-        (themeMenu.querySelector('[aria-checked="true"][data-kind="theme"]') || themeMenu.querySelector('button')).focus({ preventScroll: true });
+        (themeMenu.querySelector('[aria-checked="true"]') || themeMenu.querySelector('button')).focus({ preventScroll: true });
     }
     themeButton?.addEventListener('click', event => { event.stopPropagation(); if (themeMenu.hidden) openThemeMenu(); else closeThemeMenu(); });
     themeMenu.addEventListener('click', event => {
@@ -581,14 +664,14 @@ document.addEventListener('DOMContentLoaded', async () => {
         const select = document.getElementById(kind === 'mode' ? 'theme' : 'external-theme');
         select.value = value;
         select.dispatchEvent(new Event('change', { bubbles: true }));
-        if (kind === 'theme') removeThemeButton.hidden = !String(select.value).startsWith('custom:');
         // On a phone the menu is a bottom sheet: close it after a choice. On desktop it stays open to compare themes.
         if (window.fgsPlatform.touchShell.matches) { closeThemeMenu(); return; }
         renderThemeMenu();
         placeThemeMenu();
         themeMenu.querySelector(`[data-kind="${kind}"][data-value="${CSS.escape(value)}"]`)?.focus({ preventScroll: true });
     });
-    document.addEventListener('click', event => { if (!themeMenu.hidden && !themeMenu.contains(event.target)) closeThemeMenu(); });
+    // Rebuilding the menu detaches the clicked button before the event reaches document.
+    document.addEventListener('click', event => { if (!themeMenu.hidden && !event.composedPath().includes(themeMenu)) closeThemeMenu(); });
     document.addEventListener('keydown', event => { if (event.key === 'Escape' && !themeMenu.hidden) { closeThemeMenu(); themeButton?.focus(); } });
     window.addEventListener('resize', () => { if (!themeMenu.hidden) placeThemeMenu(); });
 
@@ -608,6 +691,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (patch['liquid-glass'] === 'off' && currentSettings['liquid-glass'] !== 'off') {
                 patch = { ...patch, 'glass-last-preset': currentSettings['liquid-glass'] };
             }
+            if ('theme' in patch && !('external-theme' in patch)) patch = { ...patch, 'external-theme': '' };
             currentSettings = { ...currentSettings, ...patch };
             applySettings(currentSettings);
             saveSettings(currentSettings);
@@ -622,7 +706,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
 
     settingsButton.addEventListener('click', () => {
+        scanThemeFolder();
         syncControlsFromSettings(currentSettings);
+        visits.length = 0;
+        visit = -1;
         showSettingsSection(
             document.querySelector('.settings-nav-item.is-active')?.dataset.settingsSection || 'appearance'
         );
@@ -705,6 +792,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     function syncLanguageChrome() {
         const active = document.querySelector('.settings-nav-item.is-active');
         if (active && panelTitle) panelTitle.textContent = active.textContent.trim();
+        document.getElementById('language').value = window.FgsI18n.language;
+        customOption.textContent = t('Из файла');
+        if (!window.electron?.getThemesList) themeInfo.querySelector('.setting-desc').textContent = t('Выберите CSS-файл с темой.');
         for (const { caption, option } of previews) caption.textContent = option.textContent;
         themeMenu.setAttribute('aria-label', t('Тема оформления'));
         refreshThemeList();
@@ -712,6 +802,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
     window.addEventListener('fgs-language', syncLanguageChrome);
     syncLanguageChrome();
+    scanThemeFolder();
     const bootLanguage = window.electron && window.electron.bootConfig && window.electron.bootConfig.language;
     if (bootLanguage !== currentSettings.language) saveSettings(currentSettings);
 });

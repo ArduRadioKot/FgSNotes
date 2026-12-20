@@ -205,15 +205,25 @@ function mathDecorations(state) {
             const open = line.text.indexOf('$$');
             const rest = line.text.slice(open + 2);
             let last = line, tex;
-            if (rest.includes('$$')) tex = rest.slice(0, rest.indexOf('$$'));
-            else {
+            if (rest.includes('$$')) {
+                const end = rest.indexOf('$$');
+                if (rest.slice(end + 2).trim()) continue;
+                tex = rest.slice(0, end);
+            } else {
                 const parts = [rest];
+                let closed = false;
                 while (last.number < doc.lines) {
                     last = doc.line(last.number + 1);
                     const end = last.text.indexOf('$$');
-                    if (end >= 0) { parts.push(last.text.slice(0, end)); break; }
+                    if (end >= 0) {
+                        closed = !last.text.slice(end + 2).trim();
+                        parts.push(last.text.slice(0, end));
+                        break;
+                    }
                     parts.push(last.text);
                 }
+                // An unfinished formula must not replace the rest of the note.
+                if (!closed) continue;
                 tex = parts.join('\n');
             }
             tex = tex.trim();
@@ -384,11 +394,16 @@ function chromeExt() {
 
 function attach(textarea, host) {
     const nativeValue = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value');
+    const selection = (start, end, direction) => direction === 'backward'
+        ? { anchor: end, head: start } : { anchor: start, head: end };
     let silent = false;
     const extensions = [
         history(),
         drawSelection(),
         EditorView.lineWrapping,
+        // The toolbar floats over the document, so CSS scroll-padding alone
+        // doesn't protect the caret when CodeMirror scrolls it into view.
+        EditorView.scrollMargins.of(() => ({ bottom: 80 })),
         markdown({ base: markdownLanguage, extensions: [GFM] }),
         liveDecorations,
         findField,
@@ -413,10 +428,11 @@ function attach(textarea, host) {
             keyup: () => { textarea.dispatchEvent(new Event('keyup')); }
         })
     ];
-    const create = doc => EditorState.create({ doc, extensions });
-    const view = new EditorView({ state: create(textarea.value), parent: host });
-    const select = (anchor, head) => view.dispatch({
-        selection: { anchor: Math.min(anchor, view.state.doc.length), head: Math.min(head, view.state.doc.length) },
+    const create = (doc, selection) => EditorState.create({ doc, selection, extensions });
+    const initial = selection(textarea.selectionStart, textarea.selectionEnd, textarea.selectionDirection);
+    const view = new EditorView({ state: create(textarea.value, initial), parent: host });
+    const select = (start, end, direction) => view.dispatch({
+        selection: selection(Math.min(start, end, view.state.doc.length), Math.min(end, view.state.doc.length), direction),
         scrollIntoView: true
     });
     const setFind = ranges => {
@@ -441,7 +457,8 @@ function attach(textarea, host) {
     });
     define('selectionStart', { get: () => view.state.selection.main.from });
     define('selectionEnd', { get: () => view.state.selection.main.to });
-    define('setSelectionRange', { value: (start, end) => select(start, end) });
+    define('selectionDirection', { get: () => view.state.selection.main.anchor > view.state.selection.main.head ? 'backward' : 'forward' });
+    define('setSelectionRange', { value: select });
     define('setRangeText', { value: (text, start, end, mode) => {
         const from = start === undefined ? view.state.selection.main.from : start, to = end === undefined ? view.state.selection.main.to : end;
         view.dispatch({ changes: { from, to, insert: text } });
@@ -460,8 +477,11 @@ function attach(textarea, host) {
         destroy() {
             window.removeEventListener('fgs-language', onLanguage);
             const doc = view.state.doc.toString();
-            for (const key of ['value', 'selectionStart', 'selectionEnd', 'setSelectionRange', 'setRangeText', 'focus', 'blur', 'scrollTop']) delete textarea[key];
-            nativeValue.set.call(textarea, doc);
+            const { from, to } = view.state.selection.main;
+            const direction = textarea.selectionDirection;
+            for (const key of ['value', 'selectionStart', 'selectionEnd', 'selectionDirection', 'setSelectionRange', 'setRangeText', 'focus', 'blur', 'scrollTop']) delete textarea[key];
+            if (textarea.value !== doc) nativeValue.set.call(textarea, doc);
+            textarea.setSelectionRange(from, to, direction);
             view.destroy();
         }
     };

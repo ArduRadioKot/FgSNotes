@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-    <meta name="theme-color" content="#101312" />
+    <meta name="theme-color" content="#111312" />
     <title>FgSNotes - Markdown-редактор</title>
     <link rel="stylesheet" href="styles/base.css" />
     <link rel="stylesheet" href="styles/settings.css" />
@@ -68,7 +68,7 @@
             title="Чат (Ctrl / ⌘ J)"
             aria-label="Чат"
             aria-expanded="false"
-            data-icon="sparkles"
+            data-icon="assistant"
           ></button>
           <div class="sidebar-plugin-buttons" role="group" aria-label="Плагины" hidden></div>
         </div>
@@ -100,14 +100,13 @@
       </aside>
       <div class="editor-container">
         <div class="document-bar">
-          <div class="tab-bar" aria-label="Открытые документы">
-            <button
-              class="new-tab-button icon-button"
-              title="Новый документ (Ctrl / ⌘ N)"
-              aria-label="Новая вкладка"
-              data-icon="plus"
-            ></button>
-          </div>
+          <div class="tab-bar" aria-label="Открытые документы"></div>
+          <button
+            class="new-tab-button icon-button"
+            title="Новый документ (Ctrl / ⌘ N)"
+            aria-label="Новая вкладка"
+            data-icon="plus"
+          ></button>
           <div class="view-switch" role="group" aria-label="Режим отображения">
             <button
               data-view="editor"
@@ -401,6 +400,10 @@
         </nav>
         <div class="settings-main">
           <div class="settings-main-header">
+            <div class="settings-history">
+              <button type="button" id="settings-back" data-icon="chevron" aria-label="Назад" disabled></button>
+              <button type="button" id="settings-forward" data-icon="chevron" aria-label="Вперёд" disabled></button>
+            </div>
             <h2 id="settings-panel-title" data-i18n-skip>Внешний вид</h2>
             <button
               class="close-modal icon-button"
@@ -414,6 +417,7 @@
               data-settings-panel="appearance"
               role="tabpanel"
             >
+              <h3 class="settings-heading">Цвета</h3>
               <div class="settings-group">
                 <div class="setting-item theme-item">
                   <div class="setting-info">
@@ -461,6 +465,7 @@
                   </div>
                 </div>
               </div>
+              <h3 class="settings-heading desktop-only">Эффекты</h3>
               <div class="settings-group desktop-only">
                 <div class="setting-item glass-summary">
                   <div class="setting-info">
@@ -531,6 +536,7 @@
                   </div>
                 </div>
               </div>
+              <h3 class="settings-heading">Язык и текст</h3>
               <div class="settings-group">
                 <div class="setting-item">
                   <div class="setting-info">
@@ -591,42 +597,48 @@
               role="tabpanel"
               hidden
             >
-              <div class="setting-item">
-                <div class="setting-info">
-                  <label class="setting-name" for="tab-size">Размер табуляции</label>
-                  <div class="setting-desc">Ширина отступа при нажатии Tab</div>
+              <h3 class="settings-heading">Ввод текста</h3>
+              <div class="settings-group">
+                <div class="setting-item">
+                  <div class="setting-info">
+                    <label class="setting-name" for="tab-size">Размер табуляции</label>
+                    <div class="setting-desc">Ширина отступа при нажатии Tab</div>
+                  </div>
+                  <div class="setting-control">
+                    <select id="tab-size">
+                      <option value="2">2 пробела</option>
+                      <option value="4" selected>4 пробела</option>
+                      <option value="8">8 пробелов</option>
+                    </select>
+                  </div>
                 </div>
-                <div class="setting-control">
-                  <select id="tab-size">
-                    <option value="2">2 пробела</option>
-                    <option value="4" selected>4 пробела</option>
-                    <option value="8">8 пробелов</option>
-                  </select>
+                <div class="setting-item">
+                  <div class="setting-info">
+                    <label class="setting-name" for="word-wrap">Перенос слов</label>
+                    <div class="setting-desc">Переносить длинные строки в редакторе</div>
+                  </div>
+                  <div class="setting-control">
+                    <label class="setting-toggle">
+                      <input type="checkbox" id="word-wrap" checked />
+                      <span class="setting-toggle-track" aria-hidden="true"></span>
+                    </label>
+                  </div>
                 </div>
               </div>
-              <div class="setting-item">
-                <div class="setting-info">
-                  <label class="setting-name" for="word-wrap">Перенос слов</label>
-                  <div class="setting-desc">Переносить длинные строки в редакторе</div>
-                </div>
-                <div class="setting-control">
-                  <label class="setting-toggle">
-                    <input type="checkbox" id="word-wrap" checked />
-                    <span class="setting-toggle-track" aria-hidden="true"></span>
-                  </label>
-                </div>
-              </div>
-              <div class="setting-item">
-                <div class="setting-info">
-                  <label class="setting-name" for="live-preview">Живое оформление</label>
-                  <div class="setting-desc">Заголовки, списки и выделение видны сразу. «Авто»: на телефоне и в режиме «Живой»; «Выключено» убирает режим «Живой»</div>
-                </div>
-                <div class="setting-control">
-                  <select id="live-preview">
-                    <option value="auto" selected>Авто</option>
-                    <option value="on">Включено</option>
-                    <option value="off">Выключено</option>
-                  </select>
+              <h3 class="settings-heading">Markdown</h3>
+              <div class="settings-group">
+                <div class="setting-item">
+                  <div class="setting-info">
+                    <label class="setting-name" for="live-preview">Живое оформление</label>
+                    <div class="setting-desc">При выборе «Авто» текст оформляется сразу на телефоне и в режиме «Живой». Выберите «Выключено», чтобы скрыть этот режим.</div>
+                  </div>
+                  <div class="setting-control">
+                    <select id="live-preview">
+                      <option value="auto" selected>Авто</option>
+                      <option value="on">Включено</option>
+                      <option value="off">Выключено</option>
+                    </select>
+                  </div>
                 </div>
               </div>
               <p class="settings-note">
@@ -641,29 +653,32 @@
               role="tabpanel"
               hidden
             >
-              <div class="setting-item">
-                <div class="setting-info">
-                  <label class="setting-name" for="preview-theme">Тема предпросмотра</label>
-                  <div class="setting-desc">Оформление панели предпросмотра Markdown</div>
+              <h3 class="settings-heading">Содержимое предпросмотра</h3>
+              <div class="settings-group">
+                <div class="setting-item">
+                  <div class="setting-info">
+                    <label class="setting-name" for="preview-theme">Тема предпросмотра</label>
+                    <div class="setting-desc">Оформление панели предпросмотра Markdown</div>
+                  </div>
+                  <div class="setting-control">
+                    <select id="preview-theme">
+                      <option value="default" selected>По умолчанию</option>
+                      <option value="github">GitHub</option>
+                      <option value="dark">Тёмная</option>
+                    </select>
+                  </div>
                 </div>
-                <div class="setting-control">
-                  <select id="preview-theme">
-                    <option value="default" selected>По умолчанию</option>
-                    <option value="github">GitHub</option>
-                    <option value="dark">Тёмная</option>
-                  </select>
-                </div>
-              </div>
-              <div class="setting-item">
-                <div class="setting-info">
-                  <label class="setting-name" for="math-support">Поддержка формул</label>
-                  <div class="setting-desc">Формулы LaTeX в предпросмотре: $E=mc^2$ в строке и $$…$$ отдельным блоком</div>
-                </div>
-                <div class="setting-control">
-                  <label class="setting-toggle">
-                    <input type="checkbox" id="math-support" checked />
-                    <span class="setting-toggle-track" aria-hidden="true"></span>
-                  </label>
+                <div class="setting-item">
+                  <div class="setting-info">
+                    <label class="setting-name" for="math-support">Поддержка формул</label>
+                    <div class="setting-desc">Формулы LaTeX в предпросмотре: $E=mc^2$ в строке и $$…$$ отдельным блоком</div>
+                  </div>
+                  <div class="setting-control">
+                    <label class="setting-toggle">
+                      <input type="checkbox" id="math-support" checked />
+                      <span class="setting-toggle-track" aria-hidden="true"></span>
+                    </label>
+                  </div>
                 </div>
               </div>
             </section>
@@ -674,41 +689,46 @@
               role="tabpanel"
               hidden
             >
-              <div id="plugin-manager" class="plugin-manager"></div>
-              <div class="setting-item">
-                <div class="setting-info">
-                  <label class="setting-name" for="table-of-contents">Оглавление</label>
-                  <div class="setting-desc">Показывать оглавление по заголовкам документа</div>
-                </div>
-                <div class="setting-control">
-                  <label class="setting-toggle">
-                    <input type="checkbox" id="table-of-contents" checked />
-                    <span class="setting-toggle-track" aria-hidden="true"></span>
-                  </label>
-                </div>
+              <div class="settings-group">
+                <div id="plugin-manager" class="plugin-manager"></div>
               </div>
-              <div class="setting-item">
-                <div class="setting-info">
-                  <label class="setting-name" for="todo-list">Список задач</label>
-                  <div class="setting-desc">Интерактивные чекбоксы для задач в Markdown</div>
+              <h3 class="settings-heading">Встроенные возможности</h3>
+              <div class="settings-group">
+                <div class="setting-item">
+                  <div class="setting-info">
+                    <label class="setting-name" for="table-of-contents">Оглавление</label>
+                    <div class="setting-desc">Показывать оглавление по заголовкам документа</div>
+                  </div>
+                  <div class="setting-control">
+                    <label class="setting-toggle">
+                      <input type="checkbox" id="table-of-contents" checked />
+                      <span class="setting-toggle-track" aria-hidden="true"></span>
+                    </label>
+                  </div>
                 </div>
-                <div class="setting-control">
-                  <label class="setting-toggle">
-                    <input type="checkbox" id="todo-list" checked />
-                    <span class="setting-toggle-track" aria-hidden="true"></span>
-                  </label>
+                <div class="setting-item">
+                  <div class="setting-info">
+                    <label class="setting-name" for="todo-list">Список задач</label>
+                    <div class="setting-desc">Интерактивные чекбоксы для задач в Markdown</div>
+                  </div>
+                  <div class="setting-control">
+                    <label class="setting-toggle">
+                      <input type="checkbox" id="todo-list" checked />
+                      <span class="setting-toggle-track" aria-hidden="true"></span>
+                    </label>
+                  </div>
                 </div>
-              </div>
-              <div class="setting-item">
-                <div class="setting-info">
-                  <label class="setting-name" for="code-highlight">Подсветка кода</label>
-                  <div class="setting-desc">Подсветка синтаксиса в редакторе и блоках кода</div>
-                </div>
-                <div class="setting-control">
-                  <label class="setting-toggle">
-                    <input type="checkbox" id="code-highlight" checked />
-                    <span class="setting-toggle-track" aria-hidden="true"></span>
-                  </label>
+                <div class="setting-item">
+                  <div class="setting-info">
+                    <label class="setting-name" for="code-highlight">Подсветка кода</label>
+                    <div class="setting-desc">Подсветка синтаксиса в редакторе и блоках кода</div>
+                  </div>
+                  <div class="setting-control">
+                    <label class="setting-toggle">
+                      <input type="checkbox" id="code-highlight" checked />
+                      <span class="setting-toggle-track" aria-hidden="true"></span>
+                    </label>
+                  </div>
                 </div>
               </div>
             </section>
@@ -716,6 +736,7 @@
             <section class="settings-panel" data-settings-panel="shortcuts" role="tabpanel" hidden></section>
 
             <section class="settings-panel" data-settings-panel="ai" role="tabpanel" hidden>
+              <h3 class="settings-heading">Поведение чата</h3>
               <div class="settings-group">
                 <div class="setting-item">
                   <div class="setting-info">
@@ -742,6 +763,7 @@
                   </div>
                 </div>
               </div>
+              <h3 class="settings-heading">Сервер и модель</h3>
               <div class="settings-group">
                 <div class="setting-item">
                   <div class="setting-info">
@@ -828,122 +850,134 @@
             </section>
 
             <section class="settings-panel" data-settings-panel="sync" role="tabpanel" hidden>
-              <div class="setting-item">
-                <div class="setting-info">
-                  <label class="setting-name" for="sync-enabled">Синхронизация по сети</label>
-                  <div class="setting-desc">Открытые заметки сами обновляются на ваших устройствах в одной сети Wi-Fi. Всё, что передаётся, зашифровано кодом синхронизации</div>
+              <h3 class="settings-heading">Подключение</h3>
+              <div class="settings-group">
+                <div class="setting-item">
+                  <div class="setting-info">
+                    <label class="setting-name" for="sync-enabled">Синхронизация по сети</label>
+                    <div class="setting-desc">Открытые заметки сами обновляются на ваших устройствах в одной сети Wi-Fi. Всё, что передаётся, зашифровано кодом синхронизации</div>
+                  </div>
+                  <div class="setting-control">
+                    <label class="setting-toggle">
+                      <input type="checkbox" id="sync-enabled" />
+                      <span class="setting-toggle-track" aria-hidden="true"></span>
+                    </label>
+                  </div>
                 </div>
-                <div class="setting-control">
-                  <label class="setting-toggle">
-                    <input type="checkbox" id="sync-enabled" />
-                    <span class="setting-toggle-track" aria-hidden="true"></span>
-                  </label>
-                </div>
-              </div>
-              <div class="setting-item">
-                <div class="setting-info">
-                  <label class="setting-name" for="sync-code">Код синхронизации</label>
-                  <div class="setting-desc">Впишите один и тот же код на всех устройствах. Не показывайте его другим: с кодом можно читать ваши заметки</div>
-                </div>
-                <div class="setting-control theme-control">
-                  <input type="text" id="sync-code" class="setting-text" spellcheck="false" autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX-XXXX" />
-                  <button class="button-secondary" id="sync-copy" type="button">Копировать</button>
-                  <button class="button-secondary" id="sync-new-code" type="button">Новый код</button>
-                </div>
-              </div>
-              <div class="setting-item" id="sync-row-address">
-                <div class="setting-info">
-                  <span class="setting-name">Адрес этого компьютера</span>
-                  <div class="setting-desc">Впишите его на телефоне в поле «Адрес компьютера»</div>
-                </div>
-                <div class="setting-control">
-                  <span class="sync-address" id="sync-address" data-i18n-skip></span>
+                <div class="setting-item">
+                  <div class="setting-info">
+                    <label class="setting-name" for="sync-code">Код синхронизации</label>
+                    <div class="setting-desc">Впишите один и тот же код на всех устройствах. Не показывайте его другим: с кодом можно читать ваши заметки</div>
+                  </div>
+                  <div class="setting-control theme-control">
+                    <input type="text" id="sync-code" class="setting-text" spellcheck="false" autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX-XXXX" />
+                    <button class="button-secondary" id="sync-copy" type="button">Копировать</button>
+                    <button class="button-secondary" id="sync-new-code" type="button">Новый код</button>
+                  </div>
                 </div>
               </div>
-              <div class="setting-item" id="sync-row-qr" hidden>
-                <div class="setting-info">
-                  <span class="setting-name">Подключить телефон</span>
-                  <div class="setting-desc">Наведите камеру телефона на QR-код: адрес и код синхронизации впишутся сами. В коде есть ключ к заметкам, не показывайте его другим</div>
+              <h3 class="settings-heading">Устройства</h3>
+              <div class="settings-group">
+                <div class="setting-item" id="sync-row-address">
+                  <div class="setting-info">
+                    <span class="setting-name">Адрес этого компьютера</span>
+                    <div class="setting-desc">Впишите его на телефоне в поле «Адрес компьютера»</div>
+                  </div>
+                  <div class="setting-control">
+                    <span class="sync-address" id="sync-address" data-i18n-skip></span>
+                  </div>
                 </div>
-                <div class="setting-control">
-                  <button class="button-secondary" id="sync-qr-toggle" type="button" data-i18n-skip></button>
+                <div class="setting-item" id="sync-row-qr" hidden>
+                  <div class="setting-info">
+                    <span class="setting-name">Подключить телефон</span>
+                    <div class="setting-desc">Наведите камеру телефона на QR-код: адрес и код синхронизации впишутся сами. В коде есть ключ к заметкам, не показывайте его другим</div>
+                  </div>
+                  <div class="setting-control">
+                    <button class="button-secondary" id="sync-qr-toggle" type="button" data-i18n-skip></button>
+                  </div>
                 </div>
-              </div>
-              <figure class="sync-qr" id="sync-qr-box" hidden>
-                <div id="sync-qr" data-i18n-skip></div>
-                <figcaption id="sync-qr-caption" data-i18n-skip></figcaption>
-              </figure>
-              <div class="setting-item">
-                <div class="setting-info">
-                  <label class="setting-name" for="sync-peer">Адрес компьютера</label>
-                  <div class="setting-desc" id="sync-peer-desc"></div>
+                <figure class="sync-qr" id="sync-qr-box" hidden>
+                  <div id="sync-qr" data-i18n-skip></div>
+                  <figcaption id="sync-qr-caption" data-i18n-skip></figcaption>
+                </figure>
+                <div class="setting-item">
+                  <div class="setting-info">
+                    <label class="setting-name" for="sync-peer">Адрес компьютера</label>
+                    <div class="setting-desc" id="sync-peer-desc"></div>
+                  </div>
+                  <div class="setting-control">
+                    <input type="text" id="sync-peer" class="setting-text" spellcheck="false" autocomplete="off" inputmode="url" placeholder="192.168.1.20" />
+                  </div>
                 </div>
-                <div class="setting-control">
-                  <input type="text" id="sync-peer" class="setting-text" spellcheck="false" autocomplete="off" inputmode="url" placeholder="192.168.1.20" />
-                </div>
-              </div>
-              <div class="setting-item">
-                <div class="setting-info">
-                  <span class="setting-name">Состояние</span>
-                  <div class="setting-desc" id="sync-status" role="status" data-i18n-skip></div>
-                </div>
-                <div class="setting-control">
-                  <button class="button-secondary" id="sync-now" type="button">Синхронизировать</button>
+                <div class="setting-item">
+                  <div class="setting-info">
+                    <span class="setting-name">Состояние</span>
+                    <div class="setting-desc" id="sync-status" role="status" data-i18n-skip></div>
+                  </div>
+                  <div class="setting-control">
+                    <button class="button-secondary" id="sync-now" type="button">Синхронизировать</button>
+                  </div>
                 </div>
               </div>
               <p class="settings-note">Синхронизируются открытые вкладки с заметками. Если одну заметку изменили на двух устройствах до встречи, обе версии сохранятся: вторая откроется отдельной вкладкой с пометкой «конфликт».</p>
             </section>
             <section class="settings-panel" data-settings-panel="mcp" role="tabpanel" hidden>
-              <div class="setting-item">
-                <div class="setting-info">
-                  <label class="setting-name" for="mcp-enabled">Доступ для внешних ИИ</label>
-                  <div class="setting-desc">Claude, ChatGPT, Cursor и другие приложения с поддержкой MCP смогут находить и читать открытые заметки</div>
+              <h3 class="settings-heading">Доступ к заметкам</h3>
+              <div class="settings-group">
+                <div class="setting-item">
+                  <div class="setting-info">
+                    <label class="setting-name" for="mcp-enabled">Доступ для внешних ИИ</label>
+                    <div class="setting-desc">Claude, ChatGPT, Cursor и другие приложения с поддержкой MCP смогут находить и читать открытые заметки</div>
+                  </div>
+                  <div class="setting-control">
+                    <label class="setting-toggle">
+                      <input type="checkbox" id="mcp-enabled" />
+                      <span class="setting-toggle-track" aria-hidden="true"></span>
+                    </label>
+                  </div>
                 </div>
-                <div class="setting-control">
-                  <label class="setting-toggle">
-                    <input type="checkbox" id="mcp-enabled" />
-                    <span class="setting-toggle-track" aria-hidden="true"></span>
-                  </label>
-                </div>
-              </div>
-              <div class="setting-item">
-                <div class="setting-info">
-                  <label class="setting-name" for="mcp-write">Разрешить менять заметки</label>
-                  <div class="setting-desc">ИИ сможет создавать заметки, дописывать и переписывать их. В заметку может попасть чужой текст с командами для ИИ, поэтому включайте только при необходимости</div>
-                </div>
-                <div class="setting-control">
-                  <label class="setting-toggle">
-                    <input type="checkbox" id="mcp-write" />
-                    <span class="setting-toggle-track" aria-hidden="true"></span>
-                  </label>
-                </div>
-              </div>
-              <div class="setting-item">
-                <div class="setting-info">
-                  <span class="setting-name">Состояние</span>
-                  <div class="setting-desc" id="mcp-status" role="status" data-i18n-skip></div>
-                </div>
-                <div class="setting-control">
-                  <button class="button-secondary" id="mcp-new-key" type="button">Новый ключ</button>
+                <div class="setting-item">
+                  <div class="setting-info">
+                    <label class="setting-name" for="mcp-write">Разрешить менять заметки</label>
+                    <div class="setting-desc">ИИ сможет создавать заметки, дописывать и переписывать их. В заметку может попасть чужой текст с командами для ИИ, поэтому включайте только при необходимости</div>
+                  </div>
+                  <div class="setting-control">
+                    <label class="setting-toggle">
+                      <input type="checkbox" id="mcp-write" />
+                      <span class="setting-toggle-track" aria-hidden="true"></span>
+                    </label>
+                  </div>
                 </div>
               </div>
-              <div class="setting-item" id="mcp-row-connect" hidden>
-                <div class="setting-info">
-                  <label class="setting-name" for="mcp-client">Подключить</label>
-                  <div class="setting-desc" id="mcp-hint" data-i18n-skip></div>
+              <h3 class="settings-heading">Подключение</h3>
+              <div class="settings-group">
+                <div class="setting-item">
+                  <div class="setting-info">
+                    <span class="setting-name">Состояние</span>
+                    <div class="setting-desc" id="mcp-status" role="status" data-i18n-skip></div>
+                  </div>
+                  <div class="setting-control">
+                    <button class="button-secondary" id="mcp-new-key" type="button">Новый ключ</button>
+                  </div>
                 </div>
-                <div class="setting-control theme-control">
-                  <select id="mcp-client">
-                    <option value="claude-code">Claude Code</option>
-                    <option value="claude-desktop">Claude Desktop</option>
-                    <option value="chatgpt">ChatGPT</option>
-                    <option value="codex">Codex</option>
-                    <option value="cursor">Cursor</option>
-                  </select>
-                  <button class="button-secondary" id="mcp-copy" type="button">Копировать</button>
+                <div class="setting-item" id="mcp-row-connect" hidden>
+                  <div class="setting-info">
+                    <label class="setting-name" for="mcp-client">Подключить</label>
+                    <div class="setting-desc" id="mcp-hint" data-i18n-skip></div>
+                  </div>
+                  <div class="setting-control theme-control">
+                    <select id="mcp-client">
+                      <option value="claude-code">Claude Code</option>
+                      <option value="claude-desktop">Claude Desktop</option>
+                      <option value="chatgpt">ChatGPT</option>
+                      <option value="codex">Codex</option>
+                      <option value="cursor">Cursor</option>
+                    </select>
+                    <button class="button-secondary" id="mcp-copy" type="button">Копировать</button>
+                  </div>
                 </div>
+                <pre class="mcp-snippet" id="mcp-snippet" data-i18n-skip hidden></pre>
               </div>
-              <pre class="mcp-snippet" id="mcp-snippet" data-i18n-skip hidden></pre>
               <p class="settings-note">В тексте подключения есть ключ: с ним можно читать ваши заметки, поэтому не показывайте его другим. Кнопка «Новый ключ» отключит всех, кто уже подключён.</p>
             </section>
             <section class="settings-panel" data-settings-panel="about" role="tabpanel" hidden>
@@ -992,6 +1026,7 @@
     <script src="sync.js"></script>
     <script src="mcp.js"></script>
     <script src="obsidian-host.js"></script>
+    <script src="plugin-catalog.js"></script>
     <script src="plugins.js"></script>
     <script src="notes.js"></script>
     <script src="mobile.js"></script>

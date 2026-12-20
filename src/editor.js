@@ -257,7 +257,6 @@ document.addEventListener('DOMContentLoaded', () => {
         if (previewFrame) { cancelAnimationFrame(previewFrame); previewFrame = 0; }
         if (paintTimer) { clearTimeout(paintTimer); paintTimer = 0; }
         if (paintFrame) { cancelAnimationFrame(paintFrame); paintFrame = 0; }
-        previewStale = false;
         renderPreviewNow();
         renderHighlight();
         updateStats();
@@ -272,6 +271,8 @@ document.addEventListener('DOMContentLoaded', () => {
         // Typing inside a notebook cell already updated the note; rebuilding would throw away the cell being edited.
         const linked = workspace.dataset.view === 'split';
         const showPreview = previewVisible();
+        // A hidden pane still contains the previous render, possibly from another tab.
+        previewStale = !showPreview;
         if (linked) scrollLock = true;
         try {
             const keepCells = window.FgsNotebook && window.FgsNotebook.takeSkip();
@@ -307,7 +308,6 @@ document.addEventListener('DOMContentLoaded', () => {
             if (previewFrame) cancelAnimationFrame(previewFrame);
             previewFrame = requestAnimationFrame(() => {
                 previewFrame = 0;
-                previewStale = false;
                 renderPreviewNow();
             });
         }, 120);
@@ -350,30 +350,58 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     // Where the reader was in each note. Kept off the saved document, so sync does not carry a scroll position.
     const places = new Map();
+    const readingPane = () => workspace.dataset.view === 'preview' ? preview : activeEditor();
+    function scrollPosition() {
+        const pane = readingPane();
+        return {
+            view: workspace.dataset.view, live: pane !== editor && pane !== preview,
+            top: pane.scrollTop, left: pane.scrollLeft, fraction: scrollFraction(pane)
+        };
+    }
+    let scrollRestore = 0;
+    function restoreScroll(place) {
+        const pane = readingPane();
+        const version = ++scrollRestore;
+        const sameLayout = place && place.view === workspace.dataset.view && place.live === (pane !== editor && pane !== preview);
+        const apply = () => {
+            if (version !== scrollRestore || pane !== readingPane()) return;
+            // Text reflows when switching renderers or splitting the window.
+            pane.scrollTop = sameLayout ? place.top : (place?.fraction || 0) * (pane.scrollHeight - pane.clientHeight);
+            pane.scrollLeft = sameLayout ? place.left : 0;
+            if (pane === editor) syncMirror();
+            if (workspace.dataset.view === 'split') copyScroll(pane, preview);
+        };
+        apply();
+        // CodeMirror measures wrapped lines and reveals its selection on the next frame.
+        requestAnimationFrame(() => requestAnimationFrame(apply));
+    }
     function rememberPlace() {
         const doc = documents[activeDocumentIndex];
         if (!doc || isView(doc)) return;
-        const pane = activeEditor();
-        places.set(doc.id, { start: editor.selectionStart, end: editor.selectionEnd, top: pane.scrollTop, left: pane.scrollLeft });
+        places.set(doc.id, {
+            start: editor.selectionStart, end: editor.selectionEnd, direction: editor.selectionDirection,
+            ...scrollPosition()
+        });
     }
     function restorePlace(doc) {
         const place = places.get(doc.id);
         const length = editor.value.length;
         const start = place ? Math.min(place.start, length) : 0;
         const end = place ? Math.min(Math.max(place.end, start), length) : 0;
-        editor.setSelectionRange(start, end);
-        const top = place ? place.top : 0;
-        const left = place ? place.left : 0;
-        const apply = () => {
-            const pane = activeEditor();
-            pane.scrollTop = top;
-            pane.scrollLeft = left;
-            if (pane === editor) syncMirror();
-        };
-        apply();
-        // The caret's own scroll-into-view runs after this turn and would pull a long note upward.
-        requestAnimationFrame(() => requestAnimationFrame(apply));
+        editor.setSelectionRange(start, end, place?.direction);
+        updatePreview();
+        restoreScroll(place);
     }
+    let livePosition;
+    window.addEventListener('fgs-live-will-change', () => {
+        livePosition = workspace.dataset.view === 'preview' ? null : scrollPosition();
+    });
+    window.addEventListener('fgs-live-change', () => {
+        renderHighlight();
+        updateCursor();
+        if (livePosition) restoreScroll(livePosition);
+        livePosition = null;
+    });
     function saveCurrentDocument() {
         rememberPlace();
         const doc = documents[activeDocumentIndex];
@@ -384,6 +412,7 @@ document.addEventListener('DOMContentLoaded', () => {
         // A plugin tab fills its own group. The text editor stays with whichever group shows a note.
         viewHost.hidden = true;
         if (isView(shown)) {
+            ++scrollRestore;
             workspace.dataset.pluginView = '';
             if (shown.element) shown.element.hidden = false;
             shown.element.dispatchEvent(new CustomEvent('plugin-view-show'));
@@ -394,7 +423,6 @@ document.addEventListener('DOMContentLoaded', () => {
         lastNoteId = shown.id;
         editor.value = documents[index].content;
         restorePlace(shown);
-        updatePreview();
         document.title = `${documents[index].title} - FgSNotes`;
     }
     function addNewTab() {
@@ -411,7 +439,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const tabGlass = document.createElement('span');
     tabGlass.className = 'tab-glass';
     tabGlass.setAttribute('aria-hidden', 'true');
-    // A cap on a card stays flat along the bottom, including the first and last tab.
     // Only a tab that sits across the gap between two cards becomes a capsule.
     function fitTabShape() {
         const active = tabBar.querySelector('.tab-item.active');
@@ -430,18 +457,12 @@ document.addEventListener('DOMContentLoaded', () => {
         const columns = shown('.editor-column, .preview-column');
         const cards = (columns.length >= 2 ? columns : shown('.pane-leaf').length >= 2 ? shown('.pane-leaf') : columns)
             .map(el => el.getBoundingClientRect()).sort((a, b) => a.left - b.left);
-        const items = [...tabBar.querySelectorAll('.tab-item')];
-        const edge = items.length < 2 || active === items[0] || active === items[items.length - 1];
-        let overCenter = false;
-        if (!edge) {
-            for (let i = 0; i < cards.length - 1; i++) {
-                const a = cards[i], b = cards[i + 1];
-                const share = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
-                if (share < Math.min(a.height, b.height) * 0.5) continue;
-                const overlap = Math.min(tab.right, b.left) - Math.max(tab.left, a.right);
-                if (overlap > 1) overCenter = true;
-            }
-        }
+        const overCenter = cards.some((a, i) => {
+            const b = cards[i + 1];
+            if (!b) return false;
+            const share = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+            return share >= Math.min(a.height, b.height) * .5 && Math.min(tab.right, b.left) - Math.max(tab.left, a.right) > 1;
+        });
         const shape = overCenter ? 'capsule' : 'cap';
         if (tabGlass.dataset.shape === shape) return;
         tabGlass.dataset.shape = shape;
@@ -520,7 +541,13 @@ document.addEventListener('DOMContentLoaded', () => {
         title.dataset.i18nSkip = '';
         title.textContent = doc.title;
         select.append(title);
-        select.addEventListener('click', () => { if (ignoreTabClick) { ignoreTabClick = false; return; } switchTab(index); });
+        select.addEventListener('click', event => {
+            if (ignoreTabClick) { ignoreTabClick = false; return; }
+            switchTab(index);
+            if (event.detail && !isView(doc) && workspace.dataset.view !== 'preview' && !window.fgsPlatform.touchShell.matches) {
+                editor.focus({ preventScroll: true });
+            }
+        });
         select.addEventListener('keydown', event => {
             if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
             event.preventDefault();
@@ -552,8 +579,9 @@ document.addEventListener('DOMContentLoaded', () => {
     // Keep the tab strip where it was; only nudge when the active tab sits outside the visible range.
     // replaceChildren resets scrollLeft, and scrollIntoView would jump the whole page/bar from that reset.
     function ensureTabVisible(bar, tab) {
-        const left = tab.offsetLeft;
-        const right = left + tab.offsetWidth;
+        const inset = Math.min(9, Math.max(0, (bar.clientWidth - tab.offsetWidth) / 2));
+        const left = tab.offsetLeft - inset;
+        const right = tab.offsetLeft + tab.offsetWidth + inset;
         const viewLeft = bar.scrollLeft;
         const viewRight = viewLeft + bar.clientWidth;
         if (left < viewLeft) bar.scrollLeft = Math.max(0, left);
@@ -561,6 +589,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     function fillTabs(bar, group) {
         const primary = bar === tabBar;
+        bar.onwheel = scrollTabs;
         const keep = tabScroll.has(group.id) ? tabScroll.get(group.id) : 0;
         pendingScroll.push({ bar, keep });
         if (primary) bar.replaceChildren(tabGlass);
@@ -569,12 +598,18 @@ document.addEventListener('DOMContentLoaded', () => {
             const doc = documents.find(item => item.id === id);
             if (doc) bar.append(buildTab(doc, group));
         });
-        if (primary) bar.append(newTabButton);
-        else {
+        if (!primary) {
             const plus = newTabButton.cloneNode(true);
             plus.addEventListener('click', () => { activePane = group.id; addNewTab(); });
-            bar.append(plus);
+            bar.after(plus);
         }
+    }
+    function scrollTabs(event) {
+        const bar = event.currentTarget;
+        if (event.ctrlKey || event.shiftKey || event.deltaX || !event.deltaY || bar.scrollWidth <= bar.clientWidth) return;
+        const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? bar.clientWidth : 1;
+        bar.scrollLeft += event.deltaY * unit;
+        event.preventDefault();
     }
     // paint() builds the strip before it is in the document, where scrollLeft cannot be set. Apply it once the strip is attached.
     const pendingScroll = [];
@@ -732,6 +767,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if ((view === 'split' || view === 'live') && document.documentElement.dataset.mobile !== undefined) view = 'editor';
         // "Off" in the settings removes the live mode altogether.
         if (view === 'live' && document.documentElement.dataset.livePreview === 'off') view = 'editor';
+        const position = restored && workspace.dataset.view !== view ? scrollPosition() : null;
         const from = viewLens.current();
         workspace.dataset.view = view;
         document.querySelectorAll('.view-switch button').forEach(button => button.setAttribute('aria-pressed', button.dataset.view === view));
@@ -741,9 +777,13 @@ document.addEventListener('DOMContentLoaded', () => {
         localStorage.setItem('editorView', view);
         // Preview was skipped while hidden; rebuild when the pane becomes visible again.
         if (previewVisible() && previewStale) updatePreview();
-        else if (workspace.dataset.view === 'split') syncSplitScroll(activeEditor(), preview);
+        if (position) restoreScroll(position);
+        else if (view === 'split') syncSplitScroll(activeEditor(), preview);
     }
-    document.querySelectorAll('.view-switch button').forEach(button => button.addEventListener('click', () => setView(button.dataset.view)));
+    document.querySelectorAll('.view-switch button').forEach(button => button.addEventListener('click', () => {
+        setView(button.dataset.view);
+        if (workspace.dataset.view !== 'preview' && !window.fgsPlatform.touchShell.matches) editor.focus({ preventScroll: true });
+    }));
     document.querySelectorAll('[data-format]').forEach(button => {
         button.addEventListener('mousedown', event => event.preventDefault());
         button.addEventListener('click', () => applyFormat(button.dataset.format));
@@ -752,6 +792,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // wraps. Scroll the end padding into view only when typing at the very end.
     let revealFrame = 0;
     editor.addEventListener('input', event => {
+        ++scrollRestore;
         schedulePreview();
         if (event.isTrusted && !revealFrame && !window.fgsPlatform.touchShell.matches) {
             revealFrame = requestAnimationFrame(() => {

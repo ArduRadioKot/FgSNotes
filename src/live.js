@@ -35,7 +35,6 @@
         host.style.lineHeight = textarea.style.lineHeight;
     };
     function enable() {
-        if (!window.FgsLiveEditor) { loadBundle().then(sync, () => {}); return; }
         host = document.createElement('div');
         host.className = 'live-host';
         surface.prepend(host);
@@ -44,7 +43,6 @@
         styleWatcher.observe(textarea, { attributes: true, attributeFilter: ['style'] });
         live = window.FgsLiveEditor.attach(textarea, host);
         root.dataset.live = '';
-        window.dispatchEvent(new CustomEvent('fgs-live-change'));
     }
     function disable() {
         styleWatcher.disconnect();
@@ -52,13 +50,18 @@
         host.remove();
         live = host = null;
         delete root.dataset.live;
-        textarea.dispatchEvent(new Event('input', { bubbles: true }));   // redraw the highlight overlay
-        window.dispatchEvent(new CustomEvent('fgs-live-change'));
     }
     function sync() {
         if (root.dataset.livePreview === 'off' && workspace.dataset.view === 'live') document.querySelector('.view-switch button[data-view="editor"]').click();
-        if (wanted() && !live) enable();
-        else if (!wanted() && live) disable();
+        const next = wanted();
+        if (next === !!live) return;
+        if (next && !window.FgsLiveEditor) { loadBundle().then(sync, () => {}); return; }
+        const focused = live ? live.view.hasFocus : document.activeElement === textarea;
+        window.dispatchEvent(new CustomEvent('fgs-live-will-change'));
+        if (next) enable();
+        else disable();
+        if (focused && workspace.dataset.view !== 'preview') textarea.focus({ preventScroll: true });
+        window.dispatchEvent(new CustomEvent('fgs-live-change'));
     }
     new MutationObserver(sync).observe(root, { attributes: true, attributeFilter: ['data-live-preview'] });
     new MutationObserver(sync).observe(workspace, { attributes: true, attributeFilter: ['data-view'] });

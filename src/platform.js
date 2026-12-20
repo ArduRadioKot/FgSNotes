@@ -42,7 +42,7 @@
         if (!bar) return;
         const light = String(root.dataset.theme).endsWith('light');
         bar.setStyle({ style: light ? 'LIGHT' : 'DARK' }).catch(() => {});
-        if (name === 'android') bar.setBackgroundColor({ color: getComputedStyle(root).getPropertyValue('--window-bg').trim() || (light ? '#ecefed' : '#101312') }).catch(() => {});
+        if (name === 'android') bar.setBackgroundColor({ color: getComputedStyle(root).getPropertyValue('--window-bg').trim() || (light ? '#edefee' : '#111312') }).catch(() => {});
     }
 
     if (native) {

@@ -56,6 +56,40 @@
 .plugin-empty .setting-desc { margin: 0; }
 .tool-button.plugin-tool .icon { width: 16px; height: 16px; }
 
+/* Obsidian community plugins. Only the list scrolls, so the search stays in reach. */
+.plugin-catalog[open] {
+    display: flex; flex-direction: column; gap: 12px;
+    width: min(558px, calc(100% - 24px)); height: min(560px, calc(100dvh - 48px));
+    padding: 16px 18px; border: 0; border-radius: var(--radius-xl);
+    color: var(--text-color); background: var(--card-bg); box-shadow: var(--shadow-float);
+}
+.plugin-catalog::backdrop { background: var(--overlay); }
+.plugin-catalog header, .catalog-feedback { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+.plugin-catalog h2 { margin: 0; font-size: 16px; line-height: 1.25; letter-spacing: -.015em; }
+.plugin-catalog header button { background: var(--fill); border-radius: 50%; }
+.plugin-catalog label { display: flex; gap: 8px; align-items: center; padding-inline: 10px; background: var(--fill); color: var(--text-muted); border-radius: var(--radius-md); }
+.plugin-catalog label:focus-within { outline: 2px solid var(--accent-color); }
+.plugin-catalog input { padding: 0; border: none; background: transparent; outline: none; color: var(--text-color); font: inherit; width: 100%; min-width: 0; height: 34px; }
+.plugin-catalog input::placeholder { color: var(--text-muted); }
+.catalog-feedback, .plugin-catalog footer, .catalog-entry small, .catalog-entry p { color: var(--text-muted); line-height: 1.4; font-size: 12.5px; }
+.catalog-feedback:has([role="status"]:empty), .catalog-feedback button[hidden] { display: none; }
+.catalog-results { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.catalog-entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; padding: 12px 2px; overflow-wrap: anywhere; }
+.catalog-entry + .catalog-entry { border-top: 1px solid var(--separator); }
+.catalog-entry strong { font-size: 14px; font-weight: 600; }
+.catalog-entry small { grid-column: 1; }
+.catalog-entry p { grid-column: 1 / -1; margin: 4px 0 0; color: var(--text-color); }
+.catalog-entry button { grid-area: 1 / 2 / 3; align-self: center; min-height: 28px; padding: 4px 12px; }
+.catalog-entry button:disabled { opacity: 1; color: var(--text-muted); background: transparent; }
+.catalog-more { display: block; margin: 6px auto; }
+.plugin-catalog footer { padding-block-start: 10px; border-top: 1px solid var(--separator); }
+@media (max-width: 600px), (pointer: coarse) {
+    .plugin-catalog[open] { padding: 14px; height: min(620px, calc(100dvh - 36px - env(safe-area-inset-top) - env(safe-area-inset-bottom))); }
+    .plugin-catalog input { height: 42px; font-size: 16px; }
+    .plugin-catalog button { min-height: 40px; }
+    .plugin-catalog header button { width: 40px; }
+}
+
 /* Plugin buttons on the left rail; what does not fit goes into the "…" menu */
 .sidebar-plugin-buttons { display: flex; flex-direction: column; align-items: center; gap: inherit; }
 .sidebar-plugin-buttons[hidden] { display: none; }

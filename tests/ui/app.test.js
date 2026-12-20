@@ -162,6 +162,33 @@ test('settings open, switch section and close with Escape', async () => {
     await context.close();
 });
 
+test('settings history restores the section, scroll and forward branch', async t => {
+    const { context, page, errors } = await open({ viewport: { width: 900, height: 560 }, reducedMotion: 'reduce' });
+    t.after(() => context.close());
+    await page.click('#settings-button');
+    const back = page.locator('#settings-back');
+    const forward = page.locator('#settings-forward');
+    const title = page.locator('#settings-panel-title');
+    const body = page.locator('#settings-modal .settings-main-body');
+    assert.ok(await back.isDisabled() && await forward.isDisabled());
+    await body.evaluate(el => { el.scrollTop = 90; });
+    await page.click('[data-settings-section="editor"]');
+    await page.click('[data-settings-section="preview"]');
+    await back.click();
+    assert.equal(await title.textContent(), 'Редактор');
+    await back.click();
+    assert.equal(await title.textContent(), 'Внешний вид');
+    assert.equal(await body.evaluate(el => el.scrollTop), 90);
+    await forward.click();
+    assert.equal(await title.textContent(), 'Редактор');
+    await page.click('[data-settings-section="sync"]');
+    assert.ok(await forward.isDisabled());
+    await page.keyboard.press('Escape');
+    await page.click('#settings-button');
+    assert.ok(await back.isDisabled() && await forward.isDisabled());
+    assert.deepEqual(errors, []);
+});
+
 test('phone: the drawer follows an edge swipe and the title swipes between notes', async () => {
     const { context, page, errors } = await open(phone);
     await page.evaluate(() => { window.FgsActions.createDocument('Вторая.md', 'текст'); document.querySelector('.tab-item .tab-select').click(); });
@@ -206,6 +233,7 @@ test('phone: settings open as a list of sections, a section opens its page and B
     assert.equal(await where(), 'list');
     assert.equal(await page.isVisible('.settings-main'), false);
     await page.tap('.settings-nav-item[data-settings-section="editor"]');
+    assert.equal(await page.isVisible('.settings-history'), false);
     assert.equal(await where(), 'detail');
     assert.equal(await page.textContent('#settings-panel-title'), 'Редактор');
     assert.equal(await page.isVisible('.settings-nav'), false);
@@ -253,6 +281,107 @@ test('NotebookLM tab starts empty, then takes a file and a chosen note', async (
     assert.equal(await boards(), 1);
     assert.deepEqual(errors, []);
     await context.close();
+});
+
+test('NotebookLM sends source questions and generated notes to the selected provider and can return to Ollama', async t => {
+    const { context, page, errors } = await open({ reducedMotion: 'reduce' });
+    t.after(() => context.close());
+    // Simulate the desktop bridge. No credentials, real models or network requests.
+    await page.addInitScript(() => {
+        let chunk;
+        window.calls = [];
+        window.electron = {
+            loadConfig: async () => ({ 'ai-model': 'local', 'ai-url-custom': 'https://models.example/v1' }),
+            saveConfig() {}, onSyncRequest() {}, syncStop() {},
+            aiKeyStatus: async () => ({ keys: { openai: true } }),
+            aiModels: async ({ provider }) => ({ ok: true, models: provider === 'ollama' ? ['local'] : ['first', provider + '-test'] }),
+            onAiChunk(fn) { chunk = fn; return () => { chunk = null; }; },
+            async aiChat({ id, provider, model, url, messages }) {
+                window.calls.push({ provider, model, url, prompt: messages.at(-1).content });
+                chunk({ id, delta: 'TITLE: Результат\n\nОтвет от ' + model + ' [1]' });
+                return { ok: true };
+            }
+        };
+    });
+    await reopen(page);
+    await page.fill('#markdown-editor', 'Источник для проверки провайдера');
+    await page.click('#lm-button');
+    const board = page.locator('.lm-board');
+    await board.locator('[data-lm="notes"]').click();
+    await board.locator('.lm-picker input').first().check();
+    await board.locator('[data-lm="confirm"]').click();
+    const question = board.locator('[data-lm="ask"]');
+    await question.fill('Что в источнике?');
+    const menu = page.locator('.lm-model-menu');
+    const provider = menu.locator('select[data-model-provider]');
+    const options = field => field.locator('option').evaluateAll(items => items.map(item => item.value));
+    const select = async (id, model) => {
+        await board.locator('[data-lm="model"]').click();
+        await provider.selectOption(id);
+        assert.deepEqual(await options(provider), await options(page.locator('#ai-provider')));
+        await menu.locator('.model-option', { hasText: model }).click();
+        assert.ok((await board.locator('.ai-model-name').textContent()).includes(model));
+    };
+    await select('openai', 'openai-test');
+    assert.match(await board.locator('.lm-privacy').textContent(), /OpenAI/);
+    assert.equal(await question.inputValue(), 'Что в источнике?');
+    await question.press('Enter');
+    await board.locator('.ai-scroll').getByText(/Ответ от openai-test/).waitFor();
+    await select('custom', 'custom-test');
+    await board.locator('[data-lm="go"]').click();
+    await page.waitForSelector('#markdown-editor');
+    assert.match(await page.inputValue('#markdown-editor'), /Ответ от custom-test/);
+    await page.locator('.tab-select', { hasText: 'Подборка' }).click();
+    await select('ollama', 'local');
+    await question.fill('Уточни');
+    await question.press('Enter');
+    await board.locator('.ai-scroll').getByText(/Ответ от local/).waitFor();
+    const calls = await page.evaluate(() => window.calls);
+    assert.deepEqual(calls.map(({ provider, model }) => [provider, model]), [
+        ['openai', 'openai-test'], ['custom', 'custom-test'], ['ollama', 'local']
+    ]);
+    assert.equal(calls[1].url, 'https://models.example/v1');
+    assert.equal(calls[2].url, 'http://localhost:11434');
+    for (const call of calls) assert.match(call.prompt, /Источник для проверки провайдера/);
+    // A provider switch while Ollama is loading must not redirect local sources to the cloud.
+    const pending = await page.evaluate(async () => {
+        let finish;
+        window.electron.aiModels = () => new Promise(resolve => { finish = resolve; });
+        const reply = window.FgsAi.complete({ system: 'Ответь', user: 'Локальный источник' }).catch(() => null);
+        window.FgsSettings.update({ 'ai-provider': 'openai' });
+        finish({ ok: true, models: ['other-local'] });
+        await reply;
+        return { count: window.calls.length, saved: window.FgsSettings.get()['ai-model-openai'] };
+    });
+    assert.deepEqual(pending, { count: 3, saved: 'openai-test' });
+    assert.deepEqual(errors, []);
+});
+
+test('phone NotebookLM opens settings for the selected provider and keeps the question on return', async t => {
+    const { context, page, errors } = await open({ ...phone, reducedMotion: 'reduce' });
+    t.after(() => context.close());
+    await page.evaluate(() => {
+        window.FgsAiWeb.aiKeyStatus = async () => ({ keys: { groq: true } });
+        window.FgsAiWeb.aiModels = async ({ provider }) => ({ ok: true, models: [provider + '-test'] });
+        document.querySelector('#lm-button').click();
+    });
+    await page.tap('[data-lm-pane="chat"]');
+    await page.fill('[data-lm="ask"]', 'Черновик вопроса');
+    await page.tap('[data-lm="model"]');
+    const menu = page.locator('.lm-model-menu');
+    assert.equal(await menu.locator('[data-model-provider] option[value="ollama"]').count(), 0);
+    await menu.locator('[data-model-provider]').selectOption('groq');
+    await menu.locator('.model-option', { hasText: 'groq-test' }).tap();
+    await page.tap('[data-lm="model"]');
+    await menu.locator('[data-model-settings]').tap();
+    await page.waitForSelector('#ai-provider');
+    await page.waitForFunction(() => document.getElementById('ai-model-field').value === 'groq-test');
+    assert.equal(await page.inputValue('#ai-provider'), 'groq');
+    await page.tap('.m-set-back');
+    await page.tap('.m-set-close');
+    assert.equal(await page.inputValue('[data-lm="ask"]'), 'Черновик вопроса');
+    assert.ok(await page.isVisible('[data-lm="ask"]'));
+    assert.deepEqual(errors, []);
 });
 
 test('another window opens, and a third one after it', async () => {
@@ -332,6 +461,115 @@ test('a short preview does not scroll the last line being typed behind the tools
     assert.deepEqual(errors, []);
 });
 
+test('live view keeps the selection and reading position across modes, notes and the calendar', async t => {
+    const { context, page, errors } = await open({ reducedMotion: 'reduce' });
+    t.after(() => context.close());
+    const view = name => page.click('.view-switch button[data-view="' + name + '"]');
+    const editor = page.locator('#markdown-editor');
+    const note = Array.from({ length: 150 }, (_, i) => 'Строка ' + i).join('\n\n');
+    const start = note.indexOf('Строка 90');
+    await view('editor');
+    await editor.fill(note);
+    await editor.evaluate((input, start) => {
+        input.setSelectionRange(start, start + 6, 'backward');
+        input.scrollTop = (input.scrollHeight - input.clientHeight) * 0.6;
+    }, start);
+    const check = async selector => {
+        await page.waitForSelector(selector);
+        await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done)))));
+        const state = await page.evaluate(selector => {
+            const pane = document.querySelector(selector);
+            const input = document.getElementById('markdown-editor');
+            return {
+                fraction: pane.scrollTop / (pane.scrollHeight - pane.clientHeight),
+                selection: [input.selectionStart, input.selectionEnd, input.selectionDirection]
+            };
+        }, selector);
+        assert.deepEqual(state.selection, [start, start + 6, 'backward']);
+        assert.ok(Math.abs(state.fraction - 0.6) < 0.07, selector + ' ' + JSON.stringify(state));
+    };
+    const live = '.live-host .cm-scroller';
+    await view('live');
+    await check(live);
+    // Masking this ancestor produces a black rectangle in desktop Electron.
+    assert.equal(await page.locator('.editor-surface').evaluate(el => getComputedStyle(el).maskImage), 'none');
+    await page.click('.new-tab-button');
+    await page.keyboard.insertText('Вторая заметка');
+    await page.locator('.tab-select').first().click();
+    await check(live);
+    assert.ok(await page.locator('.cm-content').evaluate(el => el === document.activeElement));
+    await page.click('.plugin-tool[data-plugin="calendar.js"]');
+    await page.locator('.tab-select').first().click();
+    await check(live);
+    await view('preview');
+    await check('#preview');
+    await view('live');
+    await check(live);
+    await view('editor');
+    await check('#markdown-editor');
+    assert.equal(await editor.inputValue(), note);
+    await view('live');
+    await reopen(page);
+    await page.locator('.live-host .cm-content').waitFor();
+    assert.equal(await editor.inputValue(), note);
+    assert.equal(await page.locator('.editor-surface').evaluate(el => getComputedStyle(el).maskImage), 'none');
+    assert.deepEqual(errors, []);
+});
+
+test('live edits survive rapid switches and preview always shows the current note', async t => {
+    const { context, page, errors } = await open({ reducedMotion: 'reduce' });
+    t.after(() => context.close());
+    const view = name => page.click('.view-switch button[data-view="' + name + '"]');
+    await view('live');
+    await page.waitForSelector('.live-host .cm-content');
+    await page.click('.new-tab-button');
+    await page.keyboard.insertText('# Первый вариант');
+    // Let the debounced preview update run while the pane is hidden.
+    await page.waitForTimeout(250);
+    await view('preview');
+    assert.equal(await page.locator('#preview h1').textContent(), 'Первый вариант');
+    await view('live');
+    await page.click('.new-tab-button');
+    await page.keyboard.insertText('# Вторая заметка');
+    await page.evaluate(() => {
+        const tabs = () => document.querySelectorAll('.tab-select');
+        tabs()[1].click();
+        tabs()[2].click();
+        tabs()[1].click();
+        window.FgsActions.view('split');
+    });
+    assert.equal(await page.locator('#preview h1').textContent(), 'Первый вариант');
+    await page.evaluate(() => { document.documentElement.dataset.livePreview = 'on'; });
+    await page.waitForSelector('.live-host .cm-content');
+    await view('live');
+    await page.locator('.tab-select').nth(2).click();
+    await view('preview');
+    assert.equal(await page.locator('#preview h1').textContent(), 'Вторая заметка');
+    assert.deepEqual(errors, []);
+});
+
+test('live view leaves unfinished formulas editable and keeps new lines above the toolbar', async t => {
+    const { context, page, errors } = await open({ reducedMotion: 'reduce' });
+    t.after(() => context.close());
+    const editor = page.locator('#markdown-editor');
+    await editor.fill('Заметка\n\n$$\nx + 1\n\nВидимый конец');
+    await editor.evaluate(input => input.setSelectionRange(0, 0));
+    await page.click('.view-switch button[data-view="live"]');
+    const content = page.locator('.live-host .cm-content');
+    await content.waitFor();
+    assert.match(await content.innerText(), /Видимый конец/);
+    await editor.evaluate(input => {
+        input.focus();
+        input.setSelectionRange(input.value.length, input.value.length);
+    });
+    await page.keyboard.insertText('\nстрока'.repeat(60) + '\nФинал');
+    await page.waitForFunction(() => {
+        const last = document.querySelector('.cm-line:last-child');
+        return last?.textContent === 'Финал' && last.getBoundingClientRect().bottom < document.querySelector('.tool-lens').getBoundingClientRect().top;
+    });
+    assert.deepEqual(errors, []);
+});
+
 test('switching tabs keeps the place in the note and the tab strip', async () => {
     const { context, page, errors } = await open();
     const tab = page.locator('.tab-glass.is-on');
@@ -370,6 +608,14 @@ test('switching tabs keeps the place in the note and the tab strip', async () =>
     });
     assert.ok(strip.visible > 0, JSON.stringify(strip));
     assert.ok(Math.abs(strip.after - strip.kept) < 2, JSON.stringify(strip));
+    const bar = page.locator('.pane-leaf.is-active .tab-bar');
+    const plus = page.locator('.pane-leaf.is-active .new-tab-button');
+    assert.ok((await plus.boundingBox()).x >= (await bar.boundingBox()).x + (await bar.boundingBox()).width - 1);
+    await bar.hover();
+    await page.mouse.wheel(0, -180);
+    await page.waitForFunction(left => document.querySelector('.tab-bar').scrollLeft < left, strip.after);
+    await plus.click();
+    assert.equal(await page.locator('.tab-item.active .tab-title').textContent(), 'Документ 15');
     assert.deepEqual(errors, []);
     await context.close();
 });
@@ -378,14 +624,14 @@ test('FrogeeSoft is the default dark and light theme, the previous palettes stay
     const { context, page, errors } = await open();
     const token = name => page.evaluate(prop => getComputedStyle(document.documentElement).getPropertyValue(prop).trim().toLowerCase(), name);
     assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark');
-    assert.equal(await token('--window-bg'), '#101312');
-    assert.equal(await token('--card-bg'), '#1b1f1e');
+    assert.equal(await token('--window-bg'), '#111312');
+    assert.equal(await token('--card-bg'), '#1c1e1e');
     assert.equal(await token('--accent-color'), '#21aabe');
     assert.equal(await token('--text-color'), '#f3f4f6');
     // The theme list lives in a closed settings panel, so the choice is applied without waiting for it to be shown.
     const choose = value => page.selectOption('#theme', value, { force: true });
     await choose('light');
-    assert.equal(await token('--window-bg'), '#ecefed');
+    assert.equal(await token('--window-bg'), '#edefee');
     assert.equal(await token('--accent-color'), '#127587');
     assert.equal(await token('--text-color'), '#1c1d22');
     await choose('legacy-dark');
@@ -513,6 +759,37 @@ test('the toolbar glint follows the pointer while both scrollports extend behind
             };
             return peak(fraction) > peak(1 - fraction) + 35;
         }, part, { timeout: 5000 });
+    }
+    // Holding one button must not illuminate the rest of the sidebar.
+    const surface = page.locator('.sidebar-main-buttons > .glass-surface');
+    const midTone = () => surface.evaluate(canvas => {
+        const ctx = canvas.getContext('2d');
+        const [red, , , alpha] = ctx.getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data;
+        return red * alpha / 255;
+    });
+    const button = await page.locator('.sidebar-main-buttons .sidebar-button').first().boundingBox();
+    await page.mouse.move(button.x + button.width / 2, button.y + button.height / 2);
+    await page.waitForTimeout(250);
+    const resting = await midTone();
+    await page.mouse.down();
+    await page.waitForTimeout(180);
+    assert.ok(Math.abs((await midTone()) - resting) < 10);
+    await page.mouse.move(0, 0);
+    await page.mouse.up();
+    // Both pieces of glass move to the new pane when tabs are rebuilt. Check
+    // the rendered pixels as well as CSS, which can change under a stale canvas.
+    await page.evaluate(() => {
+        window.FgsActions.newDocument();
+        window.FgsActions.previousTab();
+    });
+    for (const theme of ['light', 'dark']) {
+        await page.evaluate(theme => window.FgsSettings.update({ theme }), theme);
+        await page.waitForFunction(light => ['.tool-lens', '.view-glass'].every(selector => {
+            const canvas = document.querySelector(selector + ' > .glass-surface');
+            if (!canvas) return false;
+            const [red, , , alpha] = canvas.getContext('2d').getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data;
+            return alpha > 0 && (light ? red > 160 : red < 120);
+        }), theme === 'light', { timeout: 5000 });
     }
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.waitForSelector('.glass-surface', { state: 'detached' });
@@ -695,5 +972,308 @@ test('phone drawing: the dock yields to the palette and cancelling close keeps t
     await board.locator('[data-action="insert"]').tap();
     await page.waitForSelector('.sidebar-toolbar');
     assert.match(await page.inputValue('#markdown-editor'), /!\[exildraw\]/);
+    assert.deepEqual(errors, []);
+});
+
+test('chat: first open in a drawing, then move the same draft between plugins and a note', async t => {
+    const { context, page, errors } = await open();
+    t.after(() => context.close());
+    // Enable the composer without configuring an account or sending anything.
+    await page.evaluate(() => {
+        window.FgsAiWeb.aiKeyStatus = async () => ({ keys: { openai: true } });
+        document.querySelector('#markdown-editor').setSelectionRange(0, 5);
+    });
+    const input = page.locator('#ai-panel .ai-form textarea');
+    await page.click('.plugin-tool[data-plugin="exildraw.js"]');
+    await page.click('#ai-button');
+    assert.ok(await input.isVisible());
+    await page.keyboard.type('draft text');
+    assert.equal(await input.inputValue(), 'draft text');
+    await page.keyboard.press('Escape');
+    assert.ok(await page.isVisible('.exd-back'));
+    assert.equal(await page.getAttribute('#ai-button', 'aria-expanded'), 'false');
+    await page.click('#ai-button');
+    await page.click('.plugin-tool[data-plugin="calendar.js"]');
+    assert.ok(await input.isVisible());
+    assert.equal(await page.isVisible('#ai-panel [data-attach]'), false);
+    await page.click('#lm-button');
+    assert.ok(await page.isVisible('.lm-board'));
+    assert.equal(await input.inputValue(), 'draft text');
+    assert.equal(await page.inputValue('.lm-board [data-lm="ask"]'), '');
+    await page.locator('.tab-item .tab-select').first().click();
+    assert.ok(await page.isVisible('#ai-panel .ai-chip-ctx'));
+    assert.equal(await input.inputValue(), 'draft text');
+    await page.click('#ai-panel [data-head="close"]');
+    assert.equal(await page.isVisible('.chat-divider'), false);
+    assert.deepEqual(errors, []);
+});
+
+test('chat: shortcut opens the unconfigured assistant and restores focus after switching tabs', async t => {
+    const { context, page, errors } = await open({ viewport: { width: 840, height: 800 } });
+    t.after(() => context.close());
+    const shortcut = await page.evaluate(() => /Mac/i.test(navigator.platform) ? 'Meta+j' : 'Control+j');
+    await page.click('#markdown-editor');
+    await page.keyboard.press(shortcut);
+    await page.waitForSelector('#ai-panel [data-setup]:focus');
+    const note = page.locator('.editor-stage > .pane-body');
+    assert.ok(await note.evaluate(el => el.scrollWidth <= el.clientWidth));
+    const editor = await note.locator('.editor-column').boundingBox();
+    const preview = await note.locator('.preview-column').boundingBox();
+    assert.ok(editor.y + editor.height <= preview.y);
+    await page.click('.plugin-tool[data-plugin="calendar.js"]');
+    assert.ok(await page.isVisible('#ai-panel'));
+    await page.keyboard.press(shortcut);
+    assert.ok(await page.isVisible('#ai-panel [data-setup]:focus'));
+    await page.keyboard.press(shortcut);
+    assert.equal(await page.isVisible('#ai-panel'), false);
+    assert.equal(await page.getAttribute('#ai-button', 'aria-expanded'), 'false');
+    await page.locator('.tab-item .tab-select').first().click();
+    await page.click('#ai-button');
+    await page.waitForSelector('#ai-panel [data-setup]:focus');
+    await page.click('#ai-panel [data-head="history"]');
+    assert.ok(await page.isVisible('#ai-panel .ai-history'));
+    assert.equal(await page.isVisible('#ai-panel .ai-offline'), false);
+    await page.click('#ai-panel [data-head="history"]');
+    assert.ok(await page.isVisible('#ai-panel .ai-offline'));
+    assert.equal(await page.isVisible('#ai-panel .ai-composer'), false);
+    await page.keyboard.press('Escape');
+    assert.ok(await page.isVisible('#markdown-editor:focus'));
+    assert.deepEqual(errors, []);
+});
+
+test('assistant and NotebookLM share the model picker without losing typing or sending a message', async t => {
+    const { context, page, errors } = await open({ viewport: { width: 1540, height: 800 } });
+    t.after(() => context.close());
+    await page.evaluate(() => {
+        window.FgsAiWeb.aiKeyStatus = async () => ({ keys: { openai: true } });
+        window.FgsAiWeb.aiModels = async () => ({ ok: true, models: ['alpha', 'beta'] });
+    });
+    await page.click('#lm-button');
+    await page.click('#ai-button');
+    await page.locator('#ai-panel textarea').fill('черновик');
+    await page.click('#ai-panel .ai-model');
+    await page.waitForSelector('.lm-model-menu [role=option]:focus');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    assert.match(await page.textContent('.lm-board .ai-model-name'), /beta/);
+    assert.equal(await page.inputValue('#ai-panel textarea'), 'черновик');
+    await page.click('.lm-board .ai-model');
+    await page.waitForSelector('.lm-model-menu [aria-selected=true]');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.isVisible('.lm-model-menu'), false);
+    assert.ok(await page.isVisible('.lm-board'));
+    assert.ok(await page.isVisible('#ai-panel'));
+    assert.deepEqual(errors, []);
+});
+
+test('calendar: a selected day survives view changes, filtering and editing', async t => {
+    const { context, page, errors } = await open();
+    t.after(() => context.close());
+    await page.click('.plugin-tool[data-plugin="calendar.js"]');
+    const calendar = page.locator('.cal');
+    const cell = calendar.locator('.cal-cell:not(.out):not(.today)').nth(8);
+    const date = await cell.getAttribute('data-cell');
+    await cell.click();
+    assert.equal(await calendar.locator('.cal-cell.sel').getAttribute('data-cell'), date);
+    // Check before saving, since saving an event also moves the calendar cursor.
+    await calendar.locator('[data-calview="day"]').click();
+    assert.equal(await calendar.locator('.cal-day').getAttribute('data-slot'), date);
+    await calendar.locator('[data-calview="month"]').click();
+
+    await calendar.locator('.cal-bar [data-a="new"]').click();
+    const sheet = calendar.locator('.cal-sheet');
+    assert.equal(await sheet.locator('#cs-date').inputValue(), date);
+    await sheet.locator('input.title').fill('Встреча с командой');
+    await sheet.locator('#cs-all').check();
+    await sheet.locator('[data-s="save"]').click();
+    const event = calendar.locator(`.cal-cell[data-cell="${date}"] [data-open]`).filter({ hasText: 'Встреча с командой' });
+    assert.ok(await event.isVisible());
+    const id = await event.getAttribute('data-open');
+    const filter = calendar.locator('.cal-check[data-cal="my"]');
+    await filter.click();
+    assert.equal(await event.isVisible(), false);
+    await filter.click();
+    assert.ok(await event.isVisible());
+
+    await calendar.locator('[data-calview="day"]').click();
+    assert.equal(await calendar.locator('.cal-day').getAttribute('data-slot'), date);
+    const saved = calendar.locator(`.cal-view [data-open="${id}"]`);
+    await saved.click();
+    assert.ok(await sheet.locator('#cs-all').isChecked());
+    await sheet.locator('input.title').fill('Обсуждение проекта');
+    await sheet.locator('[data-s="save"]').click();
+    assert.match(await saved.innerText(), /Обсуждение проекта/);
+    assert.deepEqual(errors, []);
+});
+
+test('phone calendar: toolbar and event sheet fit and a saved event appears in the agenda', async t => {
+    const { context, page, errors } = await open(phone);
+    t.after(() => context.close());
+    await page.locator('.plugin-tool[data-plugin="calendar.js"]').evaluate(button => button.click());
+    const calendar = page.locator('.cal');
+    const bar = calendar.locator('.cal-bar');
+    const fits = el => {
+        const box = el.getBoundingClientRect();
+        return box.width > 0 && box.left >= 0 && box.right <= innerWidth + 1 && el.scrollWidth <= el.clientWidth + 1;
+    };
+    assert.ok(await calendar.evaluate(fits));
+    for (const selector of ['[data-a="new"]', '[data-calview="month"]', '[data-calview="week"]', '[data-calview="day"]']) {
+        assert.ok(await bar.locator(selector).evaluate(fits), selector);
+    }
+    const cell = calendar.locator('.cal-cell:not(.out):not(.today)').nth(8);
+    const date = await cell.getAttribute('data-cell');
+    await cell.tap();
+    await bar.locator('[data-a="new"]').tap();
+    const sheet = calendar.locator('.cal-sheet');
+    assert.ok(await sheet.evaluate(fits));
+    assert.equal(await sheet.locator('#cs-date').inputValue(), date);
+    await sheet.locator('input.title').fill('Прогулка');
+    await sheet.locator('[data-s="save"]').tap();
+    const saved = calendar.locator('.cal-agenda [data-open]').filter({ hasText: 'Прогулка' });
+    await saved.tap();
+    assert.equal(await sheet.locator('input.title').inputValue(), 'Прогулка');
+    assert.equal(await sheet.locator('#cs-date').inputValue(), date);
+    assert.ok(await sheet.evaluate(fits));
+    await sheet.locator('[data-s="cancel"]').tap();
+    assert.deepEqual(errors, []);
+});
+
+test('NotebookLM keeps the active section, selected sources and question when the pane narrows', async t => {
+    const { context, page, errors } = await open();
+    t.after(() => context.close());
+    await page.click('#lm-button');
+    const board = page.locator('.lm-board');
+    await board.locator('[data-lm="notes"]').click();
+    await board.locator('.lm-picker input').first().check();
+    await board.locator('[data-lm="confirm"]').click();
+    const question = board.locator('[data-lm="ask"]');
+    await question.fill('Какие выводы можно сделать?');
+    await board.locator('[data-kind="study"]').click();
+    const panes = board.locator('.lm-col:visible');
+    assert.equal(await panes.count(), 3);
+    await page.click('#ai-button');
+    await page.waitForSelector('.lm-tabs');
+    assert.equal(await panes.count(), 1);
+    assert.ok(await board.locator('.lm-source').isVisible());
+    await board.locator('[data-lm-pane="chat"]').click();
+    assert.equal(await question.inputValue(), 'Какие выводы можно сделать?');
+    await board.locator('[data-lm-pane="studio"]').click();
+    assert.equal(await board.locator('[aria-checked=true]').getAttribute('data-kind'), 'study');
+    await page.click('#ai-button');
+    await page.waitForSelector('.lm-tabs', { state: 'hidden' });
+    assert.equal(await panes.count(), 3);
+    assert.deepEqual(errors, []);
+});
+
+test('phone NotebookLM switches between sources, chat and studio without covering the composer', async t => {
+    const { context, page, errors } = await open(phone);
+    t.after(() => context.close());
+    await page.locator('#lm-button').evaluate(button => button.click());
+    const board = page.locator('.lm-board');
+    await board.locator('[data-lm="web"]').tap();
+    assert.ok(await board.locator('[data-lm="url"]').isVisible());
+    await board.locator('[data-lm="url-cancel"]').tap();
+    for (const [pane, action] of [['chat', 'ask'], ['studio', 'go'], ['sources', 'files']]) {
+        await board.locator(`[data-lm-pane="${pane}"]`).tap();
+        assert.equal(await board.locator('.lm-col:visible').count(), 1);
+        await board.locator(`[data-lm="${action}"]`).click({ trial: true, timeout: 3000 });
+        assert.ok(await board.locator('.lm-col:visible').evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    }
+    assert.deepEqual(errors, []);
+});
+
+test('custom CSS themes apply to glass and the editor, survive reload and yield to built-in themes', async t => {
+    const { context, page, errors } = await open({ reducedMotion: 'reduce' });
+    t.after(() => context.close());
+    const theme = page.locator('#external-theme');
+    const token = name => page.evaluate(name => getComputedStyle(document.documentElement).getPropertyValue(name).trim(), name);
+    const previews = () => page.locator('.theme-choices svg').evaluateAll(items => items.map(el => getComputedStyle(el).getPropertyValue('--window-bg')));
+    const background = () => page.locator('.editor-column').evaluate(el => getComputedStyle(el).backgroundColor);
+    await page.click('#settings-button');
+    const original = await previews();
+    const chooser = page.waitForEvent('filechooser');
+    await page.click('#add-theme');
+    // This light theme from the catalog defines --card-bg, but no separate --editor-bg.
+    await (await chooser).setFiles(path.join(ROOT, '../website/themes/paper.css'));
+    await page.waitForSelector('#remove-theme');
+    assert.equal(await theme.inputValue(), 'custom:paper');
+    assert.equal(await page.getAttribute('html', 'data-theme'), 'light');
+    assert.equal(await token('--lg-tint'), '#e5dcc8');
+    assert.equal(await token('--accent-color'), '#a0522d');
+    assert.deepEqual(await previews(), original);
+    await page.click('#glass-enabled');
+    assert.equal(await background(), 'rgb(251, 247, 239)');
+    await reopen(page);
+    assert.equal(await theme.inputValue(), 'custom:paper');
+    assert.equal(await background(), 'rgb(251, 247, 239)');
+
+    await page.click('#theme-button');
+    await page.click('.theme-menu [data-kind="mode"][data-value="dark"]');
+    assert.equal(await theme.inputValue(), '');
+    assert.equal(await background(), 'rgb(28, 30, 30)');
+    await page.keyboard.press('Escape');
+    await page.click('#settings-button');
+    await theme.selectOption('custom:paper');
+    assert.equal(await background(), 'rgb(251, 247, 239)');
+    await page.click('#remove-theme');
+    await reopen(page);
+    assert.equal(await theme.locator('option[value="custom:paper"]').count(), 0);
+    assert.equal(await theme.inputValue(), '');
+    assert.equal(await background(), 'rgb(28, 30, 30)');
+    assert.deepEqual(errors, []);
+});
+
+test('community catalog retries offline, searches locally and only installs a confirmed plugin', async t => {
+    const { context, page, errors } = await open({ reducedMotion: 'reduce' });
+    t.after(() => context.close());
+    const headers = { 'Access-Control-Allow-Origin': '*' };
+    const demo = { id: 'todo-demo', name: 'To-do', author: 'Example', repo: 'example/todo', description: 'List <items>' };
+    let offline = true, downloads = 0;
+    await page.route('https://raw.githubusercontent.com/**/community-plugins.json', route => {
+        if (offline) return route.abort();
+        return route.fulfill({ json: [demo], headers });
+    });
+    await page.route('https://api.github.com/repos/example/todo/releases/**', route => {
+        downloads++;
+        const path = new URL(route.request().url()).pathname;
+        if (path.endsWith('/latest')) return route.fulfill({ headers, json: { assets: [{ id: 1, name: 'manifest.json' }, { id: 2, name: 'main.js' }] } });
+        if (path.endsWith('/assets/1')) return route.fulfill({ headers, json: demo });
+        if (path.endsWith('/assets/2')) return route.fulfill({ headers, body: 'module.exports = class {}' });
+        return route.abort();
+    });
+    await page.click('#settings-button');
+    await page.click('[data-settings-section="plugins"]');
+    const opener = page.locator('[data-act="community"]');
+    await opener.click();
+    const dialog = page.locator('dialog.plugin-catalog[open]');
+    await dialog.locator('.catalog-feedback button').waitFor();
+    assert.match(await dialog.locator('[role=status]').textContent(), /Не удалось загрузить каталог/);
+    offline = false;
+    await dialog.locator('.catalog-feedback button').click();
+    const search = dialog.locator('input');
+    const row = dialog.locator('.catalog-entry');
+    await row.waitFor();
+    assert.equal(await row.locator('p').textContent(), 'List <items>');
+    await search.fill('not-found');
+    assert.equal(await row.count(), 0);
+    await search.fill('EXAMPLE');
+    assert.equal(await row.count(), 1);
+    await search.fill(demo.id);
+    page.once('dialog', confirm => confirm.dismiss());
+    await row.locator('button').click();
+    await page.waitForFunction(() => !document.querySelector('.catalog-results').inert);
+    assert.equal(downloads, 0);
+    page.once('dialog', confirm => confirm.accept());
+    await row.locator('button').click();
+    await row.locator('button:disabled').waitFor();
+    assert.equal(downloads, 3);
+    await dialog.locator('header button').click();
+    await page.waitForSelector('.plugin-row[data-file="obsidian:todo-demo"]');
+    assert.equal(await page.isVisible('#settings-modal'), true);
+    await opener.click();
+    await row.locator('button:disabled').waitFor();
+    await page.keyboard.press('Escape');
+    assert.equal(await dialog.count(), 0);
+    assert.equal(await page.isVisible('#settings-modal'), true);
     assert.deepEqual(errors, []);
 });

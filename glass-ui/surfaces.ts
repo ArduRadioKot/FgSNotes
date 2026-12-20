@@ -71,18 +71,26 @@ function mountSurface(host: HTMLElement, engine: GlassEngine) {
     target.addEventListener('pointerenter', () => { inside = true; engine.wake() }, options)
     target.addEventListener('pointerleave', () => { inside = false; engine.wake() }, options)
 
-    const resize = new ResizeObserver(() => { view.dirty = true; engine.wake() })
-    resize.observe(host)
-    const visibility = new IntersectionObserver(([entry]) => {
-        view.visible = entry.isIntersecting
+    // The pane switch moves these two controls to a new parent. Chromium can
+    // report the detach without reporting the reattach to IntersectionObserver.
+    // They stay in the viewport whenever laid out, so use their actual size.
+    const paneControl = thumb || toolbar
+    const resize = new ResizeObserver(() => {
+        if (paneControl) view.visible = !!(host.offsetWidth && host.offsetHeight)
         view.dirty = true
         engine.wake()
     })
-    visibility.observe(host)
+    resize.observe(host)
+    const visibility = paneControl ? null : new IntersectionObserver(entries => {
+        view.visible = entries[entries.length - 1].isIntersecting
+        view.dirty = true
+        engine.wake()
+    })
+    visibility?.observe(host)
     engine.add(view)
     return () => {
         events.abort()
-        visibility.disconnect()
+        visibility?.disconnect()
         resize.disconnect()
         engine.remove(view)
         view.lost()

@@ -20,7 +20,7 @@
         { id: 'translate', label: 'Перевести', prompt: 'Переведи текст: если он на русском, на английский, иначе на русский. Сохрани Markdown-разметку.' },
         { id: 'summary', label: 'Резюме', prompt: 'Сделай краткое резюме текста: 3-5 пунктов списка Markdown.' },
         { id: 'tasks', label: 'В задачи', prompt: 'Преврати текст в список задач Markdown (строки вида «- [ ] задача»).' },
-        { id: 'title', label: 'Придумать заголовок', prompt: 'Придумай 5 коротких заголовков для этого текста, списком.' }
+        { id: 'title', label: 'Озаглавить', prompt: 'Придумай 5 коротких заголовков для этого текста, списком.' }
     ];
 
     const $ = (selector, root = document) => root.querySelector(selector);
@@ -53,11 +53,24 @@
     const modelOf = () => (settings()[cfg().modelKey] || '').trim();
     // The on-device models have short ids; the chat shows their names.
     const modelLabel = () => { const id = modelOf(); const found = cfg().device && api.device && api.device.catalog.find(entry => entry.id === id); return found ? found.title : id; };
-    const modelCaption = () => (providerId() === 'ollama' ? '' : cfg().name + ' · ') + (modelLabel() || tr('модель не выбрана'));
+    const modelCaption = () => tr(cfg().name) + ' · ' + (modelLabel() || tr(cfg().optionalModel ? 'По умолчанию' : 'Выбрать модель'));
     const setModel = model => window.FgsSettings.update({ [cfg().modelKey]: model });
     let keyStatus = { keys: {}, secure: true };
     const refreshKeys = () => api.aiKeyStatus().then(status => { keyStatus = status; return status; }).catch(() => keyStatus);
     const hasKey = () => !!keyStatus.keys[providerId()];
+    function sourcePrivacy() {
+        const info = cfg();
+        if (info.device) return tr('Источники обрабатываются на телефоне.');
+        if (info.url) {
+            if (!serverUrl()) return tr('Укажите адрес сервера в настройках.');
+            try {
+                const { hostname, host } = new URL(serverUrl());
+                if (info.local && ['localhost', '127.0.0.1', '[::1]'].includes(hostname)) return tr('Источники обрабатываются на этом компьютере.');
+                return tr('Текст источников будет отправлен на {host}.', { host });
+            } catch { return tr('Укажите адрес сервера в настройках.'); }
+        }
+        return tr('Текст источников будет отправлен в {name}.', { name: tr(info.name) });
+    }
     const privacy = () => cfg().device ? tr('Текст не покидает телефон: модель работает прямо на устройстве, интернет не нужен.') : cfg().subscription ? tr('Текст уходит в {name} через программу на этом компьютере и вашу подписку. Ключ API не нужен. Не прикрепляйте то, что не хотите отправлять.', { name: tr(cfg().name) }) : cfg().local ? tr('Текст остаётся на этом компьютере: работает {name}.', { name: tr(cfg().name) }) : tr('Текст заметки отправляется в {name}. Не прикрепляйте то, что не хотите отдавать провайдеру.', { name: tr(cfg().name) });
     const format = number => number.toLocaleString('ru-RU');
     // Some models put their reasoning inline as <think>…</think>: split it from the answer.
@@ -224,7 +237,7 @@ const md = text => parseMarkdown(text).replace(/<img [^>]*?alt="([^"]*)"[^>]*>/g
                 <span class="ai-avatar" aria-hidden="true">${icon('sparkles')}</span>
                 <div class="ai-heading">
                     <strong class="ai-title">Чат</strong>
-                    <button type="button" class="ai-model" title="Сменить модель"><span class="ai-model-name"></span></button>
+                    <button type="button" class="ai-model" aria-haspopup="dialog" aria-expanded="false" title="Сменить провайдера или модель"><span class="ai-model-name"></span>${icon('chevron-down')}</button>
                 </div>
                 <button type="button" class="icon-button" data-head="history" aria-label="История чатов" title="История чатов">${icon('history')}</button>
                 <button type="button" class="icon-button" data-head="new" aria-label="Новый чат" title="Новый чат">${icon('plus')}</button>
@@ -232,6 +245,7 @@ const md = text => parseMarkdown(text).replace(/<img [^>]*?alt="([^"]*)"[^>]*>/g
                 <button type="button" class="icon-button" data-head="close" aria-label="Закрыть" title="Закрыть (Esc)">${icon('close')}</button>
             </header>
             <div class="ai-offline" hidden>
+                <span class="ai-emblem">${icon('settings')}</span>
                 <strong class="ai-offline-title"></strong>
                 <p class="ai-offline-text"></p>
                 <button type="button" class="button-primary" data-setup>Настроить Ollama</button>
@@ -241,7 +255,7 @@ const md = text => parseMarkdown(text).replace(/<img [^>]*?alt="([^"]*)"[^>]*>/g
             <div class="ai-composer">
                 <div class="ai-attach"></div>
                 <form class="ai-form">
-                    <textarea rows="1" placeholder="Спросите о тексте или попросите его изменить" aria-label="Сообщение в чат" spellcheck="true"></textarea>
+                    <textarea rows="1" placeholder="Напишите сообщение" aria-label="Сообщение в чат" spellcheck="true"></textarea>
                     <button type="submit" class="ai-send icon-button" aria-label="Отправить">${icon('send')}</button>
                 </form>
             </div>`;
@@ -256,7 +270,7 @@ const md = text => parseMarkdown(text).replace(/<img [^>]*?alt="([^"]*)"[^>]*>/g
         attach();
         setupResize();
 
-        $('.ai-model', panel).addEventListener('click', () => setup());
+        $('.ai-model', panel).addEventListener('click', event => openModelList(event.currentTarget));
         $('[data-setup]', panel).addEventListener('click', () => setup());
         $('.ai-head', panel).addEventListener('click', event => {
             const button = event.target.closest('[data-head]');
@@ -373,8 +387,15 @@ const md = text => parseMarkdown(text).replace(/<img [^>]*?alt="([^"]*)"[^>]*>/g
         const scroll = $('.ai-scroll', panel);
         $('.ai-title', panel).textContent = chat.messages.length ? chat.title : tr('Чат');
         if (!chat.messages.length) {
-            const hint = desktop ? tr('Выделите текст и нажмите {key} J. Он прикрепится к сообщению. Или выберите действие.', { key: isMac() ? '⌘' : 'Ctrl' }) : tr('Выделите текст в заметке. Он прикрепится к сообщению. Или выберите действие.');
-            scroll.innerHTML = `<div class="ai-empty"><h3>${tr('Чем помочь?')}</h3><p>${hint}</p><div class="ai-chips">${ACTIONS.map(action => `<button type="button" class="ai-chip" data-action="${action.id}">${tr(action.label)}</button>`).join('')}</div><p class="ai-privacy${cfg().local ? '' : ' is-cloud'}">${escapeHtml(privacy())}</p></div>`;
+            const hint = desktop ? tr('Выделите текст и нажмите {key} J, чтобы прикрепить его к сообщению.', { key: isMac() ? '⌘' : 'Ctrl' }) : tr('Выделите текст в заметке, чтобы прикрепить его к сообщению.');
+            const symbols = { continue: 'edit', improve: 'sparkles', fix: 'check', shorten: 'collapse', translate: 'book', summary: 'list', tasks: 'check-square', title: 'heading' };
+            const chips = ACTIONS.map(action => `<button type="button" class="ai-chip" data-action="${action.id}">${icon(symbols[action.id])}${tr(action.label)}</button>`).join('');
+            scroll.innerHTML = `<div class="ai-empty">
+                <span class="ai-emblem">${icon('sparkles')}</span><h3>${tr('Чем помочь?')}</h3>
+                <p>${hint}</p>
+                <div class="ai-chips">${chips}</div>
+                <p class="ai-privacy${cfg().local ? '' : ' is-cloud'}">${escapeHtml(privacy())}</p>
+            </div>`;
         } else {
             scroll.innerHTML = chat.messages.map(messageHtml).join('');
             decorateChat(scroll);
@@ -387,8 +408,10 @@ const md = text => parseMarkdown(text).replace(/<img [^>]*?alt="([^"]*)"[^>]*>/g
 
     function showHistory(show) {
         $('.ai-history', panel).hidden = !show;
-        $('.ai-scroll', panel).hidden = show;
-        $('.ai-composer', panel).hidden = show;
+        const hideConversation = show || !$('.ai-offline', panel).hidden;
+        $('.ai-scroll', panel).hidden = hideConversation;
+        $('.ai-composer', panel).hidden = hideConversation;
+        $('[data-head="history"]', panel).setAttribute('aria-pressed', String(show));
         if (show) renderHistory();
     }
     function renderHistory() {
@@ -411,8 +434,11 @@ const md = text => parseMarkdown(text).replace(/<img [^>]*?alt="([^"]*)"[^>]*>/g
     }
 
     // --- connection ---------------------------------------------------------------------------------
+    let connectionRequest = 0;
     async function checkConnection() {
+        const request = ++connectionRequest;
         await refreshKeys();
+        if (request !== connectionRequest) return;
         let ready, title, text, button = tr('Настроить');
         if (providerId() === 'ollama') {
             const [found, install] = await Promise.all([api.aiModels({ provider: 'ollama', url: serverUrl() }), api.aiDetect()]);
@@ -439,6 +465,7 @@ const md = text => parseMarkdown(text).replace(/<img [^>]*?alt="([^"]*)"[^>]*>/g
                 : [tr('Не указан адрес сервера'), tr('Впишите адрес сервера в настройках.')];
             button = tr('Открыть настройки');
         }
+        if (request !== connectionRequest) return;
         $('.ai-offline', panel).hidden = ready;
         $('.ai-scroll', panel).hidden = !ready || !$('.ai-history', panel).hidden;
         $('.ai-composer', panel).hidden = !ready || !$('.ai-history', panel).hidden;
@@ -455,33 +482,33 @@ const md = text => parseMarkdown(text).replace(/<img [^>]*?alt="([^"]*)"[^>]*>/g
         // The guided installer is for the computer; on a phone Ollama is reached over the network, so the settings are the place.
         // On a phone the chat is a full-screen sheet over the app: close it first, or the settings would open underneath.
         if (!window.FgsAiSetup || !desktop) { if (!desktop) close(); if (window.FgsSettings) window.FgsSettings.open('ai'); return; }
-        window.FgsAiSetup.open({ onDone: () => { checkConnection().then(() => { render(); if (!panel.hidden) input().focus(); }); } });
+        window.FgsAiSetup.open({ onDone: () => {
+            // Setup may have been opened from a notebook before the assistant was built.
+            if (panel) checkConnection().then(() => { render(); if (!panel.hidden) input().focus(); });
+        } });
     }
-    // Ollama: the saved model may have been removed, so fall back to an installed one. Others: the saved model, or the first of a local server.
-    async function ensureModel() {
-        if (providerId() === 'ollama') {
-            const found = await api.aiModels({ provider: 'ollama', url: serverUrl() });
-            if (!found.ok) throw new Error(found.error);
-            if (!found.models.length) throw new Error(tr('В Ollama нет моделей.'));
-            let model = modelOf();
-            if (!model || !found.models.includes(model)) { model = found.models[0]; setModel(model); }
-            return model;
-        }
-        if (cfg().device) {
+    // Resolve the destination once. Never send a note to a newly selected server
+    // or save the previous server's model under its key while discovery is pending.
+    async function resolveTarget() {
+        const provider = providerId(), url = serverUrl(), info = cfg(), saved = modelOf();
+        let model = saved;
+        if (info.url && !url) throw new Error(tr('Укажите адрес сервера в настройках.'));
+        if (info.device) {
             const have = api.device.ready();
-            let model = modelOf();
-            if (!have[model]) { model = Object.keys(have)[0]; if (model) setModel(model); }
+            if (!have[model]) model = Object.keys(have)[0];
             if (!model) throw new Error(tr('Модель не скачана. Откройте Настройки → ИИ и скачайте её.'));
-            return model;
+        } else if (provider === 'ollama' || (!model && (info.local || info.keyOptional))) {
+            const found = await api.aiModels({ provider, url });
+            if (provider !== providerId() || url !== serverUrl() || saved !== modelOf()) {
+                throw new Error(tr('Настройки модели изменились. Повторите запрос.'));
+            }
+            if (!found.ok) throw new Error(found.error);
+            if (!found.models.length && provider === 'ollama') throw new Error(tr('В Ollama нет моделей.'));
+            if (!found.models.includes(model)) model = found.models[0];
         }
-        if (cfg().optionalModel) return modelOf();
-        let model = modelOf();
-        if (!model && (cfg().local || cfg().keyOptional)) {
-            const found = await api.aiModels({ provider: providerId(), url: serverUrl() });
-            if (found.ok && found.models.length) { model = found.models[0]; setModel(model); }
-        }
-        if (!model) throw new Error(tr('Выберите модель в настройках → ИИ.'));
-        return model;
+        if (!model && !info.optionalModel) throw new Error(tr('Выберите модель в настройках → ИИ.'));
+        if (model !== saved) setModel(model);
+        return { provider, url, model };
     }
 
     // One answer outside the chat, for the NotebookLM note. Chunks stay on their own id, so a chat can run after this finishes.
@@ -498,9 +525,9 @@ const md = text => parseMarkdown(text).replace(/<img [^>]*?alt="([^"]*)"[^>]*>/g
             if (onDelta) onDelta(splitInline(raw).answer);
         });
         try {
-            const model = await ensureModel();
+            const target = await resolveTarget();
             const result = await api.aiChat({
-                id, provider: providerId(), url: serverUrl(), model, think: false,
+                id, ...target, think: false,
                 messages: [{ role: 'system', content: system }, { role: 'user', content: user }]
             });
             if (result && result.aborted) { const error = new Error(tr('Остановлено')); error.aborted = true; throw error; }
@@ -512,56 +539,130 @@ const md = text => parseMarkdown(text).replace(/<img [^>]*?alt="([^"]*)"[^>]*>/g
             if (running === id) { if (panel) setRunning(null); else running = null; }
         }
     }
-    // A model list for the notebook chat. The main chat opens the same choice through the settings field.
-    let modelList = null;
-    async function openModelList(anchor) {
+    // NotebookLM and the assistant share the provider and its model list.
+    let modelList = null, modelAnchor = null, modelRequest = 0;
+    function closeModels() {
+        if (modelList) modelList.hidden = true;
+        modelAnchor?.setAttribute('aria-expanded', 'false');
+        modelAnchor = null;
+    }
+    function openModelList(anchor) {
         if (!modelList) {
             modelList = document.createElement('div');
             modelList.className = 'model-menu lm-model-menu';
-            modelList.setAttribute('role', 'listbox');
-            modelList.setAttribute('aria-label', tr('Модели на сервере'));
+            modelList.setAttribute('role', 'dialog');
             modelList.hidden = true;
             document.body.append(modelList);
             document.addEventListener('mousedown', event => {
-                if (!modelList.hidden && !event.target.closest('.lm-model-menu, [data-lm="model"]')) modelList.hidden = true;
+                if (!modelList.hidden && !event.target.closest('.lm-model-menu, .ai-model')) closeModels();
             });
             document.addEventListener('keydown', event => {
                 if (event.key !== 'Escape' || modelList.hidden) return;
-                modelList.hidden = true;
+                modelAnchor?.focus();
+                closeModels();
                 event.preventDefault();
                 event.stopImmediatePropagation();
+            }, true);
+            modelList.addEventListener('keydown', event => {
+                if (!event.target.matches('.model-option') || !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+                event.preventDefault();
+                const items = [...modelList.querySelectorAll('.model-option')];
+                const offset = event.key === 'ArrowDown' ? 1 : -1;
+                const index = (items.indexOf(event.target) + offset + items.length) % items.length;
+                items[event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : index]?.focus();
             });
+            modelList.addEventListener('focusout', event => {
+                if (event.relatedTarget && !modelList.contains(event.relatedTarget) && event.relatedTarget !== modelAnchor) closeModels();
+            });
+            window.addEventListener('resize', closeModels);
         }
-        if (!modelList.hidden) { modelList.hidden = true; return; }
-        const rect = anchor.getBoundingClientRect();
-        modelList.style.left = Math.round(Math.min(rect.left, window.innerWidth - 288)) + 'px';
-        modelList.style.top = Math.round(rect.bottom + 4) + 'px';
+        const same = modelAnchor === anchor;
+        closeModels();
+        if (same) return;
+        modelAnchor = anchor;
+        anchor.setAttribute('aria-expanded', 'true');
+        modelList.setAttribute('aria-label', tr('Сменить провайдера или модель'));
         modelList.hidden = false;
-        modelList.replaceChildren(Object.assign(document.createElement('div'), { className: 'model-empty', textContent: tr('Проверяю подключение…') }));
-        let names = [];
-        try {
-            if (cfg().device && api.device) names = (api.device.catalog || []).filter(entry => api.device.ready()[entry.id]).map(entry => entry.id);
-            else {
-                const found = await api.aiModels({ provider: providerId(), url: serverUrl() });
-                names = found && found.ok ? found.models : [];
-            }
-        } catch { names = []; }
-        if (modelList.hidden) return;
-        const current = modelOf();
-        modelList.replaceChildren();
-        const labelOf = name => {
-            const found = cfg().device && api.device && (api.device.catalog || []).find(entry => entry.id === name);
-            return found ? found.title : name;
-        };
-        if (!names.length) {
-            const empty = document.createElement('button');
-            empty.type = 'button';
-            empty.className = 'model-empty';
-            empty.textContent = tr('Открыть настройки');
-            empty.addEventListener('click', () => { modelList.hidden = true; setup(); });
-            modelList.append(empty);
-            return;
+        // Settings has already removed desktop-only or phone-only groups.
+        // Clone the options, not the credential and URL fields.
+        const provider = $('#ai-provider').cloneNode(true);
+        provider.removeAttribute('id');
+        provider.dataset.modelProvider = '';
+        provider.querySelector('option[value="custom"]').textContent = tr('Свой сервер');
+        provider.value = providerId();
+        const row = document.createElement('label');
+        row.className = 'model-provider';
+        row.append(tr('Провайдер'), provider);
+        const options = document.createElement('div');
+        options.className = 'model-options';
+        options.setAttribute('role', 'listbox');
+        options.setAttribute('aria-label', tr('Модели на сервере'));
+        const configure = document.createElement('button');
+        configure.type = 'button';
+        configure.className = 'model-empty';
+        configure.dataset.modelSettings = '';
+        configure.innerHTML = icon('settings');
+        configure.append(tr('Настройки ИИ'));
+        configure.addEventListener('click', () => {
+            closeModels();
+            if (!desktop && panel?.contains(anchor)) close();
+            syncProviderUI();
+            window.FgsSettings.open('ai');
+        });
+        const install = document.createElement('button');
+        install.type = 'button';
+        install.className = 'model-empty';
+        install.innerHTML = icon('download');
+        install.append(tr('Настроить Ollama'));
+        install.addEventListener('click', () => { closeModels(); setup(); });
+        modelList.replaceChildren(row, options, install, configure);
+        const rect = anchor.getBoundingClientRect();
+        const width = modelList.offsetWidth;
+        const left = rect.right > window.innerWidth / 2 ? rect.right - width : rect.left;
+        modelList.style.left = Math.round(Math.max(8, Math.min(left, window.innerWidth - width - 8))) + 'px';
+        modelList.style.top = Math.round(rect.bottom + 4) + 'px';
+        modelList.style.maxHeight = Math.max(48, Math.min(364, window.innerHeight - rect.bottom - 12)) + 'px';
+        provider.addEventListener('change', () => {
+            window.FgsSettings.update({ 'ai-provider': provider.value });
+            loadOptions(false);
+        });
+        function loadOptions(focus) {
+            install.hidden = providerId() !== 'ollama' || !desktop;
+            fillModelOptions(anchor, options, focus);
         }
+        loadOptions(true);
+    }
+
+    async function fillModelOptions(anchor, options, focus) {
+        const request = ++modelRequest, provider = providerId(), url = serverUrl(), info = cfg();
+        const pending = Object.assign(document.createElement('div'), { className: 'model-empty', textContent: tr('Проверяю подключение…') });
+        pending.setAttribute('role', 'status');
+        options.replaceChildren(pending);
+        let names = [], problem = '';
+        try {
+            if (info.device && api.device) names = api.device.catalog.filter(entry => api.device.ready()[entry.id]).map(entry => entry.id);
+            else if (info.url && !url) problem = tr('Укажите адрес сервера в настройках.');
+            else if (info.key && !info.keyOptional && !(await refreshKeys()).keys[provider]) problem = tr('Сначала сохраните ключ API.');
+            else if (request === modelRequest && modelAnchor === anchor) {
+                const found = await api.aiModels({ provider, url });
+                if (found?.ok) names = found.models;
+                else problem = found?.error;
+            }
+        } catch (error) { problem = error.message; }
+        if (request !== modelRequest || modelAnchor !== anchor) return;
+        if (provider !== providerId() || url !== serverUrl() || !anchor.isConnected || !anchor.getClientRects().length) return closeModels();
+        const current = modelOf();
+        // An OpenAI-compatible server may accept a manually entered model name
+        // without exposing a model catalogue. Keep that choice available.
+        if (current && !info.device && provider !== 'ollama' && !names.includes(current)) names = [current, ...names];
+        if (info.optionalModel) names = ['', ...names];
+        if (problem || !names.length) {
+            pending.textContent = problem || tr(info.device ? 'Модель не скачана' : provider === 'ollama' ? 'В Ollama нет моделей.' : 'Подключено, но сервер не вернул моделей. Впишите имя вручную.');
+        } else pending.remove();
+        const labelOf = name => {
+            const found = info.device && api.device && api.device.catalog.find(entry => entry.id === name);
+            return found ? found.title : name || tr('По умолчанию');
+        };
         names.forEach(name => {
             const option = document.createElement('button');
             option.type = 'button';
@@ -569,16 +670,20 @@ const md = text => parseMarkdown(text).replace(/<img [^>]*?alt="([^"]*)"[^>]*>/g
             option.setAttribute('role', 'option');
             option.setAttribute('aria-selected', String(name === current));
             option.innerHTML = `<span class="model-check">${name === current ? icon('check') : ''}</span><span class="model-name"></span>`;
-            option.querySelector('.model-name').textContent = labelOf(name);
+            option.title = option.querySelector('.model-name').textContent = labelOf(name);
             option.addEventListener('click', () => {
+                if (provider !== providerId() || url !== serverUrl()) return closeModels();
                 setModel(name);
-                modelList.hidden = true;
-                if (panel) render();
+                closeModels();
+                anchor.focus();
             });
-            modelList.append(option);
+            options.append(option);
         });
+        if (focus && !modelList.contains(document.activeElement)) {
+            (options.querySelector('[aria-selected=true]') || options.querySelector('.model-option') || modelList.querySelector('select')).focus();
+        }
     }
-    window.FgsAi = { privacy, modelLabel: modelCaption, openModelList, complete, abortNote: () => { if (noteRun && running) api.aiAbort(running); } };
+    window.FgsAi = { privacy, sourcePrivacy, modelLabel: modelCaption, openModelList, complete, abortNote: () => { if (noteRun && running) api.aiAbort(running); } };
 
     // --- messages -----------------------------------------------------------------------------------
     function modelMessages() {
@@ -637,8 +742,8 @@ const md = text => parseMarkdown(text).replace(/<img [^>]*?alt="([^"]*)"[^>]*>/g
             if (chunk.thinking || chunk.delta) update();
         });
         try {
-            const model = await ensureModel();
-            const result = await api.aiChat({ id, provider: providerId(), url: serverUrl(), model, messages: request, think: settings()['ai-thinking'] !== 'off' });
+            const target = await resolveTarget();
+            const result = await api.aiChat({ id, ...target, messages: request, think: settings()['ai-thinking'] !== 'off' });
             if (!result.ok && !result.aborted) throw new Error(result.error);
         } catch (error) {
             message.error = error.message;
@@ -723,7 +828,7 @@ const md = text => parseMarkdown(text).replace(/<img [^>]*?alt="([^"]*)"[^>]*>/g
         showHistory(false);
         render();
         input().focus();
-        checkConnection().then(ready => { if (!ready && !panel.hidden) $('[data-setup]', panel).focus(); });
+        checkConnection().then(ready => { if (ready === false && !panel.hidden && !modelAnchor) $('[data-setup]', panel).focus(); });
     }
     // A chat that has been idle for a while is not worth continuing: a hotkey press starts a fresh one.
     function newChatIfNeeded() {
@@ -732,6 +837,7 @@ const md = text => parseMarkdown(text).replace(/<img [^>]*?alt="([^"]*)"[^>]*>/g
     }
     function close() {
         if (!panel || panel.hidden) return;
+        if (panel.contains(modelAnchor)) closeModels();
         stop();
         panel.hidden = true;
         divider.hidden = true;
@@ -746,8 +852,8 @@ const md = text => parseMarkdown(text).replace(/<img [^>]*?alt="([^"]*)"[^>]*>/g
         if (panel.contains(document.activeElement)) return close();
         ctxMode = ctxMode === 'none' ? 'none' : 'auto';
         renderAttach();
-        if (!$('.ai-offline', panel).hidden) $('[data-setup]', panel).focus();
-        else if (!$('.ai-history', panel).hidden) $('[data-head="history"]', panel).focus();
+        if (!$('.ai-history', panel).hidden) $('[data-head="history"]', panel).focus();
+        else if (!$('.ai-offline', panel).hidden) $('[data-setup]', panel).focus();
         else input().focus();
     }
 
@@ -782,14 +888,16 @@ const md = text => parseMarkdown(text).replace(/<img [^>]*?alt="([^"]*)"[^>]*>/g
         if (!status) return;
         const mine = ++loadId, id = providerId();
         await refreshKeys();
+        if (mine !== loadId || id !== providerId()) return;
         syncProviderUI();
         if (cfg().device) { status.textContent = ''; setModelNames([]); return; }
         status.className = 'setting-desc';
         setModelNames([]);
         if (cfg().key && !cfg().keyOptional && !hasKey()) { status.textContent = tr('Сначала сохраните ключ API.'); return; }
+        if (cfg().url && !serverUrl()) { status.textContent = tr('Укажите адрес сервера в настройках.'); return; }
         status.textContent = tr('Проверяю подключение…');
         const result = await api.aiModels({ provider: id, url: serverUrl() });
-        if (mine !== loadId) return;                       // the provider was switched while the request was running
+        if (mine !== loadId || id !== providerId()) return;
         const names = result.ok ? result.models : [];
         setModelNames(names);
         if (!result.ok) { status.classList.add('is-error'); status.textContent = result.error + (id === 'ollama' || cfg().subscription ? '' : tr(' Имя модели можно вписать вручную.')); }
@@ -918,13 +1026,17 @@ const md = text => parseMarkdown(text).replace(/<img [^>]*?alt="([^"]*)"[^>]*>/g
             else if (panel) render();
         });
         window.addEventListener('fgs-settings', () => {
-            if (panel) renderAttach();
+            if (panel) {
+                renderAttach();
+                $('.ai-model-name', panel).textContent = modelCaption();
+            }
             if (document.documentElement.dataset.ai !== 'on') close();
             // A different provider was picked: show its fields and look at its models (the first event, at start-up, only records it).
             const now = providerId();
             if (shownProvider !== now) {
                 const left = shownProvider;
                 shownProvider = now;
+                $('#ai-key-field').value = '';
                 if (left === 'device' && api.device) api.device.unload();
                 const settingsOpen = document.getElementById('settings-modal').classList.contains('show');
                 if (settingsOpen) refreshModels();

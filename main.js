@@ -59,7 +59,7 @@ function useLanguage(code) {
 // system the window comes out plain white, and with it the whole glass UI. So Windows and Linux get an opaque window
 // painted in the theme colour, and Liquid Glass works inside the app (lenses and frosted panels over the page).
 const nativeBlur = process.platform === 'darwin';
-const windowColors = { dark: '#101312', light: '#ecefed', 'legacy-dark': '#17181a', 'legacy-light': '#e8ebf1' };
+const windowColors = { dark: '#111312', light: '#edefee', 'legacy-dark': '#17181a', 'legacy-light': '#e8ebf1' };
 const windowColor = () => (nativeTheme.shouldUseDarkColors ? windowColors.dark : windowColors.light);
 
 const repositoryUrl = 'https://github.com/ArduRadioKot/FgSNotes';
@@ -339,14 +339,15 @@ function loadAppConfig() {
 
 // --- plugins: .js and .css files in Documents/FgSNotes/plugins, found and installed like themes ------------------------------
 const pluginName = /^[^\\/:*?"<>|\0]{1,120}\.(?:js|css)$/i;
-const obsidianId = /^[a-zA-Z0-9._-]{1,80}$/;
+const { validId: validObsidianId, create: createPluginCatalog } = require('./src/plugin-catalog');
+const pluginCatalog = createPluginCatalog((url, options) => require('electron').net.fetch(url, options));
 function pluginsDir() {
   const dir = path.join(app.getPath('documents'), 'FgSNotes', 'plugins');
   fs.mkdirSync(dir, { recursive: true });
   return dir;
 }
 function registerPluginHandlers() {
-  for (const channel of ['plugin-read-builtin', 'plugins-list', 'plugin-read', 'plugin-install', 'plugin-install-obsidian', 'plugin-read-obsidian', 'plugin-remove', 'plugins-open']) ipcMain.removeHandler(channel);
+  for (const channel of ['plugin-read-builtin', 'plugins-list', 'plugin-read', 'plugin-install', 'plugin-install-obsidian', 'plugin-community-list', 'plugin-install-community', 'plugin-read-obsidian', 'plugin-remove', 'plugins-open']) ipcMain.removeHandler(channel);
   ipcMain.handle('plugin-read-builtin', (event, file) => {
     if (!pluginName.test(String(file))) throw new Error(i18n.t('Неверное имя плагина'));
     return fs.readFileSync(path.join(__dirname, 'src', 'builtin-plugins', path.basename(file)), 'utf-8');
@@ -404,7 +405,7 @@ function registerPluginHandlers() {
     let manifest;
     try { manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')); } catch { return { ok: false, error: i18n.t('В папке нужны manifest.json и main.js') }; }
     const id = String((manifest && manifest.id) || path.basename(dir)).replace(/[^a-zA-Z0-9._-]/g, '').slice(0, 80);
-    if (!obsidianId.test(id)) return { ok: false, error: i18n.t('Неверное имя плагина') };
+    if (!validObsidianId(id)) return { ok: false, error: i18n.t('Неверное имя плагина') };
     const css = path.join(dir, 'styles.css');
     return { ok: true, id, manifestPath, mainPath, css: fs.existsSync(css) && fs.statSync(css).size <= 2 * 1024 * 1024 ? css : '' };
   }
@@ -416,6 +417,14 @@ function registerPluginHandlers() {
     if (source.css) fs.copyFileSync(source.css, path.join(dest, 'styles.css'));
     else fs.rmSync(path.join(dest, 'styles.css'), { force: true });
   }
+  async function confirmObsidian(win, name) {
+    const confirm = await dialog.showMessageBox(win, {
+      type: 'warning', buttons: [i18n.t('Установить'), i18n.t('Отмена')], defaultId: 1, cancelId: 1,
+      message: i18n.t('Установить плагин «{name}»?', { name }),
+      detail: i18n.t('Плагин: это программа. Он выполняется внутри FgSNotes и видит все ваши заметки. Устанавливайте только те плагины, которым доверяете.\n\nФайлы будут скопированы в папку Documents/FgSNotes/plugins.')
+    });
+    return confirm.response === 0;
+  }
   ipcMain.handle('plugin-install-obsidian', async event => {
     const win = BrowserWindow.fromWebContents(event.sender);
     const picked = await dialog.showOpenDialog(win, {
@@ -424,22 +433,42 @@ function registerPluginHandlers() {
     if (picked.canceled || !picked.filePaths.length) return { canceled: true, installed: [] };
     const copied = copyObsidianDir(picked.filePaths[0]);
     if (!copied.ok) return { canceled: false, installed: [], error: copied.error };
-    const confirm = await dialog.showMessageBox(win, {
-      type: 'warning', buttons: [i18n.t('Установить'), i18n.t('Отмена')], defaultId: 1, cancelId: 1,
-      message: i18n.t('Установить плагин «{name}»?', { name: copied.id }),
-      detail: i18n.t('Плагин: это программа. Он выполняется внутри FgSNotes и видит все ваши заметки. Устанавливайте только те плагины, которым доверяете.\n\nФайлы будут скопированы в папку Documents/FgSNotes/plugins.')
-    });
-    if (confirm.response !== 0) return { canceled: true, installed: [] };
+    if (!await confirmObsidian(win, copied.id)) return { canceled: true, installed: [] };
     writeObsidian(copied);
     return { canceled: false, installed: [`obsidian:${copied.id}`] };
   });
+  ipcMain.handle('plugin-community-list', () => pluginCatalog.list());
+  ipcMain.handle('plugin-install-community', async (event, id) => {
+    const entry = pluginCatalog.lookup(id);
+    if (!entry || !validObsidianId(id)) throw new Error(i18n.t('Неверное имя плагина'));
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (!await confirmObsidian(win, entry.name)) return { canceled: true, installed: [] };
+    let bundle;
+    try { bundle = await pluginCatalog.download(id); }
+    catch (error) {
+      return { installed: [], error: i18n.t(error.message === 'size' ? 'Плагин превышает допустимый размер' : 'Не удалось скачать плагин из каталога') };
+    }
+    // Never follow an existing directory or symlink or overwrite an installed plugin.
+    const dest = path.join(pluginsDir(), id);
+    try { fs.mkdirSync(dest); }
+    catch { return { installed: [], error: i18n.t('Не удалось создать папку плагина') }; }
+    try {
+      fs.writeFileSync(path.join(dest, 'manifest.json'), JSON.stringify(bundle.manifest), { flag: 'wx' });
+      if (bundle.css) fs.writeFileSync(path.join(dest, 'styles.css'), bundle.css, { flag: 'wx' });
+      fs.writeFileSync(path.join(dest, 'main.js'), bundle.main, { flag: 'wx' });
+    } catch {
+      fs.rmSync(dest, { recursive: true, force: true });
+      return { installed: [], error: i18n.t('Не удалось сохранить плагин') };
+    }
+    return { canceled: false, installed: [`obsidian:${id}`] };
+  });
   ipcMain.handle('plugin-read-obsidian', (event, id) => {
-    if (!obsidianId.test(String(id))) throw new Error(i18n.t('Неверное имя плагина'));
+    if (!validObsidianId(id)) throw new Error(i18n.t('Неверное имя плагина'));
     const dir = path.join(pluginsDir(), id);
     const root = path.resolve(pluginsDir());
     if (!path.resolve(dir).startsWith(root + path.sep)) throw new Error(i18n.t('Неверное имя плагина'));
     const mainPath = path.join(dir, 'main.js');
-    if (fs.statSync(mainPath).size > 2 * 1024 * 1024) throw new Error(i18n.t('Плагин больше 2 МБ'));
+    if (fs.statSync(mainPath).size > 6 * 1024 * 1024) throw new Error(i18n.t('Плагин Obsidian больше 6 МБ'));
     const cssPath = path.join(dir, 'styles.css');
     return {
       manifest: JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8')),
@@ -451,7 +480,7 @@ function registerPluginHandlers() {
     const name = String(file || '');
     if (name.startsWith('obsidian:')) {
       const id = name.slice('obsidian:'.length);
-      if (!obsidianId.test(id)) throw new Error(i18n.t('Неверное имя плагина'));
+      if (!validObsidianId(id)) throw new Error(i18n.t('Неверное имя плагина'));
       fs.rmSync(path.join(pluginsDir(), id), { recursive: true, force: true });
       return true;
     }
@@ -527,7 +556,9 @@ function registerWindowIpc() {
   ipcMain.handle('get-themes-path', () => themesDirPath);
   ipcMain.handle('get-themes-list', () => {
     try {
-      return fs.readdirSync(themesDirPath).filter(file => file.endsWith('.css'));
+      return fs.readdirSync(themesDirPath, { withFileTypes: true })
+        .filter(file => (file.isFile() || file.isSymbolicLink()) && /\.css$/i.test(file.name))
+        .map(file => file.name);
     } catch (error) {
       console.error('Ошибка чтения папки тем:', error);
       return [];
