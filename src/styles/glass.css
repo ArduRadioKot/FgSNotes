@@ -170,7 +170,7 @@
 
 /* Raised above the labels only while the user is holding the selector. */
 @media (prefers-reduced-motion: no-preference) {
-    :root[data-liquid-glass]:not([data-liquid-glass="off"]) .view-switch.is-dragging .view-glass {
+    :root[data-liquid-glass]:not([data-liquid-glass="off"]) .is-dragging > :is(.view-glass, .drag-lens) {
         z-index: 2;
         background: color-mix(in srgb, var(--accent-color) 4%, transparent);
         backdrop-filter: var(--lg-selector, saturate(1.05));

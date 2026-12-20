@@ -27,7 +27,7 @@
 /* The note chat shares its draft with plugin views, where no text is available. */
 .ai-start { width: 100%; max-width: 392px; margin: auto; padding-block: 12px; }
 .ai-greeting { display: none; }
-.workspace[data-plugin-view] .ai-greeting { display: flex; align-items: center; justify-content: center; gap: 9px; margin: 0; font-size: 17px; font-weight: 600; }
+.workspace[data-plugin-view] .ai-greeting, .ai-writing[hidden] + .ai-greeting { display: flex; align-items: center; justify-content: center; gap: 9px; margin: 0; font-size: 17px; font-weight: 600; }
 .ai-greeting .icon { width: 24px; height: 24px; color: var(--link-color); }
 .ai-writing { max-width: 316px; margin-inline: auto; }
 .ai-writing header { display: flex; align-items: center; justify-content: space-between; padding-inline: var(--space-2) var(--space-1); }
@@ -40,10 +40,6 @@
 .ai-tools .icon { color: var(--link-color); }
 @media (hover: hover) { .ai-tools button:hover { background-color: var(--fill); } }
 .ai-tools button:active { background-color: var(--active-bg); }
-.ai-shortcut { display: flex; align-items: center; justify-content: space-between; margin-inline: var(--space-2); gap: var(--space-2); color: var(--text-muted); font-size: var(--ui-caption); line-height: 1.4; }
-.ai-tools:not(:empty) + .ai-shortcut { border-top: 1px solid var(--separator); padding-top: var(--space-3); }
-.ai-shortcut kbd { padding: 1px 5px; border-radius: 5px; background: var(--fill); white-space: nowrap; font: 500 var(--ui-caption)/1.4 var(--ui-font); }
-.ai-start + .ai-privacy { margin: 0 auto; text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
 @media (max-width: 720px) { .ai-tools button { min-height: 44px; } }
 
 .ai-empty { max-width: 420px; width: 100%; margin: auto; padding: 16px 0; text-align: center; }
@@ -64,7 +60,6 @@
 .ai-chip .icon { width: 15px; height: 15px; color: var(--link-color); }
 .ai-chip:hover { background-color: var(--fill-hover); }
 .ai-chip:active { background-color: color-mix(in srgb, var(--accent-color) 18%, transparent); }
-.ai-empty .ai-privacy { font-size: var(--ui-caption); margin: 18px auto 0; max-width: 300px; }
 @container assistant (max-width: 335px) {
     .ai-head { gap: 1px; padding-inline: 10px; }
     .ai-head .ai-avatar { display: none; }

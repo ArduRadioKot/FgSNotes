@@ -58,21 +58,20 @@
     let keyStatus = { keys: {}, secure: true };
     const refreshKeys = () => api.aiKeyStatus().then(status => { keyStatus = status; return status; }).catch(() => keyStatus);
     const hasKey = () => !!keyStatus.keys[providerId()];
-    function sourcePrivacy(scope = 'sources') {
+    function sourcePrivacy() {
         const info = cfg();
-        const chat = scope === 'chat';
-        if (info.device) return tr(chat ? 'Обработка на этом телефоне' : 'Источники обрабатываются на телефоне.');
+        if (info.device) return tr('Источники обрабатываются на телефоне.');
         if (info.url) {
             if (!serverUrl()) return tr('Укажите адрес сервера в настройках.');
             try {
                 const { hostname, host } = new URL(serverUrl());
                 if (info.local && ['localhost', '127.0.0.1', '[::1]'].includes(hostname)) {
-                    return tr(chat ? 'Обработка на этом компьютере' : 'Источники обрабатываются на этом компьютере.');
+                    return tr('Источники обрабатываются на этом компьютере.');
                 }
-                return tr(chat ? 'Текст будет отправлен на {host}.' : 'Текст источников будет отправлен на {host}.', { host });
+                return tr('Текст источников будет отправлен на {host}.', { host });
             } catch { return tr('Укажите адрес сервера в настройках.'); }
         }
-        return tr(chat ? 'Текст будет отправлен в {name}.' : 'Текст источников будет отправлен в {name}.', { name: tr(info.name) });
+        return tr('Текст источников будет отправлен в {name}.', { name: tr(info.name) });
     }
     const privacy = () => cfg().device ? tr('Текст не покидает телефон: модель работает прямо на устройстве, интернет не нужен.') : cfg().subscription ? tr('Текст уходит в {name} через программу на этом компьютере и вашу подписку. Ключ API не нужен. Не прикрепляйте то, что не хотите отправлять.', { name: tr(cfg().name) }) : cfg().local ? tr('Текст остаётся на этом компьютере: работает {name}.', { name: tr(cfg().name) }) : tr('Текст заметки отправляется в {name}. Не прикрепляйте то, что не хотите отдавать провайдеру.', { name: tr(cfg().name) });
     const format = number => number.toLocaleString('ru-RU');
@@ -292,7 +291,9 @@ const md = text => parseMarkdown(text).replace(/<img [^>]*?alt="([^"]*)"[^>]*>/g
         $('.ai-scroll', panel).addEventListener('click', event => {
             if (event.target.closest('[data-edit-actions]')) {
                 if (window.fgsPlatform.touchShell.matches) close();
-                return window.FgsSettings.open('tools');
+                window.FgsSettings.open('tools');
+                document.getElementById('quick-heading').scrollIntoView({ block: 'start' });
+                return;
             }
             const quick = event.target.closest('[data-action]');
             if (quick) return quickAction(ACTIONS.find(action => action.id === quick.dataset.action));
@@ -391,33 +392,24 @@ const md = text => parseMarkdown(text).replace(/<img [^>]*?alt="([^"]*)"[^>]*>/g
         return `<div class="ai-msg is-ai">${thoughts}${bubble}${error}${actions}</div>`;
     }
     function chatStart() {
-        const hint = desktop
-            ? `<span>${tr('Прикрепить выделение')}</span><kbd>${isMac() ? '⌘' : 'Ctrl'} J</kbd>`
-            : tr('Выделите текст в заметке, чтобы прикрепить его к сообщению.');
         return `<div class="ai-start">
             <section class="ai-writing">
                 <header><h3>${tr('Быстрые действия')}</h3>
                     <button class="icon-button" data-edit-actions type="button" aria-label="${tr('Настроить действия')}" title="${tr('Настроить действия')}">${icon('sliders')}</button>
                 </header>
                 <div class="ai-tools"></div>
-                <div class="ai-shortcut">${hint}</div>
             </section>
             <h3 class="ai-greeting">${icon('assistant')}${tr('Чем помочь?')}</h3>
-        </div>
-        <p class="ai-privacy" data-i18n-skip></p>`;
+        </div>`;
     }
     function renderQuickActions() {
         const holder = $('.ai-tools', panel);
         if (!holder) return;
         const saved = settings()['quick-actions'];
         const selected = Array.isArray(saved) ? saved : defaultSettings['quick-actions'];
-        const actions = ACTIONS.filter(action => selected.includes(action.id));
+        const actions = orderedTools(ACTIONS, settings()['quick-actions-order']).filter(action => selected.includes(action.id));
         holder.innerHTML = actions.map(action => `<button type="button" data-action="${action.id}">${icon(action.icon)}<span>${tr(action.label)}</span></button>`).join('');
-        holder.previousElementSibling.hidden = !actions.length;
-    }
-    function updateChatPrivacy() {
-        const notice = $('.ai-privacy', panel);
-        if (notice) notice.textContent = sourcePrivacy('chat');
+        holder.closest('.ai-writing').hidden = !actions.length;
     }
     function render() {
         const scroll = $('.ai-scroll', panel);
@@ -425,7 +417,6 @@ const md = text => parseMarkdown(text).replace(/<img [^>]*?alt="([^"]*)"[^>]*>/g
         if (!chat.messages.length) {
             scroll.innerHTML = chatStart();
             renderQuickActions();
-            updateChatPrivacy();
         } else {
             scroll.innerHTML = chat.messages.map(messageHtml).join('');
             decorateChat(scroll);
@@ -434,7 +425,6 @@ const md = text => parseMarkdown(text).replace(/<img [^>]*?alt="([^"]*)"[^>]*>/g
         renderAttach();
         $('.ai-model-name', panel).textContent = modelCaption();
     }
-    const isMac = () => /Mac/i.test(navigator.platform);
 
     function showHistory(show) {
         $('.ai-history', panel).hidden = !show;
@@ -1058,7 +1048,6 @@ const md = text => parseMarkdown(text).replace(/<img [^>]*?alt="([^"]*)"[^>]*>/g
         window.addEventListener('fgs-settings', () => {
             if (panel) {
                 renderAttach();
-                updateChatPrivacy();
                 renderQuickActions();
                 $('.ai-model-name', panel).textContent = modelCaption();
             }

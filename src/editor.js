@@ -32,126 +32,6 @@ function createLens(container, lens, itemSelector) {
     return { place, current: () => lens.getBoundingClientRect() };
 }
 
-// Scrub the view switch without changing the document layout under a held pointer.
-// The pointer owns the lens until release. A tap still uses the native button click.
-function bindViewSwitch(group, lens, selection, select) {
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-    const measure = button => ({ button, x: button.offsetLeft + button.offsetWidth / 2, width: button.offsetWidth });
-    const current = () => group.querySelector('button[aria-pressed="true"]');
-    let frame, target, held = false, suppressClick = false;
-    function highlight(button) {
-        if (button === target) return;
-        target?.removeAttribute('data-target');
-        target = button;
-        if (target) target.dataset.target = '';
-    }
-    function rest() {
-        cancelAnimationFrame(frame);
-        highlight(null);
-        group.classList.remove('is-dragging');
-        selection.place();
-        lens.dispatchEvent(new Event('lensmove'));
-    }
-    group.addEventListener('click', event => {
-        if (suppressClick && event.detail) return;
-        const button = event.target.closest('button[data-view]');
-        if (button) select(button);
-    });
-    group.addEventListener('pointerdown', event => {
-        const pressed = event.target.closest('button[data-view]');
-        if (!pressed || held || event.button !== 0 || !event.isPrimary) return;
-        if (target) rest();
-        suppressClick = false;
-        const { pointerId, clientX } = event;
-        const items = [...group.querySelectorAll('button[data-view]')].filter(button => button.offsetWidth).map(measure);
-        const origin = items.find(item => item.button === pressed);
-        if (!origin) return;
-        const height = pressed.offsetHeight, middle = pressed.offsetTop + height / 2;
-        const lift = !reduced.matches && document.documentElement.dataset.liquidGlass !== 'off';
-        const listeners = new AbortController();
-        const options = { signal: listeners.signal };
-        let x = origin.x, width = origin.width, rise = 0;
-        try { pressed.setPointerCapture(pointerId); } catch { return; }
-        held = true;
-        const timer = setTimeout(() => move(clientX), 100);
-
-        function paint() {
-            const w = width + rise * 14, h = height + rise * 12;
-            Object.assign(lens.style, { left: (x - w / 2) + 'px', top: (middle - h / 2) + 'px', width: w + 'px', height: h + 'px' });
-            lens.dispatchEvent(new Event('lensmove'));
-        }
-        function animate(duration, draw) {
-            cancelAnimationFrame(frame);
-            const start = performance.now();
-            function tick(now) {
-                const t = Math.max(0, Math.min(1, (now - start) / duration));
-                draw(1 - (1 - t) ** 3);
-                if (t < 1) frame = requestAnimationFrame(tick);
-            }
-            frame = requestAnimationFrame(tick);
-        }
-        function move(client) {
-            if (!target) {
-                clearTimeout(timer);
-                suppressClick = true;
-                lens.getAnimations().forEach(animation => animation.cancel());
-                group.classList.add('is-dragging');
-                if (lift) animate(155, amount => { rise = amount; paint(); });
-            }
-            // Blend adjacent widths at the grab point. Beyond the end segments,
-            // compress extra travel instead of letting the lens leave the track.
-            const raw = origin.x + client - clientX;
-            const clamped = Math.max(items[0].x, Math.min(items.at(-1).x, raw));
-            const right = items.findIndex(item => item.x >= clamped);
-            const b = items[right], a = items[right - 1] || b;
-            const fraction = a === b ? 0 : (clamped - a.x) / (b.x - a.x);
-            const nearest = fraction < .5 ? a : b;
-            highlight(nearest.button);
-            x = lift ? clamped + 7 * Math.tanh((raw - clamped) / 35) : nearest.x;
-            width = lift ? a.width + (b.width - a.width) * fraction : nearest.width;
-            paint();
-        }
-        function finish(commit) {
-            held = false;
-            listeners.abort();
-            clearTimeout(timer);
-            if (pressed.hasPointerCapture(pointerId)) pressed.releasePointerCapture(pointerId);
-            if (!commit) suppressClick = true;
-            if (!target) return;
-            if (commit && target !== current() && target.offsetWidth) {
-                if (document.activeElement === pressed) target.focus({ preventScroll: true });
-                select(target);
-            }
-            if (!lift || !group.offsetWidth) return rest();
-            highlight(current());
-            const end = measure(target), start = { x, width, rise };
-            animate(210, amount => {
-                x = start.x + (end.x - start.x) * amount;
-                width = start.width + (end.width - start.width) * amount;
-                rise = start.rise * (1 - amount);
-                if (amount === 1) rest();
-                else paint();
-            });
-        }
-        window.addEventListener('pointermove', e => {
-            if (e.pointerId === pointerId && (target || Math.abs(e.clientX - clientX) >= 4)) move(e.clientX);
-        }, options);
-        for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-            // A pane rebuild can detach the original button before release.
-            window.addEventListener(type, e => {
-                if (e.pointerId === pointerId) finish(type === 'pointerup');
-            }, { ...options, capture: true });
-        }
-        window.addEventListener('blur', () => finish(false), options);
-        window.addEventListener('keydown', e => {
-            if (e.key !== 'Escape') return;
-            e.preventDefault();
-            e.stopPropagation();
-            finish(false);
-        }, { ...options, capture: true });
-    });
-}
-
 const markdownFormats = {
     heading: ['## ', '', 'Заголовок', true], bold: ['**', '**', 'текст'],
     italic: ['*', '*', 'текст'], strike: ['~~', '~~', 'текст'],
@@ -675,21 +555,28 @@ document.addEventListener('DOMContentLoaded', () => {
         const viewRight = viewLeft + bar.clientWidth;
         if (left < viewLeft) bar.scrollLeft = Math.max(0, left);
         else if (right > viewRight) bar.scrollLeft = right - bar.clientWidth;
-        markTabEdges(bar);
+        markScrollEdges(bar);
     }
-    // Soften only the edges that actually clip a title. Scrolling by hand must
-    // not pull the reader back to the selected document.
-    function markTabEdges(bar) {
+    // The title and formatting strips only fade at edges with more content.
+    function markScrollEdges(bar) {
         const left = bar.scrollLeft;
         const remaining = bar.scrollWidth - bar.clientWidth - left;
         bar.classList.toggle('has-previous', left > 1);
         bar.classList.toggle('has-next', remaining > 1);
     }
+    const toolStrips = [...document.querySelectorAll('.editor-tools, .toolbar-preview')];
+    const toolSizes = new ResizeObserver(entries => entries.forEach(entry => markScrollEdges(entry.target)));
+    for (const strip of toolStrips) {
+        strip.addEventListener('scroll', () => markScrollEdges(strip));
+        strip.addEventListener('wheel', scrollStrip, { passive: false });
+        toolSizes.observe(strip);
+    }
+    window.addEventListener('fgs-settings', () => requestAnimationFrame(() => toolStrips.forEach(markScrollEdges)));
     const tabSizes = new ResizeObserver(entries => entries.forEach(entry => ensureTabVisible(entry.target)));
     function fillTabs(bar, group) {
         const primary = bar === tabBar;
-        bar.onwheel = scrollTabs;
-        bar.onscroll = () => markTabEdges(bar);
+        bar.onwheel = scrollStrip;
+        bar.onscroll = () => markScrollEdges(bar);
         tabSizes.observe(bar);
         const keep = tabScroll.has(group.id) ? tabScroll.get(group.id) : 0;
         pendingScroll.push({ bar, keep });
@@ -705,12 +592,13 @@ document.addEventListener('DOMContentLoaded', () => {
             bar.after(plus);
         }
     }
-    function scrollTabs(event) {
+    function scrollStrip(event) {
         const bar = event.currentTarget;
         if (event.ctrlKey || event.shiftKey || event.deltaX || !event.deltaY || bar.scrollWidth <= bar.clientWidth) return;
         const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? bar.clientWidth : 1;
+        const before = bar.scrollLeft;
         bar.scrollLeft += event.deltaY * unit;
-        event.preventDefault();
+        if (bar.scrollLeft !== before) event.preventDefault();
     }
     // paint() builds the strip before it is in the document, where scrollLeft cannot be set. Apply it once the strip is attached.
     const pendingScroll = [];
@@ -757,6 +645,7 @@ document.addEventListener('DOMContentLoaded', () => {
             paneGrid.className = 'pane-grid';
             editorContainer.insertBefore(paneGrid, document.querySelector('.status-bar'));
             window.FgsPanes.bindDrag(editorContainer, {
+                viewIds,
                 tabs: paneId => { const group = window.FgsPanes.findLeaf(layout, paneId); return group ? group.tabs : []; },
                 canSplit: (docId, paneId) => window.FgsPanes.canSplit(layout, docId, paneId),
                 drop: dropTab,
@@ -878,7 +767,10 @@ document.addEventListener('DOMContentLoaded', () => {
         if (position) restoreScroll(position);
         else if (view === 'split') syncSplitScroll(activeEditor(), preview);
     }
-    bindViewSwitch(viewSwitch, viewGlass, viewLens, button => {
+    viewSwitch.addEventListener('lensrest', () => viewLens.place());
+    viewSwitch.addEventListener('click', event => {
+        const button = event.target.closest('button[data-view]');
+        if (!button) return;
         setView(button.dataset.view);
         if (workspace.dataset.view !== 'preview' && !window.fgsPlatform.touchShell.matches) editor.focus({ preventScroll: true });
     });
@@ -1028,6 +920,58 @@ document.addEventListener('DOMContentLoaded', () => {
         } else if (tabsChanged && !isView(active)) document.title = `${active.title} - FgSNotes`;
         persistWorkspace();
     }
+
+    // Browsers often put an HTML fragment and a PNG on the clipboard together.
+    // Keep only the image URL and caption, never insert the page's markup.
+    function pasteImage(event) {
+        const data = event.clipboardData || event.dataTransfer;
+        if (!data || event.defaultPrevented || workspace.inert || workspace.dataset.view === 'preview') return;
+        const html = data.getData('text/html');
+        const plain = data.getData('text/plain').trim();
+        const file = [...data.files].find(file => /^image\/(?:png|jpeg|webp|gif|avif)$/i.test(file.type));
+        let url, alt = '';
+        if (/<img\b/i.test(html)) {
+            const template = document.createElement('template');
+            template.innerHTML = html;
+            const photos = template.content.querySelectorAll('img');
+            if (photos.length !== 1 || template.content.textContent.trim()) return;
+            const src = photos[0].getAttribute('src') || '';
+            if (isWebImageURL(src) || (/^data:/i.test(src) && imageSource(src))) {
+                url = src;
+                alt = photos[0].alt;
+            }
+        }
+        // Direct URLs on their own line render as-is. Keep pasting into an
+        // existing link, code sample or an ordinary text selection lossless.
+        if (!url && (!file || plain)) return;
+        if (event.type === 'drop') {
+            dragDepth = 0;
+            setDropping(false);
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        const doc = documents[activeDocumentIndex];
+        const from = editor.selectionStart, to = editor.selectionEnd, before = editor.value;
+        const insert = src => {
+            if (documents[activeDocumentIndex] !== doc || editor.value !== before) return;
+            const caption = alt.replace(/[\r\n]+/g, ' ').replace(/[\\[\]]/g, '\\$&');
+            const address = src.replace(/\(/g, '%28').replace(/\)/g, '%29');
+            const text = `![${caption}](${address})`;
+            editor.focus();
+            editor.setSelectionRange(from, to);
+            if (document.documentElement.hasAttribute('data-live') ||
+                !document.execCommand('insertText', false, text) || editor.value === before) {
+                editor.setRangeText(text, from, to, 'end');
+                editor.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+        };
+        if (url) return insert(url);
+        const reader = new FileReader();
+        reader.onload = () => insert(reader.result);
+        reader.readAsDataURL(file);
+    }
+    surface.addEventListener('paste', pasteImage, true);
+    surface.addEventListener('drop', pasteImage, true);
 
     // Drop a .md or .txt file anywhere on the window to open it in a new tab. A plugin that handles a drop itself
     // (it calls preventDefault) keeps it; any other dropped file is refused instead of replacing the page.
@@ -1278,6 +1222,16 @@ document.addEventListener('DOMContentLoaded', () => {
 function applyFormat(name) {
     const spec = markdownFormats[name];
     if (!spec) return;
+    if (name === 'image') {
+        const editor = document.getElementById('markdown-editor');
+        const url = editor.value.slice(editor.selectionStart, editor.selectionEnd);
+        if (isWebImageURL(url)) {
+            window.insertMarkdown('![](<', '>)');
+            const after = editor.selectionEnd + 2;
+            editor.setSelectionRange(after, after);
+            return;
+        }
+    }
     const copy = spec.slice();
     copy[2] = t(copy[2]);
     window.insertMarkdown(...copy);

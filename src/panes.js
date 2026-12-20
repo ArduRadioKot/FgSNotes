@@ -51,7 +51,7 @@
             if (current.type === 'leaf') {
                 if (!current.tabs.includes(tabId)) return current;
                 const tabs = current.tabs.filter(id => id !== tabId);
-                const active = current.active === tabId ? (tabs[Math.max(0, current.tabs.indexOf(tabId) - 1)] || tabs[0]) : current.active;
+                const active = current.active === tabId ? tabs[Math.max(0, current.tabs.indexOf(tabId) - 1)] : current.active;
                 return { ...current, tabs, active };
             }
             return { ...current, a: walk(current.a), b: walk(current.b) };
@@ -77,8 +77,9 @@
     function removeTab(tree, tabId) {
         const source = leafOf(tree, tabId);
         const next = strip(tree, tabId) || leaf([], null);
-        const paneId = source && findLeaf(next, source.id) ? source.id : (leaves(next)[0] && leaves(next)[0].id);
-        return { tree: next, paneId };
+        // Closing the only tab of a pane reveals the adjacent pane's own selection.
+        const remaining = findLeaf(next, source?.id) || leaves(next)[Math.max(0, leaves(tree).indexOf(source) - 1)];
+        return { tree: next, paneId: remaining.id };
     }
     function reorder(tree, paneId, tabId, index, viewIds) {
         const group = findLeaf(tree, paneId);
@@ -348,8 +349,9 @@
         if (motion) lens.animate([{ inset: '0px' }, { inset: '-6px -7px' }], { duration: 155, easing, fill: 'forwards' });
         sync();
 
-        let landing;
+        let landing, travel;
         function remove() {
+            if (travel) travel.onfinish = null;
             resize.disconnect();
             tab.classList.remove('is-dragging');
             landing?.classList.remove('is-dragging');
@@ -361,32 +363,55 @@
             ghost.style.transform = translate(rect.left + clientX - down.clientX, rect.top + clientY - down.clientY);
             sync();
         }
-        function settle(destination) {
+        function settle(destination, done) {
             landing = destination;
-            if (!motion || !landing?.offsetWidth) return remove();
+            if (!motion || !landing?.offsetWidth) return done();
             landing.classList.add('is-dragging');
             const to = landing.getBoundingClientRect();
             const timing = { duration: 210, easing, fill: 'forwards' };
             lens.animate([{ inset: '0px' }], timing);
-            const travel = ghost.animate([{ transform: translate(to.left, to.top), width: to.width + 'px' }], timing);
-            travel.onfinish = remove;
-            return () => { travel.onfinish = null; remove(); };
+            travel = ghost.animate([{ transform: translate(to.left, to.top), width: to.width + 'px' }], timing);
+            travel.onfinish = done;
         }
-        return { move, settle };
+        return { move, settle, remove };
+    }
+
+    // Make room for the lifted tab without reparenting buttons, changing the
+    // saved order, or moving the hit thresholds as the other tabs slide.
+    function previewOrder(tab, views) {
+        const bar = tab.parentElement;
+        const items = [...bar.querySelectorAll('.tab-item')];
+        const selected = bar.querySelector('.tab-glass');
+        const ids = items.map(item => Number(item.dataset.doc));
+        const from = items.indexOf(tab);
+        let last = from;
+        return (gap = from) => {
+            const slot = gap > from ? gap - 1 : gap;
+            if (last === slot) return;
+            last = slot;
+            // Use the same placement rules as the drop, including plugin tabs.
+            const next = place(ids, ids[from], slot, views);
+            const step = items.length > 1 ? items[1].offsetLeft - items[0].offsetLeft : 0;
+            items.forEach((item, index) => {
+                if (index === from) return;
+                const delta = next.indexOf(ids[index]) - index;
+                item.style.translate = delta ? delta * step + 'px' : '';
+                if (selected && item.classList.contains('active')) selected.style.translate = item.style.translate;
+            });
+        };
     }
 
     function bindDrag(scope, api) {
         let held = false, suppressClick, endLanding;
         // Cancelling with Escape can precede the synthetic click by any amount.
         scope.addEventListener('click', event => {
-            if (event.detail && suppressClick?.contains(event.target)) event.stopPropagation();
-            suppressClick = null;
+            if (event.detail && suppressClick && event.target.closest('.tab-item')) event.stopPropagation();
+            suppressClick = false;
         }, true);
         scope.addEventListener('pointerdown', event => {
             if (held || event.button !== 0 || !event.isPrimary) return;
-            suppressClick = null;
+            suppressClick = false;
             endLanding?.();
-            endLanding = null;
             const tab = event.target.closest('.tab-item');
             if (!tab || event.target.closest('.close-tab') || !scope.contains(tab)) return;
             const docId = Number(tab.dataset.doc);
@@ -396,12 +421,13 @@
             const listeners = new AbortController();
             const options = { capture: true, signal: listeners.signal };
             held = true;
-            let ghost, moved = false;
+            let ghost, preview, moved = false;
             const timer = setTimeout(lift, 100);
             function lift() {
                 if (ghost || !tab.isConnected) return;
                 clearTimeout(timer);
                 document.body.classList.add('is-pane-drag');
+                preview = previewOrder(tab, api.viewIds());
                 ghost = liftTab(tab, event);
             }
             function onMove(move) {
@@ -413,8 +439,10 @@
                 ghost.move(move);
                 const foreign = api.foreignAt?.(x, y, docId);
                 api.foreignShow?.(foreign);
-                if (foreign) clearMarks();
-                else showTarget(x, y, docId, api);
+                const hit = foreign ? null : targetAt(x, y, docId, api);
+                const local = hit?.paneId === tab.dataset.pane && hit.edge === 'center';
+                preview(local ? hit.index : undefined);
+                showTarget(local ? null : hit);
             }
             function finish(up) {
                 held = false;
@@ -422,8 +450,9 @@
                 listeners.abort();
                 if (select.hasPointerCapture(pointerId)) select.releasePointerCapture(pointerId);
                 const commit = up?.type === 'pointerup' && tab.isConnected;
-                if (!commit || moved) suppressClick = tab;
+                suppressClick = !commit || moved;
                 if (!ghost) return;
+                preview();
                 clearMarks();
                 api.foreignShow?.(null);
                 document.body.classList.remove('is-pane-drag');
@@ -438,16 +467,18 @@
                 }
                 // A hold without a move still activates via the native click.
                 // Re-read after that click or a drop has rebuilt the entire grid.
-                const frame = requestAnimationFrame(() => {
-                    endLanding = ghost.settle(scope.querySelector(`.tab-item[data-doc="${docId}"]`));
-                });
-                endLanding = () => { cancelAnimationFrame(frame); ghost.settle(null); };
+                const frame = requestAnimationFrame(() => ghost.settle(scope.querySelector(`.tab-item[data-doc="${docId}"]`), endLanding));
+                endLanding = () => {
+                    cancelAnimationFrame(frame);
+                    ghost.remove();
+                    endLanding = null;
+                };
             }
             window.addEventListener('pointermove', onMove, options);
             for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
                 window.addEventListener(type, e => { if (e.pointerId === pointerId) finish(e); }, options);
             }
-            window.addEventListener('blur', () => finish(), options);
+            window.addEventListener('blur', () => finish(), { signal: listeners.signal });
             window.addEventListener('keydown', e => {
                 if (e.key !== 'Escape') return;
                 e.preventDefault();
@@ -474,7 +505,8 @@
         if (y >= barRect.top && y <= barRect.bottom && x >= barRect.left && x <= barRect.right) {
             const tabs = [...bar.querySelectorAll('.tab-item')];
             let index = tabs.length;
-            tabs.forEach((item, i) => { if (index === tabs.length && x < item.getBoundingClientRect().left + item.getBoundingClientRect().width / 2) index = i; });
+            const localX = x - barRect.left + bar.scrollLeft;
+            tabs.forEach((item, i) => { if (index === tabs.length && localX < item.offsetLeft + item.offsetWidth / 2) index = i; });
             const near = x > barRect.right - 28 ? 1 : x < barRect.left + 28 ? -1 : 0;
             if (near) bar.scrollLeft += near * 14;
             return { paneId, edge: 'center', index };
@@ -482,9 +514,8 @@
         const edge = edgeAt(leafEl.getBoundingClientRect(), x, y);
         return { paneId, edge: edge !== 'center' && api.canSplit(docId, paneId) ? edge : 'center', index: api.tabs(paneId).length };
     }
-    function showTarget(x, y, docId, api) {
+    function showTarget(hit) {
         clearMarks();
-        const hit = targetAt(x, y, docId, api);
         if (!hit) return;
         const leafEl = document.querySelector('.pane-leaf[data-pane="' + hit.paneId + '"]');
         if (hit.edge === 'center') {

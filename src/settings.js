@@ -12,8 +12,13 @@ const defaultSettings = {
     'tab-size': '4',
     'word-wrap': 'on',
     'format-tools': null,
+    'toolbar-size': 'medium',
+    'toolbar-spacing': 'regular',
     'sidebar-tools': null,
     'quick-actions': ['continue', 'fix', 'summary'],
+    'quick-actions-order': null,
+    'format-tools-order': null,
+    'sidebar-tools-order': null,
     'preview-theme': 'default',
     'math-support': 'on',
     'table-of-contents': 'on',
@@ -220,12 +225,175 @@ function applySettings(settings) {
 // A plugin tab temporarily detaches the toolbar. Keep its material in sync even then.
 const formattingLens = document.querySelector('.tool-lens');
 
+// Keep hidden tools in their chosen slots. Unrecognised IDs are harmless and
+// tools introduced in a later release follow the saved list in factory order.
+function orderedTools(items, order) {
+    if (!Array.isArray(order)) return items;
+    const byId = new Map(items.map(item => [item.id, item]));
+    return [...new Set([...order, ...byId.keys()])].map(id => byId.get(id)).filter(Boolean);
+}
+
+function bindToolOrder(group, announce) {
+    const rows = () => [...group.children];
+    const scroller = group.closest('.settings-main-body');
+    let picked, dragging = false, skipClick = false;
+    function pick(row) {
+        picked?.querySelector('.tool-grip').setAttribute('aria-pressed', 'false');
+        picked = row;
+        picked?.querySelector('.tool-grip').setAttribute('aria-pressed', 'true');
+        if (row) announce.textContent = t('Выберите новое место для кнопки.');
+    }
+    function place(row, index) {
+        const order = rows();
+        const start = order.indexOf(row);
+        pick(null);
+        if (index === start || index < 0 || index >= order.length) return;
+        order.splice(start, 1);
+        order.splice(index, 0, row);
+        window.FgsSettings.update({ [group.dataset.tools + '-order']: order.map(item => item.querySelector('input').value) });
+        const handle = row.querySelector('.tool-grip');
+        handle.focus({ preventScroll: true });
+        handle.scrollIntoView({ block: 'nearest' });
+        announce.textContent = t('«{name}», позиция {index} из {total}', {
+            name: row.querySelector('span').textContent, index: index + 1, total: order.length
+        });
+    }
+    // Click a handle, then the destination, as an alternative to dragging.
+    group.addEventListener('click', event => {
+        if (skipClick && event.detail) { event.preventDefault(); return; }
+        const row = event.target.closest('.tool-option');
+        if (!row) return;
+        if (picked) {
+            event.preventDefault();
+            place(picked, rows().indexOf(row));
+        } else if (event.target.closest('.tool-grip')) pick(row);
+    });
+    group.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && picked) {
+            event.stopPropagation();
+            pick(null);
+            return;
+        }
+        if (dragging || !event.target.matches('.tool-grip')) return;
+        const list = rows();
+        const row = event.target.closest('.tool-option');
+        const i = list.indexOf(row);
+        const columns = list.filter(item => item.offsetTop === list[0].offsetTop).length;
+        const next = { ArrowLeft: i - 1, ArrowRight: i + 1, ArrowUp: i - columns, ArrowDown: i + columns, Home: 0, End: list.length - 1 };
+        if (!Object.hasOwn(next, event.key)) return;
+        event.preventDefault();
+        place(row, next[event.key]);
+    });
+    document.addEventListener('pointerdown', event => {
+        if (picked && !group.contains(event.target)) pick(null);
+    }, true);
+    group.addEventListener('focusout', event => {
+        if (picked && event.relatedTarget && !group.contains(event.relatedTarget)) pick(null);
+    });
+
+    group.addEventListener('pointerdown', event => {
+        skipClick = false;
+        // A mouse can also drag the label. On touch, leave it for scrolling.
+        const handle = event.target.closest(event.pointerType === 'mouse' ? '.tool-grip, label' : '.tool-grip');
+        if (!handle || event.target.matches('input') || event.button !== 0 || !event.isPrimary || dragging) return;
+        const { pointerId, clientX, clientY } = event;
+        const list = rows();
+        const row = handle.parentElement;
+        const start = list.indexOf(row);
+        const boxes = list.map(item => item.getBoundingClientRect());
+        const origin = boxes[start], viewport = scroller.getBoundingClientRect(), scroll = scroller.scrollTop;
+        const first = boxes[0], last = boxes.at(-1), right = Math.max(...boxes.map(box => box.right));
+        const minScroll = scroll + Math.min(0, first.top - viewport.top - 8);
+        const maxScroll = scroll + Math.max(0, last.bottom - viewport.bottom + 8);
+        const listeners = new AbortController();
+        const options = { signal: listeners.signal };
+        let frame, x = clientX, y = clientY, target = start;
+        handle.setPointerCapture(pointerId);
+
+        // Keep the grab point under the pointer. The other rows slide out of
+        // the way without reparenting the captured handle until release.
+        function paint() {
+            cancelAnimationFrame(frame);
+            const edge = 36;
+            const travel = Math.max(0, y - viewport.bottom + edge) - Math.max(0, viewport.top + edge - y);
+            const top = scroller.scrollTop;
+            const step = Math.max(-12, Math.min(12, travel / 3));
+            if (step) scroller.scrollTop = Math.max(minScroll, Math.min(maxScroll, top + step));
+            const dy = scroller.scrollTop - scroll;
+            if (scroller.scrollTop !== top) frame = requestAnimationFrame(paint);
+            const dx = Math.min(right - origin.right, Math.max(first.left - origin.left, x - clientX));
+            const ty = Math.min(last.bottom - origin.bottom, Math.max(first.top - origin.top, y - clientY + dy));
+            row.style.transform = `translate(${dx}px,${ty}px)`;
+            let distance = Infinity, nearest = start;
+            boxes.forEach((box, i) => {
+                const d = Math.hypot(x - box.left - box.width / 2, y + dy - box.top - box.height / 2);
+                if (d < distance) { distance = d; nearest = i; }
+            });
+            if (target === nearest) return;
+            target = nearest;
+            list.forEach((item, i) => {
+                if (i === start) return;
+                const slot = i < start && i >= target ? i + 1 : i > start && i <= target ? i - 1 : i;
+                item.style.transform = `translate(${boxes[slot].left - boxes[i].left}px,${boxes[slot].top - boxes[i].top}px)`;
+            });
+        }
+        function finish(save) {
+            listeners.abort();
+            cancelAnimationFrame(frame);
+            if (handle.hasPointerCapture(pointerId)) handle.releasePointerCapture(pointerId);
+            if (!save) skipClick = true;
+            if (!dragging) return;
+            dragging = false;
+            const from = row.getBoundingClientRect();
+            group.classList.remove('is-sorting');
+            row.classList.remove('is-moving');
+            list.forEach(item => item.style.removeProperty('transform'));
+            if (save) place(row, target);
+            if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                const to = row.getBoundingClientRect();
+                row.animate([{ transform: `translate(${from.left - to.left}px,${from.top - to.top}px)` }, { transform: 'none' }],
+                    { duration: 160, easing: 'cubic-bezier(.2, 0, 0, 1)' });
+            }
+        }
+        handle.addEventListener('pointermove', move => {
+            if (move.pointerId !== pointerId) return;
+            x = move.clientX;
+            y = move.clientY;
+            if (!dragging) {
+                if (Math.hypot(x - clientX, y - clientY) < 4) return;
+                pick(null);
+                skipClick = dragging = true;
+                group.classList.add('is-sorting');
+                row.classList.add('is-moving');
+            }
+            paint();
+        }, options);
+        for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+            handle.addEventListener(type, e => {
+                if (e.pointerId === pointerId) finish(type === 'pointerup');
+            }, options);
+        }
+        window.addEventListener('blur', () => finish(false), options);
+        window.addEventListener('resize', () => finish(false), options);
+        window.addEventListener('keydown', e => {
+            if (e.key !== 'Escape') return;
+            e.preventDefault();
+            e.stopPropagation();
+            finish(false);
+        }, { ...options, capture: true });
+    });
+}
+
 // Keep the actual toolbar buttons as the source for labels, icons and keyboard
 // shortcuts. A null preference follows the built-in set, [] hides the whole set.
 function bindToolPreferences() {
     const format = [...formattingLens.querySelectorAll('[data-format]')];
     const sidebar = [...document.querySelectorAll('.sidebar-toolbar > div > button[data-icon]:not(#settings-button)')];
-    const describe = button => ({ id: button.dataset.format || button.id, icon: button.dataset.icon, button });
+    const describe = button => ({ id: button.dataset.format || button.id, icon: button.dataset.icon, button, slot: button.parentElement });
+    const announce = document.createElement('span');
+    announce.className = 'tool-announcement';
+    announce.setAttribute('role', 'status');
+    document.querySelector('[data-settings-panel="tools"]').append(announce);
     const groups = {
         'quick-actions': window.FgsAi?.quickActions.map(action => ({ ...action })) || [],
         'format-tools': format.map(describe),
@@ -238,21 +406,29 @@ function bindToolPreferences() {
             continue;
         }
         for (const item of items) {
-            const label = document.createElement('label');
-            label.innerHTML = `<input type="checkbox">${icon(item.icon)}<span></span>`;
-            item.input = label.querySelector('input');
+            item.row = document.createElement('div');
+            item.row.className = 'tool-option';
+            item.row.innerHTML = `<label><input type="checkbox">${icon(item.icon)}<span></span></label>
+                <button type="button" class="tool-grip" aria-pressed="false" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home End"></button>`;
+            item.input = item.row.querySelector('input');
             item.input.value = item.id;
-            item.caption = label.querySelector('span');
-            group.append(label);
+            item.caption = item.row.querySelector('span');
+            item.grip = item.row.querySelector('.tool-grip');
+            group.append(item.row);
         }
+        bindToolOrder(group, announce);
         group.addEventListener('change', () => {
-            const selected = items.filter(item => item.input.checked).map(item => item.id);
+            const selected = [...group.querySelectorAll('input:checked')].map(input => input.value);
             window.FgsSettings.update({ [key]: selected });
         });
     }
     function translate() {
         for (const items of Object.values(groups)) {
-            for (const item of items) item.caption.textContent = item.button?.getAttribute('aria-label') || t(item.label);
+            for (const item of items) {
+                item.caption.textContent = item.button?.getAttribute('aria-label') || t(item.label);
+                item.grip.setAttribute('aria-label', t('Переместить «{name}»', { name: item.caption.textContent }));
+                item.grip.title = t('Перетащите, нажмите или используйте стрелки');
+            }
         }
     }
     translate();
@@ -260,6 +436,18 @@ function bindToolPreferences() {
     window.addEventListener('fgs-settings', ({ detail }) => {
         for (const [key, items] of Object.entries(groups)) {
             const enabled = Array.isArray(detail[key]) ? detail[key] : defaultSettings[key];
+            const group = document.querySelector(`[data-tools="${key}"]`);
+            const ordered = orderedTools(items, detail[key + '-order']);
+            if (ordered.some((item, i) => group.children[i] !== item.row)) {
+                group.replaceChildren(...ordered.map(item => item.row));
+                // Use existing positions so separators, plugin controls and the
+                // permanent Settings button stay in place across group boundaries.
+                ordered.forEach(({ button }, index) => {
+                    if (!button) return;
+                    const slot = items[index].slot;
+                    slot.insertBefore(button, slot.querySelector('.sidebar-plugin-buttons, #settings-button'));
+                });
+            }
             for (const item of items) {
                 item.input.checked = !enabled || enabled.includes(item.id);
                 if (item.button) item.button.hidden = !item.input.checked;
@@ -271,9 +459,48 @@ function bindToolPreferences() {
         formattingLens.closest('.tools-dock').hidden = format.every(button => button.hidden);
     });
     document.getElementById('restore-tools').addEventListener('click', () => {
-        window.FgsSettings.update(Object.fromEntries(Object.keys(groups).map(key => [key, defaultSettings[key]])));
+        const keys = [...Object.keys(groups).flatMap(key => [key, key + '-order']), 'toolbar-size', 'toolbar-spacing'];
+        window.FgsSettings.update(Object.fromEntries(keys.map(key => [key, defaultSettings[key]])));
     });
 }
+// Use the same dimensions and group separators in the sample and in the editor.
+// Read the (possibly detached) strip only after the tool order has been applied.
+function bindToolbarAppearance() {
+    const preview = document.querySelector('.toolbar-preview');
+    const groups = document.querySelectorAll('.tool-segments[data-setting]');
+    for (const group of groups) {
+        group.addEventListener('click', event => {
+            const button = event.target.closest('button');
+            if (button) window.FgsSettings.update({ [group.dataset.setting]: button.value });
+        });
+    }
+    window.addEventListener('fgs-settings', ({ detail }) => {
+        for (const group of groups) {
+            const key = group.dataset.setting;
+            const options = [...group.querySelectorAll('button')];
+            const selected = options.find(b => b.value === detail[key])?.value || defaultSettings[key];
+            document.documentElement.setAttribute('data-' + key, selected);
+            for (const b of options) b.setAttribute('aria-pressed', String(b.value === selected));
+        }
+        const samples = [];
+        for (const section of formattingLens.querySelectorAll('.tool-group:not([hidden])')) {
+            const sample = document.createElement('span');
+            sample.className = 'toolbar-sample-group';
+            for (const tool of section.querySelectorAll('[data-format]:not([hidden])')) {
+                const item = document.createElement('span');
+                item.className = 'toolbar-sample-item';
+                item.classList.toggle('is-bold', tool.dataset.format === 'bold');
+                item.innerHTML = icon(tool.dataset.icon);
+                sample.append(item);
+            }
+            samples.push(sample);
+        }
+        preview.replaceChildren(...samples);
+        preview.hidden = !samples.length;
+        preview.nextElementSibling.hidden = !!samples.length;
+    });
+}
+
 const solidSurfaces = matchMedia('(prefers-reduced-transparency: reduce), (prefers-contrast: more)');
 const glassToggle = document.getElementById('glass-enabled');
 const glassDisclosure = document.getElementById('glass-disclosure');
@@ -565,6 +792,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     bindToolPreferences();
+    bindToolbarAppearance();
     // Electron keeps the window's original launch arguments across reloads.
     // Read the latest settings from the main process on a subsequent load.
     const reload = performance.getEntriesByType('navigation')[0]?.type === 'reload';

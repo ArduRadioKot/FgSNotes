@@ -125,7 +125,8 @@
             height = h;
             if (!selector) {
                 const id = 'lg-' + nextId++;
-                const map = displacement.buildMap(w, h, h / 2, { bezel: 8, inset: 1.6, thickness: 1, curve: 2.5, resolution: 2 });
+                const radius = Math.min(parseFloat(getComputedStyle(element).borderTopLeftRadius) || 0, w / 2, h / 2);
+                const map = displacement.buildMap(w, h, radius, { bezel: 8, inset: 1.6, thickness: 1, curve: 2.5, resolution: 2 });
                 const split = mode === 'high' ? 0.21 : 0.15;
                 selector = displacement.createFilter(id, w, h, map, split);
                 displacement.setScale(selector.displace, 5, split);
@@ -139,6 +140,7 @@
             }
         }
         element.addEventListener('lensmove', sync);
+        sync();
     }
 
     // --- lens build ---------------------------------------------------------------------------
@@ -291,7 +293,14 @@
     function init() {
         load();
         recompute();
-        document.querySelectorAll('.view-glass').forEach(bindSelector);
+        // Tabs, dialogs and plugin controls may be created after startup.
+        const bound = new WeakSet();
+        document.addEventListener('lensmove', ({ target }) => {
+            if (!bound.has(target)) {
+                bound.add(target);
+                bindSelector(target);
+            }
+        }, true);
         media.motion.addEventListener('change', recompute);
         media.transparency.addEventListener('change', recompute);
         new MutationObserver(recompute).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });

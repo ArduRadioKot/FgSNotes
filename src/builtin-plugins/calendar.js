@@ -327,11 +327,7 @@ fgs.addStyle(`
 .cal-sheet .row label { color: var(--text-muted); width: 82px; flex: none; }
 .cal-sheet .row input[type="date"] { flex: 1.3; }
 .cal-sheet .row input[type="time"] { flex: 1; }
-.cal-sheet .row input[type="checkbox"] { appearance: none; width: 42px; height: 24px; margin: 0 0 0 auto; border-radius: 14px; padding: 3px; cursor: pointer; background: var(--thumb); box-shadow: inset 0 0 0 1px var(--separator); }
-.cal-sheet .row input[type="checkbox"]::before { content: ''; display: block; width: 18px; height: 18px; border-radius: 50%; background: white; box-shadow: var(--shadow-thumb); }
-.cal-sheet .row input[type="checkbox"]:checked { background: var(--accent-color); }
-.cal-sheet .row input[type="checkbox"]:checked::before { transform: translateX(18px); }
-@media (forced-colors: active) { .cal-sheet .row input[type="checkbox"] { appearance: auto; } }
+.cal-sheet .setting-toggle { margin-inline-start: auto; }
 .cal-sheet .acts { display: flex; gap: 6px; justify-content: flex-end; align-items: center; flex-wrap: wrap; }
 .cal-sheet .acts .spacer { flex: 1; }
 .cal-sheet button { min-height: 34px; padding: 0 14px; border-radius: 19px; background: var(--fill); font-weight: 500; }
@@ -429,7 +425,7 @@ function build(root, tab) {
     let stored = fgs.storage.get('events', []);
     let hidden = new Set(fgs.storage.get('hidden', []));
     let events = [];
-    let closeMenu, releaseGlass;
+    let closeMenu, closeEventSheet, releaseGlass;
 
     let remote = [], remoteCalendars = [], lastFetch = 0, fetching = null;
     const allCalendars = () => [...CALENDARS, ...remoteCalendars];
@@ -564,6 +560,7 @@ function build(root, tab) {
 
     // --- event sheet ---
     function sheet(initial) {
+        closeEventSheet?.();
         const e = { title: '', date: selected, endDate: '', allDay: false, start: '09:00', end: '10:00', calendar: 'my', notes: '', ...initial };
         const isNew = !e.id;
         const readonly = calendarOf(e.calendar).readonly && !isNew;
@@ -572,7 +569,7 @@ function build(root, tab) {
         veil.innerHTML = `<div class="cal-sheet" role="dialog" aria-label="Событие">
             <input type="text" class="title" aria-label="Название события" placeholder="Новое событие" value="${esc(e.title)}">
             <div class="row"><label for="cs-cal">Календарь</label><select id="cs-cal">${allCalendars().filter(c => !c.readonly || c.id === e.calendar).map(c => `<option value="${esc(c.id)}" ${c.id === e.calendar ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>
-            <div class="row"><label for="cs-all">Весь день</label><input type="checkbox" role="switch" id="cs-all" ${e.allDay ? 'checked' : ''}></div>
+            <div class="row"><label for="cs-all">Весь день</label><span class="setting-toggle"><input type="checkbox" role="switch" id="cs-all" ${e.allDay ? 'checked' : ''}><span class="setting-toggle-track" aria-hidden="true"></span></span></div>
             <div class="row"><label for="cs-date">Начало</label><input type="date" id="cs-date" value="${e.date}"><input type="time" id="cs-start" aria-label="Время начала" value="${e.start || '09:00'}"></div>
             <div class="row"><label for="cs-end-date">Конец</label><input type="date" id="cs-end-date" value="${e.endDate || e.date}"><input type="time" id="cs-end" aria-label="Время окончания" value="${e.end || '10:00'}"></div>
             <textarea id="cs-notes" aria-label="Заметки" placeholder="Заметки">${esc(e.notes || '')}</textarea>
@@ -583,7 +580,13 @@ function build(root, tab) {
         const sync = () => { q('#cs-start').hidden = q('#cs-end').hidden = q('#cs-all').checked; };
         q('#cs-all').addEventListener('change', sync); sync();
         setTimeout(() => q('.title').focus(), 0);
-        const close = () => veil.remove();
+        const releaseSwitch = window.FgsGlassControls?.bindControls(veil);
+        const close = () => {
+            releaseSwitch?.();
+            veil.remove();
+            if (closeEventSheet === close) closeEventSheet = null;
+        };
+        closeEventSheet = close;
         veil.addEventListener('mousedown', ev => { if (ev.target === veil) close(); });
         veil.addEventListener('keydown', ev => { if (ev.key === 'Escape') { ev.stopPropagation(); close(); } else if (ev.key === 'Enter' && ev.target.matches('input') && q('[data-s="save"]')) q('[data-s="save"]').click(); });
         // Saving or deleting on Google takes a moment and can fail; the sheet stays open until it has worked.
@@ -684,14 +687,16 @@ function build(root, tab) {
     // --- drawing ---
     function draw() {
         collect();
+        const dragging = root.querySelector('.cal-seg.is-dragging');
         const scrolled = root.querySelector('.cal-main:not(.month) .cal-view')?.scrollTop;
         const mainScroll = root.querySelector('.cal-main.month')?.scrollTop;
         const sideScroll = root.querySelector('.cal-side')?.scrollTop;
+        closeEventSheet?.();
         releaseGlass?.();
         root.innerHTML = `<div class="cal">
             <header class="cal-bar">
                 <div class="cal-title">${titleText()}</div>
-                <div class="cal-seg" role="group" aria-label="Вид">${[['day', 'День'], ['week', 'Неделя'], ['month', 'Месяц']].map(([id, name]) =>
+                <div class="cal-seg" data-scrub role="group" aria-label="Вид">${[['day', 'День'], ['week', 'Неделя'], ['month', 'Месяц']].map(([id, name]) =>
                     `<button data-calview="${id}" aria-pressed="${view === id}" class="${view === id ? 'on' : ''}">${name}</button>`).join('')}</div>
                 <div class="cal-commands">
                     <div class="cal-nav">
@@ -715,6 +720,15 @@ function build(root, tab) {
                     </div></section>
                 </aside>
             </div></div>`;
+        // Keep the lifted selector attached through the switch to a new calendar grid.
+        if (dragging) {
+            for (const button of dragging.querySelectorAll('[data-calview]')) {
+                const on = button.dataset.calview === view;
+                button.setAttribute('aria-pressed', String(on));
+                button.classList.toggle('on', on);
+            }
+            root.querySelector('.cal-seg').replaceWith(dragging);
+        }
         releaseGlass = window.FgsGlassControls?.bindSurfaces(root.querySelectorAll('.cal-nav, .cal-seg .on, .cal-round[data-a="menu"]'));
         const scroller = root.querySelector('.cal-view');
         if (view !== 'month') scroller.scrollTop = scrolled ?? Math.max(0, (new Date().getHours() - 2) * HOUR);
@@ -815,7 +829,7 @@ function build(root, tab) {
     tab.element.addEventListener('plugin-view-show', () => { redraw(); refreshRemote(); });
     draw();
     refreshRemote();
-    return () => { clearInterval(timer); closeMenu?.(); releaseGlass?.(); };
+    return () => { clearInterval(timer); closeMenu?.(); closeEventSheet?.(); releaseGlass?.(); };
 }
 
 fgs.addButton({ title: 'Календарь', icon: 'calendar', run: open });

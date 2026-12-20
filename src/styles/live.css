@@ -83,3 +83,9 @@ html[data-native] { height: 100%; overflow: hidden; }
 html[data-native] body { position: fixed; inset: 0; width: 100%; height: 100%; overflow: hidden; }
 html[data-native] .workspace { height: 100%; }
 html[data-native] :is(button, a, label, summary, select, [role="button"], [role="tab"]) { -webkit-user-select: auto; user-select: auto; }
+
+/* Inline widgets keep their intrinsic ratio and leave room for the text caret. */
+.live-host .cm-note-image {
+    display: inline-block; vertical-align: middle; max-width: 100%; max-height: 70vh;
+    object-fit: contain; border-radius: var(--radius-md); cursor: text; margin-block: var(--space-1);
+}

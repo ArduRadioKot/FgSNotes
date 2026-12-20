@@ -635,6 +635,82 @@ test('switching tabs keeps the place in the note and the tab strip', async () =>
     await context.close();
 });
 
+test('tab lenses follow the grab point, cancel cleanly, reorder and travel to another pane', async t => {
+    const { context, page, errors } = await open();
+    t.after(() => context.close());
+    await page.click('.new-tab-button');
+    const tabs = page.locator('.tab-item');
+    const order = () => tabs.evaluateAll(items => items.map(item => item.dataset.doc));
+    const original = await order();
+    const first = await tabs.first().boundingBox();
+    const last = await tabs.last().boundingBox();
+    const lens = page.locator('.tab-ghost > .drag-lens');
+    const settled = () => lens.waitFor({ state: 'detached' });
+    const grab = async bounds => {
+        await page.mouse.move(bounds.x + 60, bounds.y + 16);
+        await page.mouse.down();
+    };
+    await grab(first);
+    await page.waitForFunction(h => document.querySelector('.tab-ghost .drag-lens')?.offsetHeight > h + 8, first.height);
+    assert.equal(await page.locator('.tab-drag-label').textContent(), await tabs.first().locator('.tab-title').textContent());
+    if (await page.evaluate(() => window.LiquidGlass.getState().mode !== 'low')) {
+        assert.match(await lens.evaluate(el => getComputedStyle(el).backdropFilter), /url\(/);
+    }
+    await page.mouse.move(last.x + last.width - 30, last.y + 16, { steps: 4 });
+    const moved = await page.locator('.tab-ghost').boundingBox();
+    assert.ok(Math.abs(moved.x - (last.x + last.width - 90)) < 1);
+    assert.deepEqual(await order(), original);
+    await page.keyboard.press('Escape');
+    await settled();
+    await page.mouse.up();
+    assert.deepEqual(await order(), original);
+    assert.equal(await page.getAttribute('.tab-item.active', 'data-doc'), original[1]);
+    await grab(last);
+    await page.mouse.move(first.x + 50, first.y + 16);
+    await page.mouse.up();
+    await settled();
+    assert.deepEqual(await order(), [original[1], original[0]]);
+    const stage = await page.locator('.pane-body').boundingBox();
+    await grab(first);
+    await page.mouse.move(stage.x + 20, stage.y + stage.height / 2);
+    await page.mouse.up();
+    await settled();
+    assert.equal(await page.locator('.pane-leaf').count(), 2);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const other = await page.locator('.pane-leaf:not(.is-active) .tab-item').boundingBox();
+    await grab(other);
+    await page.mouse.move(first.x + 50, first.y + 16);
+    assert.equal((await lens.boundingBox()).height, first.height);
+    await page.mouse.up();
+    await settled();
+    assert.equal(await page.locator('.pane-leaf').count(), 1);
+    assert.deepEqual(await order(), original);
+    assert.equal(await page.locator('.is-pane-drag, .is-drop-before, .is-drop-after, .tab-item.is-dragging, .dock-layer').count(), 0);
+    assert.deepEqual(errors, []);
+});
+
+test('dragging a note onto a notebook still adds a source, and a plugin tab can be lifted', async t => {
+    const { context, page, errors } = await open();
+    t.after(() => context.close());
+    await page.click('#lm-button');
+    const tabs = page.locator('.tab-item');
+    const note = await tabs.first().boundingBox();
+    const plugin = await tabs.last().boundingBox();
+    await page.mouse.move(note.x + 70, note.y + 14);
+    await page.mouse.down();
+    await page.mouse.move(plugin.x + 70, plugin.y + 14);
+    assert.equal(await page.locator('.tab-item.is-notebook-drop').count(), 1);
+    await page.mouse.up();
+    await page.waitForSelector('.lm-source');
+    await page.mouse.down();
+    await page.waitForSelector('.tab-ghost .icon');
+    assert.equal(await page.locator('.tab-drag-label').textContent(), await tabs.last().locator('.tab-title').textContent());
+    await page.mouse.up();
+    await page.waitForSelector('.tab-ghost', { state: 'detached' });
+    assert.equal(await page.locator('.lm-source').count(), 1);
+    assert.deepEqual(errors, []);
+});
+
 test('FrogeeSoft is the default dark and light theme, the previous palettes stay as old choices', async () => {
     const { context, page, errors } = await open();
     const token = name => page.evaluate(prop => getComputedStyle(document.documentElement).getPropertyValue(prop).trim().toLowerCase(), name);
@@ -1130,7 +1206,9 @@ test('chat: writing tools fit a narrow pane and apply to the selected text', asy
     const panel = page.locator('#ai-panel');
     await panel.evaluate(el => el.style.setProperty('--ai-w', '292px'));
     await panel.locator('.ai-tools').waitFor();
-    assert.match(await panel.locator('.ai-privacy').textContent(), /OpenAI/);
+    assert.equal(await panel.locator('.ai-shortcut, .ai-privacy').count(), 0);
+    assert.match(await panel.locator('.ai-model-name').textContent(), /OpenAI/);
+    assert.match(await page.textContent('#ai-privacy'), /OpenAI/);
     for (const language of ['ru', 'en']) {
         await page.evaluate(lang => window.FgsI18n.setLanguage(lang), language);
         await panel.getByRole('heading', { name: language === 'ru' ? 'Быстрые действия' : 'Quick actions' }).waitFor();
@@ -1512,5 +1590,221 @@ test('community catalog retries offline, searches locally and only installs a co
     await page.keyboard.press('Escape');
     assert.equal(await dialog.count(), 0);
     assert.equal(await page.isVisible('#settings-modal'), true);
+    assert.deepEqual(errors, []);
+});
+
+test('switches follow a drag, commit once on release and cancel without closing settings', async t => {
+    const { context, page, errors } = await open();
+    t.after(() => context.close());
+    await page.click('#settings-button');
+    await page.click('[data-settings-section="editor"]');
+    const wrap = page.locator('#word-wrap');
+    await wrap.scrollIntoViewIfNeeded();
+    await wrap.evaluate(input => {
+        input.dataset.changes = '0';
+        input.addEventListener('change', () => input.dataset.changes++);
+    });
+    const drag = async (control, delta) => {
+        await control.scrollIntoViewIfNeeded();
+        const rect = await control.boundingBox();
+        const x = rect.x + rect.width / 2 - Math.sign(delta) * 8, y = rect.y + rect.height / 2;
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        await page.mouse.move(x + delta, y, { steps: 3 });
+        return { x, y };
+    };
+    assert.ok(await wrap.isChecked());
+    const { x, y } = await drag(wrap, -8);
+    const progress = await wrap.evaluate(el => Number(el.parentElement.style.getPropertyValue('--toggle-position')));
+    assert.ok(progress > .4 && progress < .6);
+    await page.mouse.move(x - 16, y);
+    assert.ok(await wrap.isChecked());
+    await page.mouse.up();
+    assert.equal(await wrap.isChecked(), false);
+    assert.equal(await page.evaluate(() => window.FgsSettings.get()['word-wrap']), 'off');
+    await drag(wrap, 16);
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+    assert.ok(await page.isVisible('#settings-modal'));
+    assert.equal(await wrap.isChecked(), false);
+    const start = await drag(wrap, 16);
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.up();
+    assert.equal(await wrap.getAttribute('data-changes'), '1');
+    assert.equal(await page.locator('.setting-toggle.is-dragging').count(), 0);
+    await wrap.click();
+    assert.ok(await wrap.isChecked());
+
+    // Plugin rows are recreated after each change. Exercise both directions without WebGL.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.click('[data-settings-section="plugins"]');
+    const plugin = '.plugin-row[data-file="calendar.js"] input[data-act="toggle"]';
+    for (const enabled of [false, true]) {
+        await drag(page.locator(plugin), enabled ? 20 : -20);
+        await page.mouse.up();
+        await page.locator(plugin + (enabled ? '[checked]' : ':not([checked])')).waitFor();
+        assert.equal(await page.evaluate(() => window.FgsPlugins.running().includes('calendar.js')), enabled);
+        assert.equal(await page.isChecked(plugin), enabled);
+    }
+    assert.deepEqual(errors, []);
+});
+
+test('phone: a finger can slide the calendar switch without the desktop renderer', async t => {
+    const { context, page, errors } = await open(phone);
+    t.after(() => context.close());
+    await page.locator('.plugin-tool[data-plugin="calendar.js"]').evaluate(button => button.click());
+    await page.tap('.cal-bar [data-a="new"]');
+    const allDay = page.locator('#cs-all');
+    const { x, y, width, height } = await allDay.boundingBox();
+    const left = [x + 8, y + height / 2], right = [x + width - 8, y + height / 2];
+    await swipe(page, left, right);
+    assert.ok(await allDay.isChecked());
+    assert.equal(await page.isVisible('#cs-start'), false);
+    await swipe(page, right, left);
+    assert.equal(await allDay.isChecked(), false);
+    assert.ok(await page.isVisible('#cs-start'));
+    assert.deepEqual(errors, []);
+});
+
+async function elementCenter(item) {
+    const rect = await item.boundingBox();
+    return [rect.x + rect.width / 2, rect.y + rect.height / 2];
+}
+
+test('segment lenses follow drags across dynamic views, including settings and the notes library', async t => {
+    const { page, context, errors } = await open();
+    t.after(() => context.close());
+    const drag = async (group, before, after, cancel = false) => {
+        const bar = page.locator(group);
+        const first = bar.locator(before), last = bar.locator(after);
+        await first.hover();
+        await page.mouse.down();
+        await page.mouse.move(...await elementCenter(last), { steps: 4 });
+        await bar.locator('.drag-lens').waitFor();
+        assert.equal(await last.evaluate(el => el.hasAttribute('data-target')), true);
+        assert.equal(await first.evaluate(el => el.matches('[aria-pressed=true],[aria-selected=true],[aria-checked=true]')), true);
+        if (cancel) await page.keyboard.press('Escape');
+        await page.mouse.up();
+        await bar.locator('.drag-lens').waitFor({ state: 'detached' });
+        assert.equal(await (cancel ? first : last).evaluate(el => el.matches('[aria-pressed=true],[aria-selected=true],[aria-checked=true]')), true);
+    };
+    await page.click('#notes-button');
+    await drag('.nl-sections', '[data-section=notes]', '[data-section=trash]', true);
+    await drag('.nl-sections', '[data-section=notes]', '[data-section=trash]');
+    await page.keyboard.press('Escape');
+    await page.click('#settings-button');
+    await drag('.settings-nav-list', '[data-settings-section=appearance]', '[data-settings-section=tools]');
+    await drag('[data-setting="toolbar-size"]', '[value=medium]', '[value=large]');
+    await page.keyboard.press('Escape');
+    await page.click('.plugin-tool[data-plugin="calendar.js"]');
+    await drag('.cal-seg', '[data-calview=month]', '[data-calview=week]');
+    await page.click('.plugin-tool[data-plugin="exildraw.js"]');
+    await page.click('.exd-tools [data-tool=pen]');
+    await drag('.exd-tools', '[data-tool=pen]', '[data-tool=rect]');
+    assert.equal(await page.locator('[style*="--lg-selector"]').count(), 0);
+    assert.deepEqual(errors, []);
+});
+
+test('bottom toolbar size, spacing and order are reflected in the editor and survive reload', async t => {
+    const { page, context, errors } = await open();
+    t.after(() => context.close());
+    const group = key => page.locator(`[data-tools="${key}"]`);
+    const grip = (key, name) => group(key).locator(`.tool-option:has(input[value="${name}"]) .tool-grip`);
+    const fmt = () => page.locator('.editor-tools [data-format]:visible').evaluateAll(nodes => nodes.map(n => n.dataset.format));
+    const dimensions = () => page.locator('.editor-tools .tool-group').first().evaluate(el => [el.querySelector('button').offsetHeight, getComputedStyle(el).gap]);
+    const original = await fmt(), base = await dimensions();
+    await page.click('#settings-button');
+    await page.click('[data-settings-section=tools]');
+    await page.click('[data-setting=toolbar-size] [value=large]');
+    await page.click('[data-setting=toolbar-spacing] [value=wide]');
+    assert.equal(await page.locator('.toolbar-sample-item').first().evaluate(el => el.offsetHeight), 44);
+    const drag = async (key, from, to) => {
+        await group(key).scrollIntoViewIfNeeded();
+        await grip(key, from).hover();
+        await page.mouse.down();
+        await page.mouse.move(...await elementCenter(grip(key, to)), { steps: 6 });
+        await page.mouse.up();
+    };
+    await drag('format-tools', 'bold', 'heading');
+    await drag('quick-actions', 'summary', 'continue');
+    await grip('sidebar-tools', 'save-file-button').press('Home');
+    await page.keyboard.press('Escape');
+    assert.equal((await fmt())[0], 'bold');
+    await reopen(page);
+    assert.deepEqual(await dimensions(), [44, '6px']);
+    assert.equal((await fmt())[0], 'bold');
+    assert.equal(await page.locator('.sidebar-main-buttons > button').first().getAttribute('id'), 'save-file-button');
+    await page.click('#ai-button');
+    assert.equal(await page.locator('.ai-tools [data-action]').first().getAttribute('data-action'), 'summary');
+    await page.click('#settings-button');
+    await page.click('[data-settings-section=tools]');
+    await page.click('#restore-tools');
+    await page.keyboard.press('Escape');
+    assert.deepEqual(await fmt(), original);
+    assert.deepEqual(await dimensions(), base);
+    assert.deepEqual(errors, []);
+});
+
+test('remote images render in preview and live, support editing and paste without importing page HTML', async t => {
+    const { page, context, errors } = await open();
+    t.after(() => context.close());
+    await page.route('https://img.example/**', route => route.fulfill({ path: path.join(ROOT, 'logo.png'), contentType: 'image/png' }));
+    const first = '![План](https://img.example/map_(2).png?size=200&x=3 "Москва")';
+    const url = 'https://img.example/cat.jpg?size=400';
+    const source = [first, url, '`' + url + '`'].join('\n\n');
+    const loaded = async (selector, count) => page.waitForFunction(([selector, count]) => {
+        const images = [...document.querySelectorAll(selector)];
+        return images.length === count && images.every(img => img.naturalWidth && img.width <= img.parentElement.clientWidth);
+    }, [selector, count], { timeout: 5000 });
+    await page.fill('#markdown-editor', source);
+    await loaded('#preview img', 2);
+    await page.click('.view-switch [data-view=live]');
+    const photo = '.live-host .cm-note-image';
+    await loaded(photo, 2);
+    await page.locator(photo).first().click();
+    assert.match(await page.locator('.cm-content').innerText(), /map_\(2\)/);
+    await page.evaluate(() => {
+        const editor = document.querySelector('#markdown-editor');
+        editor.setSelectionRange(editor.value.length, editor.value.length);
+        const data = new DataTransfer();
+        data.setData('text/html', '<img src="https://img.example/signed?id=5" alt="Фото" onerror="alert(1)">');
+        document.querySelector('.cm-content').dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+    });
+    await loaded(photo, 3);
+    await page.click('.view-switch [data-view=split]');
+    await loaded('#preview img', 3);
+    assert.equal(await page.inputValue('#markdown-editor'), source + '![Фото](https://img.example/signed?id=5)');
+    assert.deepEqual(errors, []);
+});
+
+test('pasting a bitmap keeps the picture in the note, selecting a URL and pressing Image embeds it', async t => {
+    const { page, context, errors } = await open({ reducedMotion: 'reduce' });
+    t.after(() => context.close());
+    await page.route('https://img.example/**', route => route.fulfill({ path: path.join(ROOT, 'logo.png'), contentType: 'image/png' }));
+    await page.fill('#markdown-editor', 'https://img.example/signed?token=hello');
+    await page.locator('#markdown-editor').selectText();
+    await page.click('[data-format=image]');
+    await page.waitForFunction(() => document.querySelector('#preview img')?.naturalWidth, null, { timeout: 5000 });
+    await page.evaluate(async () => {
+        const data = new DataTransfer();
+        const png = await fetch('logo.png').then(r => r.blob());
+        data.items.add(new File([png], 'photo.png', { type: 'image/png' }));
+        document.querySelector('#markdown-editor').dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+    });
+    await page.waitForFunction(() => document.querySelector('#preview img[src^="data:image/png"]')?.naturalWidth, null, { timeout: 5000 });
+    assert.match(await page.inputValue('#markdown-editor'), /!\[\]\(data:image\/png;base64,/);
+    assert.deepEqual(errors, []);
+});
+
+test('phone NotebookLM: dragging a pane tab changes the section once', async t => {
+    const { page, context, errors } = await open(phone);
+    t.after(() => context.close());
+    await page.evaluate(() => document.querySelector('#lm-button').click());
+    await page.waitForSelector('.lm-tabs');
+    const before = page.locator('.lm-tab[aria-selected=true]');
+    const destination = page.locator('.lm-tab[data-lm-pane=studio]');
+    const point = async node => (await elementCenter(node)).map(Math.round);
+    await swipe(page, await point(before), await point(destination));
+    await page.waitForSelector('.lm-tab[data-lm-pane=studio][aria-selected=true]', { timeout: 3000 });
     assert.deepEqual(errors, []);
 });

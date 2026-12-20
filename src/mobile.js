@@ -114,18 +114,39 @@
         const docsButton = el('button', 'sidebar-button icon-button', icon('documents'));
         docsButton.type = 'button';
         docsButton.setAttribute('aria-label', 'Документы');
-        const newButton = $('#new-file-button');
-        newButton.innerHTML = icon('plus');
-        newButton.setAttribute('aria-label', 'Новая заметка');
         const pill = el('div', 'm-pill');
-        pill.append(docsButton, newButton);
-        const aiButton = $('#ai-button');                   // the assistant sits in the dock when the app has one
-        if (aiButton) pill.append(aiButton);
-        pill.append($('#settings-button'));
         const viewButton = el('button', 'm-view');
-        bar.append(pill, viewButton);
-        // Open and Save stay in the page (their handlers live there) but are reached through the sheet.
-        [$('#open-file-button'), $('#save-file-button')].forEach(button => { button.classList.add('m-hidden-action'); document.body.append(button); });
+        pill.append(docsButton);
+        // Borrow the real actions from the rail, in their current order. Keep
+        // their exact positions for when the window is widened again.
+        const newButton = $('#new-file-button');
+        const slots = new Map();
+        function syncDock() {
+            if (!query.matches) {
+                if (!pill.isConnected) return;
+                for (const [button, marker] of slots) marker.replaceWith(button);
+                slots.clear();
+                $('.sidebar-bottom-buttons').append($('#settings-button'));
+                newButton.innerHTML = icon(newButton.dataset.icon);
+                pill.remove();
+                viewButton.remove();
+                return;
+            }
+            if (!pill.isConnected) bar.append(pill, viewButton);
+            if (pill.contains(newButton)) return;
+            newButton.innerHTML = icon('plus');
+            for (const button of bar.querySelectorAll('#new-file-button, #ai-button')) {
+                slots.get(button)?.remove();
+                const marker = document.createComment('dock');
+                slots.set(button, marker);
+                button.replaceWith(marker);
+                pill.append(button);
+            }
+            pill.append($('#settings-button'));
+        }
+        syncDock();
+        query.addEventListener('change', syncDock);
+        window.addEventListener('fgs-settings', syncDock);
         const later = act => setTimeout(() => $(TARGETS[act]).click(), 200);     // after the closing animation
 
         // --- drawer behaviour ------------------------------------------------------------------

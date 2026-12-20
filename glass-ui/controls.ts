@@ -1,5 +1,6 @@
 // Adapt Liquid Glass UI's shared WebGL renderer to existing native form controls.
-// The browser still owns value, pointer capture, focus, keyboard and form events.
+// Native inputs keep their focus, keyboard and form events. A drag supplies
+// a temporary position only, so the same gesture works without the renderer.
 import { bindSurfaces } from './surfaces'
 export { bindSurfaces }
 import { drawTrack, scaleOptics } from './components/controls/glass/draw'
@@ -27,8 +28,11 @@ async function mount(input: HTMLInputElement, runtime: Runtime): Promise<Mounted
         unit, width: 0, height: 72, cursorLight: true,
         step(dt) {
             const target = read()
-            const moving = stepSpring(pos, target, toggle ? 16 : 42, toggle ? .72 : 1, dt)
-            const held = down || (toggle && Math.abs(target - pos.x) > .08)
+            const drag = toggle && host.style.getPropertyValue('--toggle-position')
+            // Track the pointer directly and engage the spring only on release.
+            if (drag) { pos.x = Number(drag); pos.v = 0 }
+            const moving = !drag && stepSpring(pos, target, toggle ? 22 : 42, toggle ? .9 : 1, dt)
+            const held = down || !!drag || (toggle && Math.abs(target - pos.x) > .08)
             const swelling = stepSpring(press, Number(held), PRESS.omega, PRESS.zeta, dt)
             return moving || swelling
         },
@@ -66,11 +70,15 @@ async function mount(input: HTMLInputElement, runtime: Runtime): Promise<Mounted
     const events = new AbortController()
     const options = { signal: events.signal }
     input.addEventListener('input', view.invalidate, options)
-    input.addEventListener('pointerdown', () => { down = true; view.invalidate() }, options)
-    const release = () => { if (down) { down = false; view.invalidate() } }
-    window.addEventListener('pointerup', release, options)
-    window.addEventListener('pointercancel', release, options)
-    window.addEventListener('blur', release, options)
+    if (toggle) {
+        input.addEventListener('togglemove', view.invalidate, options)
+    } else {
+        input.addEventListener('pointerdown', () => { down = true; view.invalidate() }, options)
+        const release = () => { if (down) { down = false; view.invalidate() } }
+        window.addEventListener('pointerup', release, options)
+        window.addEventListener('pointercancel', release, options)
+        window.addEventListener('blur', release, options)
+    }
     host.append(canvas)
     const update = () => { measure(); view.invalidate() }
     const resize = new ResizeObserver(update)
@@ -86,22 +94,27 @@ async function mount(input: HTMLInputElement, runtime: Runtime): Promise<Mounted
     }
 }
 
-// One renderer for the visible section. An async renderer may finish after a section closes.
 export function bindSettings(modal: HTMLElement) {
     // Keep references while the formatting toolbar moves in and out of panes.
     bindSurfaces(document.querySelectorAll<HTMLElement>(
         '.sidebar-main-buttons, .sidebar-bottom-buttons, .tool-lens, .view-glass, .tab-glass'
     ))
+    bindControls(modal, true)
+}
+
+// One renderer for the visible settings section or an open plugin sheet.
+// An async renderer may finish after its sheet closes.
+export function bindControls(modal: HTMLElement, settings = false) {
     const root = document.documentElement
     const motion = matchMedia('(prefers-reduced-motion: reduce)')
     const active = new Map<HTMLInputElement, Promise<Mounted>>()
+    const selector = (settings ? '.settings-panel.is-active ' : '') +
+        ':is(.setting-toggle, .glass-range) > input:enabled:not([hidden] *)'
     let unavailable = false
     function sync() {
-        const enabled = !unavailable && !motion.matches && modal.classList.contains('show') &&
+        const enabled = !unavailable && !motion.matches && (!settings || modal.classList.contains('show')) &&
             root.dataset.liquidGlass && root.dataset.liquidGlass !== 'off' && root.dataset.lgQuality !== 'low'
-        const inputs = new Set(enabled ? modal.querySelectorAll<HTMLInputElement>(
-            '.settings-panel.is-active :is(.setting-toggle, .glass-range) > input:enabled:not([hidden] *)'
-        ) : [])
+        const inputs = new Set(enabled ? modal.querySelectorAll<HTMLInputElement>(selector) : [])
         for (const [input, pending] of active) {
             if (inputs.has(input)) continue
             active.delete(input)
@@ -131,6 +144,14 @@ export function bindSettings(modal: HTMLElement) {
     if (plugins) observer.observe(plugins, { childList: true, subtree: true })
     observer.observe(root, { attributes: true, attributeFilter: ['data-liquid-glass', 'data-theme', 'data-lg-quality'] })
     motion.addEventListener('change', sync)
-    window.addEventListener('fgs-settings', () => queueMicrotask(sync))
+    const update = () => queueMicrotask(sync)
+    window.addEventListener('fgs-settings', update)
     sync()
+    return () => {
+        unavailable = true
+        observer.disconnect()
+        motion.removeEventListener('change', sync)
+        window.removeEventListener('fgs-settings', update)
+        sync()
+    }
 }

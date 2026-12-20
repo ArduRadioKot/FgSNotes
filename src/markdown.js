@@ -1,16 +1,54 @@
 function escapeMarkdownHTML(text) {
     return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
+// Both renderers use the same URL rules. A pasted browser URL on a line of
+// its own can be shown without changing the note or guessing at ordinary links.
+const imagePattern = /!\[((?:\\.|[^\]\\])*)\]\([ \t]*(?:<([^>\n]+)>|((?:[^\s()\\]|\\.|\((?:[^\s()\\]|\\.|\([^()\s]*\))*\))+))(?:[ \t]+(?:"([^"]*)"|'([^']*)'|\(([^()]*)\)))?[ \t]*\)/g;
+function isWebImageURL(url) {
+    if (!/^https?:\/\/[^\s<>"]+$/i.test(url)) return false;
+    try {
+        const { username, password } = new URL(url);
+        return !username && !password;
+    } catch { return false; }
+}
+function imageSource(url) {
+    if (/^data:image\/(?:png|jpeg|gif|webp|avif|svg\+xml);base64,[A-Za-z0-9+/=]+$/i.test(url)) return url;
+    if (isWebImageURL(url)) return url;
+    // Keep relative assets working, but do not expose file URLs or other protocols.
+    return !/^[\s/\\]|[:\x00-\x1f]/.test(url) ? url : null;
+}
+function markdownImage(text) {
+    if (/^https?:/i.test(text)) {
+        if (!/\.(?:png|jpe?g|gif|webp|avif|svg|bmp|ico)(?:[?#]|$)|[?&](?:format|fm)=(?:png|jpe?g|gif|webp|avif)(?:&|$)/i.test(text) || !isWebImageURL(text)) return null;
+        const parsed = new URL(text);
+        return { src: text, alt: parsed.pathname.split('/').pop() || parsed.hostname };
+    }
+    const match = text.matchAll(imagePattern).next().value;
+    if (!match || match[0] !== text) return null;
+    const src = imageSource((match[2]?.replace(/ /g, '%20') || match[3]).replace(/\\([()])/g, '$1'));
+    if (!src) return null;
+    return { src, alt: match[1].replace(/\\([\[\]\\])/g, '$1'), title: match[4] || match[5] || match[6] };
+}
+function markdownImageHTML({ src, alt, title }) {
+    const hint = title ? ` title="${escapeMarkdownHTML(title)}"` : '';
+    return `<img src="${escapeMarkdownHTML(src)}" alt="${escapeMarkdownHTML(alt)}"${hint} loading="lazy" decoding="async" referrerpolicy="no-referrer">`;
+}
 function markdownInline(source) {
+    const url = source.trim();
+    if (/^https?:/i.test(url)) {
+        const image = markdownImage(url);
+        if (image) return markdownImageHTML(image);
+    }
     const fragments = [];
     const keep = html => `\u0000${fragments.push(html) - 1}\u0000`;
     const safeURL = url => /^(?:https?:\/\/|mailto:|#|\.\.?\/)/i.test(url) || !/^[\w\s]*:|^\/\//.test(url);
-    // Pictures may be embedded (plugins draw them into the note); links and anything else with a scheme stay refused.
-    const safeImage = url => safeURL(url) || /^data:image\/(?:png|jpeg|gif|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/i.test(url);
     let text = source.replace(/`([^`]+)`/g, (_, code) => keep(`<code>${escapeMarkdownHTML(code)}</code>`));
     // $formula$: no space inside the dollars and no digit right after the closing one, so "$5 and $10" stays text.
     text = text.replace(/(?<![\\$])\$(?![\s$])((?:\\.|[^$\\\n])+?)(?<!\s)\$(?![\d$])/g, (_, tex) => keep(`<span class="math" data-tex="${escapeMarkdownHTML(tex)}">${escapeMarkdownHTML(tex)}</span>`));
-    text = text.replace(/!\[([^\]]*)\]\(([^\s)]+)\)/g, (_, alt, url) => safeImage(url) ? keep(`<img src="${escapeMarkdownHTML(url)}" alt="${escapeMarkdownHTML(alt)}" loading="lazy">`) : escapeMarkdownHTML(alt));
+    text = text.replace(imagePattern, (source, alt) => {
+        const image = markdownImage(source);
+        return image ? keep(markdownImageHTML(image)) : alt;
+    });
     text = text.replace(/\[([^\]]+)\]\(([^\s)]+)\)/g, (_, label, url) => safeURL(url) ? keep(`<a href="${escapeMarkdownHTML(url)}">${escapeMarkdownHTML(label)}</a>`) : escapeMarkdownHTML(label));
     text = escapeMarkdownHTML(text)
         .replace(/&lt;(\/?(?:u|sup|sub))&gt;/g, '<$1>')

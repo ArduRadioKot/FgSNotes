@@ -369,12 +369,12 @@ function mountBoard(host, tab, existing, origin) {
       </div>
       <div class="exd-dock exd-top">
         <div class="exd-panel exd-history" role="group" aria-label="История"></div>
-        <div class="exd-panel exd-tools" role="group" aria-label="Инструменты"></div>
+        <div class="exd-panel exd-tools" data-scrub role="group" aria-label="Инструменты"></div>
         <div class="exd-actions"><div class="exd-panel"></div></div>
       </div>
       <div class="exd-dock exd-bottom">
         <div class="exd-panel exd-zoom" role="group" aria-label="Масштаб"></div>
-        <div class="exd-panel exd-palette" role="group" aria-label="Цвет и толщина"></div>
+        <div class="exd-panel exd-palette" data-scrub role="group" aria-label="Цвет и толщина"></div>
         <div class="exd-panel exd-view" role="group" aria-label="Вид холста"></div>
       </div>
       <dialog class="exd-confirm" aria-label="Закрыть рисунок?">
@@ -465,6 +465,7 @@ function mountBoard(host, tab, existing, origin) {
     const swatches = INKS.map(([name, ink]) => {
         const b = button('', name, () => { color = b.dataset.color; sync(); });
         b.className = 'exd-sw';
+        b.dataset.scrubSet = 'color';
         b.dataset.color = ink || surface.ink;
         b.style.setProperty('--c', b.dataset.color);
         return b;
@@ -472,6 +473,7 @@ function mountBoard(host, tab, existing, origin) {
     const widths = WIDTHS.map(w => {
         const b = button('', 'Толщина {n} пикс.', () => { width = w; sync(); });
         b.className = 'exd-wd';
+        b.dataset.scrubSet = 'width';
         b.dataset.width = w;
         b.innerHTML = `<i style="--dot:${w * 2 + 1}px"></i>`;
         return b;

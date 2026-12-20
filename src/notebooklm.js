@@ -342,7 +342,7 @@
             const paneTab = name => `<button type="button" class="lm-tab" role="tab" data-lm-pane="${name}"><span class="lm-tab-label"></span><span class="lm-tab-count" data-i18n-skip></span></button>`;
             element.innerHTML = `<header class="lm-top">
                 <div class="lm-top-copy"><h2></h2><p class="lm-lead"></p></div>
-                <div class="lm-tabs" role="tablist">${paneTab('sources')}${paneTab('chat')}${paneTab('studio')}</div>
+                <div class="lm-tabs" data-scrub role="tablist">${paneTab('sources')}${paneTab('chat')}${paneTab('studio')}</div>
                 <p class="lm-status" role="status" data-i18n-skip hidden></p>
                 <button type="button" class="ai-model" data-lm="model" aria-haspopup="dialog" aria-expanded="false"><span class="ai-model-name" data-i18n-skip></span>${icon('chevron-down')}</button>
             </header>
@@ -381,7 +381,7 @@
                     <header class="lm-studio-head">
                         <div class="lm-studio-copy"><h3 class="lm-col-title" data-col="studio"></h3><p class="lm-studio-lead"></p></div>
                     </header>
-                    <div class="lm-formats" role="radiogroup"></div>
+                    <div class="lm-formats" data-scrub="vertical" role="radiogroup"></div>
                     <p class="lm-chosen" aria-live="polite"></p>
                     <pre class="lm-preview" data-i18n-skip hidden></pre>
                     <div class="lm-studio-foot">

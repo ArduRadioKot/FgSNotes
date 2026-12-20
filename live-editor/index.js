@@ -157,6 +157,34 @@ function editOnClick(view, node) {
         view.focus();
     });
 }
+class ImageWidget extends WidgetType {
+    constructor(image) { super(); this.image = image; }
+    eq(other) {
+        const { src, alt, title } = this.image;
+        return other.image.src === src && other.image.alt === alt && other.image.title === title;
+    }
+    toDOM(view) {
+        const image = document.createElement('img');
+        image.className = 'cm-note-image';
+        image.alt = this.image.alt;
+        if (this.image.title) image.title = this.image.title;
+        image.referrerPolicy = 'no-referrer';
+        image.decoding = 'async';
+        image.draggable = false;
+        image.onload = image.onerror = () => { if (image.isConnected) view.requestMeasure(); };
+        image.addEventListener('mousedown', event => {
+            event.preventDefault();
+            // The caret at either boundary leaves the preview visible. A click
+            // puts it inside the Markdown, where the URL and alt can be edited.
+            const anchor = view.posAtDOM(image, 0) + 1;
+            view.dispatch({ selection: { anchor } });
+            view.focus();
+        });
+        image.src = this.image.src;
+        return image;
+    }
+    ignoreEvent() { return true; }
+}
 class TableWidget extends WidgetType {
     constructor(source) { super(); this.source = source; }
     eq(other) { return other.source === this.source; }
@@ -301,6 +329,13 @@ function buildDecorations(view) {
                         add(node.from, Math.min(line.to, node.to + (doc.sliceString(node.to, node.to + 1) === ' ' ? 1 : 0)), hide);
                     }
                     return;
+                }
+                if (name === 'Image' || name === 'URL') {
+                    if (name === 'URL' && doc.lineAt(node.from).text.trim() !== doc.sliceString(node.from, node.to)) return;
+                    if (selection.some(range => range.from < node.to && range.to > node.from)) return false;
+                    const image = window.markdownImage(doc.sliceString(node.from, node.to));
+                    if (image) add(node.from, node.to, Decoration.replace({ widget: new ImageWidget(image) }));
+                    return false;
                 }
                 if (name === 'StrongEmphasis') add(node.from, node.to, mark('cm-strong'));
                 else if (name === 'Emphasis') add(node.from, node.to, mark('cm-em'));

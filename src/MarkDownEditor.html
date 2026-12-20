@@ -109,7 +109,7 @@
               data-icon="plus"
             ></button>
           </div>
-          <div class="view-switch" role="group" aria-label="Режим отображения">
+          <div class="view-switch" data-scrub role="group" aria-label="Режим отображения">
             <button
               data-view="editor"
               aria-pressed="false"
@@ -313,7 +313,7 @@
       <div class="modal-content settings-window" data-glass="dialog">
         <nav class="settings-nav" aria-label="Разделы настроек">
           <div class="settings-nav-header" id="settings-title">Настройки</div>
-          <div class="settings-nav-list" role="tablist" aria-orientation="vertical">
+          <div class="settings-nav-list" data-scrub="vertical" role="tablist" aria-orientation="vertical">
             <button
               type="button"
               class="settings-nav-item is-active"
@@ -435,7 +435,7 @@
                       <option value="legacy-dark">Старая тёмная</option>
                       <option value="legacy-light">Старая светлая</option>
                     </select>
-                    <div class="theme-choices" role="radiogroup" aria-labelledby="theme-label"></div>
+                    <div class="theme-choices" data-scrub role="radiogroup" aria-labelledby="theme-label"></div>
                   </div>
                 </div>
                 <div class="setting-item">
@@ -457,7 +457,7 @@
                     <div class="setting-desc">Кнопки, переключатели, ссылки и выделение текста</div>
                   </div>
                   <div class="setting-control">
-                    <div class="accent-picker" role="radiogroup" aria-labelledby="accent-label">
+                    <div class="accent-picker" data-scrub role="radiogroup" aria-labelledby="accent-label">
                       <button type="button" class="accent-swatch accent-default" role="radio" data-accent="default" aria-label="Из темы" title="Из темы"></button>
                       <button type="button" class="accent-swatch" role="radio" data-accent="#21aabe" style="--c:#21aabe" aria-label="Бирюзовый" title="Бирюзовый"></button>
                       <button type="button" class="accent-swatch" role="radio" data-accent="#4cb35f" style="--c:#4cb35f" aria-label="Зелёный" title="Зелёный"></button>
@@ -650,10 +650,33 @@
             </section>
 
             <section class="settings-panel" data-settings-panel="tools" role="tabpanel" hidden>
+              <h3 class="settings-heading" id="format-heading">Нижняя панель инструментов</h3>
+              <div class="settings-group toolbar-customize">
+                <div class="toolbar-sample">
+                  <div class="toolbar-preview" aria-hidden="true"></div>
+                  <span class="setting-desc" hidden>Все кнопки форматирования скрыты</span>
+                </div>
+                <div class="setting-item">
+                  <span class="setting-name" id="size-label">Размер кнопок</span>
+                  <div class="tool-segments" data-scrub data-setting="toolbar-size" role="group" aria-labelledby="size-label">
+                    <button type="button" value="small">Маленький</button>
+                    <button type="button" value="medium">Средний</button>
+                    <button type="button" value="large">Большой</button>
+                  </div>
+                </div>
+                <div class="setting-item">
+                  <span class="setting-name" id="spacing-label">Интервал</span>
+                  <div class="tool-segments" data-scrub data-setting="toolbar-spacing" role="group" aria-labelledby="spacing-label">
+                    <button type="button" value="compact">Плотный</button>
+                    <button type="button" value="regular">Обычный</button>
+                    <button type="button" value="wide">Широкий</button>
+                  </div>
+                </div>
+              </div>
+              <p class="settings-note tool-hint">Потяните за точки, чтобы изменить порядок кнопок.</p>
+              <div class="settings-group tool-options" data-tools="format-tools" role="group" aria-labelledby="format-heading"></div>
               <h3 class="settings-heading" id="quick-heading">Быстрые действия чата</h3>
               <div class="settings-group tool-options" data-tools="quick-actions" role="group" aria-labelledby="quick-heading"></div>
-              <h3 class="settings-heading" id="format-heading">Панель форматирования</h3>
-              <div class="settings-group tool-options" data-tools="format-tools" role="group" aria-labelledby="format-heading"></div>
               <h3 class="settings-heading desktop-only" id="sidebar-heading">Боковая панель</h3>
               <div class="settings-group tool-options desktop-only" data-tools="sidebar-tools" role="group" aria-labelledby="sidebar-heading"></div>
               <div class="tool-reset"><button type="button" class="button-secondary" id="restore-tools">Вернуть стандартный набор</button></div>
@@ -1027,6 +1050,8 @@
     <script src="notebook.js"></script>
     <script src="store.js"></script>
     <script src="panes.js"></script>
+    <script src="selection.js"></script>
+    <script src="toggles.js"></script>
     <script src="editor.js"></script>
     <script src="resize.js"></script>
     <script src="liquid-glass/optics.js"></script>

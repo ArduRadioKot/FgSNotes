@@ -72,8 +72,10 @@
     .tools-dock { position: static; padding: 0; display: none; }
     html.editing .tools-dock, html.kb-open .tools-dock { display: block; padding-bottom: var(--m-gap); }
     .tool-lens { width: 100%; border-radius: 26px; background: var(--m-shine), var(--raised); box-shadow: var(--m-depth); }
-    .editor-tools { gap: 2px; padding: 4px 8px; }
-    .tool-button { width: 44px; height: 44px; border-radius: 22px; }
+    .tool-segments { width: 100%; }
+    .tool-segments button { height: 38px; }
+    .editor-tools, .toolbar-preview:not([hidden]) { padding: 4px 8px; }
+    .tool-button, .toolbar-sample-item { width: max(44px, calc(var(--tool-size) + 10px + var(--tool-inset, 0px))); height: max(44px, calc(var(--tool-size) + 10px)); }
     .tool-group { padding: 0 2px; }
 
     /* the notes drawer: revealed with clip-path so nothing sits outside the screen; --m-open follows the finger */

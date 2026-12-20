@@ -67,3 +67,16 @@ test('embedded base64 pictures are allowed, other data URLs are not', () => {
     assert.doesNotMatch(parseMarkdown('![x](data:text/html;base64,PGI+)'), /<img/);
     assert.doesNotMatch(parseMarkdown('[x](data:image/png;base64,AAAA)'), /<a /);
 });
+
+test('images support web addresses with parentheses, titles, queries and direct URLs', () => {
+    const source = '![План](https://img.example/map_(2).png?a=1&b=2 "Вид")';
+    assert.match(parseMarkdown(source), /src="https:\/\/img.example\/map_\(2\).png\?a=1&amp;b=2" alt="План" title="Вид"/);
+    assert.match(parseMarkdown('![](<https://assets.example/my photo.webp>)'), /my%20photo.webp/);
+    const url = 'https://img.example/photo.AVIF?size=640';
+    assert.match(parseMarkdown(url), /<img .*referrerpolicy="no-referrer"/);
+    assert.doesNotMatch(parseMarkdown('Это ' + url + '\n' + '`' + url + '`'), /<img/);
+    assert.doesNotMatch(parseMarkdown('[Открыть](' + url + ')'), /<img/);
+    for (const src of ['file:///private.txt', 'javascript:alert(1)', 'data:text/html;base64,QQ==', 'https://user:pass@img.example/a.png']) {
+        assert.doesNotMatch(parseMarkdown('![x](' + src + ')'), /<img/);
+    }
+});

@@ -87,7 +87,7 @@
         host.classList.add('nl');
         host.innerHTML = `
             <label class="nl-search">${icon('search')}<input type="search" placeholder="Поиск по заметкам" aria-label="Поиск по заметкам" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-            <div class="nl-bar"><div class="nl-tags" role="group" aria-label="Теги"></div><button type="button" class="nl-sort"></button></div>
+            <div class="nl-bar"><div class="nl-tags" data-scrub role="group" aria-label="Теги"></div><button type="button" class="nl-sort"></button></div>
             <div class="nl-scroll">
                 <ul class="nl-list"></ul>
                 <p class="nl-empty" hidden>Ничего не найдено</p>
@@ -254,12 +254,12 @@
             <div class="nl nl-lib">
                 <div class="nl-bin">
                     <div class="nl-bin-side nl-scroll">
-                        <div class="nl-sections" role="group" aria-label="Заметки">${navItem('notes', 'Заметки')}${navItem('trash', 'Корзина')}</div>
+                        <div class="nl-sections" data-scrub role="group" aria-label="Заметки">${navItem('notes', 'Заметки')}${navItem('trash', 'Корзина')}</div>
                         <div class="nl-lib-tools">
                             <label class="nl-search">${icon('search')}<input type="search" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
                             <button type="button" class="icon-button nl-sort">${icon('sort')}</button>
                         </div>
-                        <div class="nl-tags" role="group" aria-label="Теги"></div>
+                        <div class="nl-tags" data-scrub role="group" aria-label="Теги"></div>
                         <ul class="nl-list"></ul>
                         <p class="nl-bin-empty" hidden></p>
                         <div class="nl-bin-foot" hidden>
