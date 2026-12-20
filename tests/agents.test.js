@@ -170,19 +170,13 @@ test('Codex streams the answer and stays in the read-only sandbox', { skip: proc
     assert.doesNotMatch(seen.argv.join(' '), BANNED);
 });
 
-test('stopping the request kills the program', { skip: process.platform === 'win32' }, async () => {
+test('stopping the request kills the program', { skip: process.platform === 'win32', timeout: 4000 }, async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fgs-abort-'));
     const bin = script(dir, 'claude', 'setInterval(() => {}, 1000);\n');
-    const controller = new AbortController();
-    const pending = agents.chat({
+    const result = await agents.chat({
         provider: 'claude-code', bin, help: '--print', model: '',
         messages: [{ role: 'user', content: 'жди' }]
-    }, () => {}, controller.signal);
-    setTimeout(() => controller.abort(), 80);
-    const result = await Promise.race([
-        pending,
-        new Promise(resolve => setTimeout(() => resolve({ timeout: true }), 4000))
-    ]);
+    }, () => {}, AbortSignal.timeout(80));
     assert.equal(result.aborted, true);
     assert.equal(result.timeout, undefined);
 });

@@ -1,23 +1,18 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const http = require('node:http');
+const { server } = require('./http-server');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const providers = require('../providers');
 const { createKeystore } = require('../keystore');
 
-function server(handler) {
-    return new Promise(resolve => {
-        const instance = http.createServer(handler).listen(0, '127.0.0.1', () => resolve({ instance, url: `http://127.0.0.1:${instance.address().port}` }));
-    });
-}
 const readBody = req => new Promise(resolve => { let body = ''; req.on('data', part => { body += part; }); req.on('end', () => resolve(body ? JSON.parse(body) : {})); });
 const collect = async (options) => { let text = ''; const result = await providers.chat(options, delta => { text += delta; }); return { result, text }; };
 
 test('OpenAI-compatible: lists chat models and streams SSE split across chunks, sending the bearer key', async () => {
     const seen = {};
-    const { instance, url } = await server(async (req, res) => {
+    const { url } = await server(async (req, res) => {
         seen.auth = req.headers.authorization;
         if (req.url === '/models') return res.end(JSON.stringify({ data: [{ id: 'gpt-b' }, { id: 'text-embedding-3' }, { id: 'gpt-a' }, { id: 'whisper-1' }] }));
         seen.body = await readBody(req);
@@ -33,12 +28,11 @@ test('OpenAI-compatible: lists chat models and streams SSE split across chunks, 
     assert.equal(seen.auth, 'Bearer sk-test');
     assert.equal(seen.body.stream, true);
     assert.equal(seen.body.messages.length, 2);
-    instance.close();
 });
 
 test('Anthropic: system prompt is separate, text deltas are streamed, key goes in x-api-key', async () => {
     const seen = {};
-    const { instance, url } = await server(async (req, res) => {
+    const { url } = await server(async (req, res) => {
         seen.headers = req.headers;
         seen.body = await readBody(req);
         const events = [{ type: 'message_start' }, { type: 'content_block_delta', delta: { type: 'text_delta', text: 'Hel' } }, { type: 'content_block_delta', delta: { type: 'text_delta', text: 'lo' } }, { type: 'message_stop' }];
@@ -56,12 +50,11 @@ test('Anthropic: system prompt is separate, text deltas are streamed, key goes i
     assert.equal(seen.body.system, 'Be brief');
     assert.deepEqual(seen.body.messages, [{ role: 'user', content: 'Hi' }]);
     assert.ok(seen.body.max_tokens > 0);
-    instance.close();
 });
 
 test('Gemini: roles are mapped, the key goes in a header, only generateContent models are listed', async () => {
     const seen = {};
-    const { instance, url } = await server(async (req, res) => {
+    const { url } = await server(async (req, res) => {
         seen.key = req.headers['x-goog-api-key'];
         if (req.url.startsWith('/v1beta/models?')) return res.end(JSON.stringify({ models: [{ name: 'models/gemini-b', supportedGenerationMethods: ['generateContent'] }, { name: 'models/embed', supportedGenerationMethods: ['embedContent'] }] }));
         seen.url = req.url;
@@ -79,17 +72,15 @@ test('Gemini: roles are mapped, the key goes in a header, only generateContent m
     assert.match(seen.url, /gemini-b:streamGenerateContent\?alt=sse/);
     assert.deepEqual(seen.body.contents.map(entry => entry.role), ['user', 'model']);
     assert.equal(seen.body.systemInstruction.parts[0].text, 'S');
-    instance.close();
 });
 
 test('errors are explained: missing key, rejected key, rate limit, bad address', async () => {
     assert.match((await providers.chat({ provider: 'openai', model: 'm', messages: [] }, () => {})).error, /ключ API/);
-    const { instance, url } = await server((req, res) => { res.statusCode = req.url.includes('limit') ? 429 : 401; res.end(JSON.stringify({ error: { message: 'nope' } })); });
+    const { url } = await server((req, res) => { res.statusCode = req.url.includes('limit') ? 429 : 401; res.end(JSON.stringify({ error: { message: 'nope' } })); });
     assert.match((await providers.chat({ provider: 'custom', url, key: 'bad', model: 'm', messages: [] }, () => {})).error, /не принял ключ/);
     assert.match((await providers.chat({ provider: 'custom', url: url + '/limit', key: 'k', model: 'm', messages: [] }, () => {})).error, /лимит/);
     assert.match((await providers.listModels({ provider: 'custom', url: 'ftp://x' })).error, /http/);
     assert.throws(() => providers.baseOf('nobody'), /Неизвестный/);
-    instance.close();
 });
 
 test('local and custom providers do not need a key; hosted ones do', () => {
@@ -116,7 +107,7 @@ test('keystore encrypts when it can, never returns keys through status, and surv
 });
 
 test('reasoning is streamed separately from the answer (OpenAI-compatible reasoning_content)', async () => {
-    const { instance, url } = await server(async (req, res) => {
+    const { url } = await server(async (req, res) => {
         await readBody(req);
         const events = [{ choices: [{ delta: { reasoning_content: 'Надо ' } }] }, { choices: [{ delta: { reasoning_content: 'подумать' } }] }, { choices: [{ delta: { content: 'Ответ' } }] }];
         res.end(events.map(event => 'data: ' + JSON.stringify(event) + '\n\n').join('') + 'data: [DONE]\n\n');
@@ -126,12 +117,11 @@ test('reasoning is streamed separately from the answer (OpenAI-compatible reason
     assert.equal(result.ok, true);
     assert.equal(text, 'Ответ');
     assert.equal(thoughts, 'Надо подумать');
-    instance.close();
 });
 
 test('Anthropic: no short answer cap, steps down when the model has a lower ceiling, thinking is retried without when rejected', async () => {
     const bodies = [];
-    const { instance, url } = await server(async (req, res) => {
+    const { url } = await server(async (req, res) => {
         const body = await readBody(req);
         bodies.push(body);
         if (body.max_tokens > 8192) { res.statusCode = 400; return res.end(JSON.stringify({ error: { message: `max_tokens: ${body.max_tokens} > 8192, which is the maximum allowed number of output tokens for this model` } })); }
@@ -148,5 +138,4 @@ test('Anthropic: no short answer cap, steps down when the model has a lower ceil
     assert.ok(bodies[0].thinking && bodies[0].thinking.budget_tokens < bodies[0].max_tokens);
     assert.equal(bodies.at(-1).max_tokens, 8192);
     assert.equal(bodies.at(-1).thinking, undefined);
-    instance.close();
 });

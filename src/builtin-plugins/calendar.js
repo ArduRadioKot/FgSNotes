@@ -310,7 +310,8 @@ fgs.addStyle(`
 .cal-now { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid var(--cal-red); z-index: 1; pointer-events: none; }
 .cal-now::before { content: ''; position: absolute; left: -4px; top: -5px; width: 9px; height: 9px; border-radius: 50%; background: var(--cal-red); }
 /* Sheets and menus */
-.cal-veil { position: absolute; inset: 0; z-index: 10; display: grid; place-items: center; padding: 10px; background: var(--overlay); backdrop-filter: blur(5px); }
+.cal-veil { position: absolute; inset: 0; z-index: 10; display: grid; place-items: center; padding: 10px; background: var(--overlay); }
+[data-liquid-glass]:not([data-liquid-glass="off"]) .cal-veil { backdrop-filter: blur(5px); }
 .cal-sheet {
     width: min(420px, 100%); max-height: 100%; padding: 20px; overflow: auto; overscroll-behavior: contain;
     border-radius: 22px; background: var(--card-bg); box-shadow: var(--shadow-float);
@@ -341,9 +342,7 @@ fgs.addStyle(`
 .cal-menu button { min-height: 35px; padding: 5px 10px; justify-content: flex-start; gap: 10px; text-align: left; }
 .cal-menu .icon { color: var(--text-muted); }
 .cal-menu button:hover { background: var(--fill); }
-@media (max-width: 720px), (hover: none) and (pointer: coarse) {
-    .workspace:has(.cal) .sidebar-toolbar { display: none; }
-}
+:where([data-touch-shell]) .workspace:has(.cal) .sidebar-toolbar { display: none; }
 @container calendar (max-width: 950px) {
     .cal-main { grid-template-columns: minmax(0, 1fr) 220px; gap: 10px; padding: 0 12px 12px; }
     .cal-side { padding: 14px; }

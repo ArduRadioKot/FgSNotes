@@ -1,6 +1,6 @@
 /* Only a window with native vibrancy can show the desktop through the page. */
-:root[data-native-blur="on"][data-liquid-glass]:not([data-liquid-glass="off"]),
-:root[data-native-blur="on"][data-liquid-glass]:not([data-liquid-glass="off"]) body { background: transparent; }
+:root[data-native-blur="on"][data-glass-scope="window"]:not([data-liquid-glass="off"]),
+:root[data-native-blur="on"][data-glass-scope="window"]:not([data-liquid-glass="off"]) body { background: transparent; }
 
 :root[data-liquid-glass]:not([data-liquid-glass="off"]) {
     --lg-panel: color-mix(in srgb, var(--card-bg) calc(var(--lg-island) * 100%), transparent);
@@ -28,45 +28,84 @@
     --lg-lens-alpha: calc(.40 + var(--lg-opacity) * .64);
 }
 
+/* Solid controls use the same shapes and contrast hierarchy as the lenses. */
+:root[data-liquid-glass="off"] {
+    --lg-control: color-mix(in srgb, var(--text-color) 3%, var(--card-bg));
+    --lg-track: color-mix(in srgb, var(--window-bg) 70%, var(--card-bg));
+    --lg-selected: color-mix(in srgb, var(--text-color) 8%, var(--card-bg));
+    --lg-lens-fill: var(--raised);
+    --lg-lens-alpha: 1;
+    --lg-sheen: none;
+    --lg-edge: inset 0 0 0 1px var(--separator);
+    --lg-lift: 0 2px 6px rgb(0 0 0 / .1);
+}
+:root[data-liquid-glass="off"][data-theme$="light"] {
+    --lg-control: var(--card-bg);
+    --lg-track: color-mix(in srgb, var(--text-color) 7%, var(--window-bg));
+    --lg-selected: var(--card-bg);
+    --lg-lens-fill: var(--card-bg);
+}
+[data-liquid-glass="off"] .tool-lens {
+    background: var(--lg-lens-fill);
+    box-shadow: var(--lg-edge), var(--lg-lift);
+}
+[data-liquid-glass="off"] .workspace[data-dropping] .editor-wrapper::after {
+    background: var(--card-bg);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
+
+/* Phone and tablet windows stay opaque, including in an installed WebView. */
+:root[data-glass-scope="controls"] {
+    --m-glass: color-mix(in srgb, var(--lg-lens-fill) calc(var(--lg-lens-alpha) * 100%), transparent);
+    --m-shine: var(--lg-sheen);
+    --m-depth: var(--lg-edge), var(--lg-lift);
+}
+[data-glass-scope="controls"] :is(.m-pill, .m-view, .m-icon, .settings-main-header .close-modal).lg {
+    background: var(--m-shine), var(--m-glass);
+    box-shadow: var(--m-depth);
+}
+#glass-details .setting-item[hidden] { display: none; }
+
 /* The window and paper are quiet. Only the controls floating over them have polished edges. */
-[data-liquid-glass]:not([data-liquid-glass="off"]) .workspace {
+[data-glass-scope="window"]:not([data-liquid-glass="off"]) .workspace {
     background:
         radial-gradient(60% 78% at 0 0, color-mix(in srgb, var(--text-color) 6%, transparent), transparent 80%),
         radial-gradient(38% 78% at 0 66%, rgb(108 154 141 / .065), transparent),
         color-mix(in srgb, var(--lg-tint) calc(var(--lg-substrate) * 100%), transparent);
 }
 /* Use the editor surface for document panels. */
-[data-liquid-glass]:not([data-liquid-glass="off"]) .editor-column { background: var(--tab-fill); }
-[data-liquid-glass]:not([data-liquid-glass="off"]) .preview-column {
+[data-glass-scope="window"]:not([data-liquid-glass="off"]) .editor-column { background: var(--tab-fill); }
+[data-glass-scope="window"]:not([data-liquid-glass="off"]) .preview-column {
     background: color-mix(in srgb, var(--preview-bg) calc(var(--lg-island) * 100%), transparent);
 }
-[data-liquid-glass]:not([data-liquid-glass="off"]) .editor-stage > .ai-panel {
+[data-glass-scope="window"]:not([data-liquid-glass="off"]) .editor-stage > .ai-panel {
     background: var(--lg-panel);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-color) 5%, transparent);
 }
-[data-liquid-glass]:not([data-liquid-glass="off"]) :is(.sidebar-main-buttons, .sidebar-bottom-buttons) {
+[data-liquid-glass] :is(.sidebar-main-buttons, .sidebar-bottom-buttons) {
     position: relative;
-    background: var(--lg-sheen), var(--lg-control);
+    background: var(--lg-sheen) var(--lg-control);
     box-shadow: var(--lg-edge), var(--lg-lift);
 }
-[data-liquid-glass]:not([data-liquid-glass="off"]) .sidebar-button { color: color-mix(in srgb, var(--text-color) 64%, var(--text-muted)); }
-[data-liquid-glass]:not([data-liquid-glass="off"]) .sidebar-button[aria-expanded="true"] { color: var(--accent-color); }
-[data-liquid-glass]:not([data-liquid-glass="off"]) :is(.tab-strip, .view-switch) {
+[data-liquid-glass] .sidebar-button { color: color-mix(in srgb, var(--text-color) 64%, var(--text-muted)); }
+[data-liquid-glass] .sidebar-button[aria-expanded="true"] { color: var(--accent-color); }
+[data-liquid-glass] :is(.tab-strip, .view-switch) {
     background: var(--lg-track);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-color) 5%, transparent);
 }
-[data-liquid-glass]:not([data-liquid-glass="off"]) :is(.tab-glass, .view-glass),
-[data-liquid-glass]:not([data-liquid-glass="off"]) .pane-leaf:not(.is-active) .tab-item.active {
-    background: var(--lg-sheen), var(--lg-selected);
+[data-liquid-glass] :is(.tab-glass, .view-glass),
+[data-liquid-glass] .pane-leaf:not(.is-active) .tab-item.active {
+    background: var(--lg-sheen) var(--lg-selected);
     box-shadow: var(--lg-edge), 0 1px 4px rgb(var(--lg-shadow-rgb) / .16);
 }
 @media (hover: hover) {
-    [data-liquid-glass]:not([data-liquid-glass="off"]) :is(.sidebar-button, .tool-button, .new-tab-button, .view-switch button[aria-pressed="false"]):hover:not(:disabled) {
+    [data-liquid-glass] :is(.sidebar-button, .tool-button, .new-tab-button, .view-switch button[aria-pressed="false"]):hover:not(:disabled) {
         background: var(--fill);
         color: var(--text-color);
     }
 }
-[data-liquid-glass]:not([data-liquid-glass="off"]) :is(.sidebar-button, .tool-button, .new-tab-button):active:not(:disabled) { background: var(--fill); }
+[data-liquid-glass] :is(.sidebar-button, .tool-button, .new-tab-button):active:not(:disabled) { background: var(--fill); }
 
 /* Scroll the tools inside the stationary lens so its highlights stay on the rim. */
 .tool-lens.lg {
@@ -78,7 +117,7 @@
     --lg-lens-fill: var(--card-bg);
     --lg-lens-alpha: .78;
 }
-.tool-lens.lg .tool-button { color: var(--text-color); }
+[data-liquid-glass] .tool-lens .tool-button { color: var(--text-color); }
 [data-liquid-glass]:not([data-liquid-glass="off"]) :is(.theme-menu, .model-menu) {
     background: var(--lg-sheen), color-mix(in srgb, var(--card-bg) 80%, transparent);
     -webkit-backdrop-filter: blur(26px) saturate(1.35);
@@ -87,41 +126,41 @@
 }
 
 /* A thicker material for windows. The opacity slider affects the settings window only. */
-[data-liquid-glass]:not([data-liquid-glass="off"]) #settings-modal .settings-window {
+[data-glass-scope="window"]:not([data-liquid-glass="off"]) #settings-modal .settings-window {
     background: color-mix(in srgb, var(--settings-pane, var(--window-bg)) calc(var(--sg-opacity) * 100%), transparent);
 }
-[data-liquid-glass]:not([data-liquid-glass="off"]) .settings-history {
+[data-liquid-glass] .settings-history {
     background: var(--lg-sheen), var(--fill-hover);
     box-shadow: var(--lg-edge), 0 1px 3px rgb(var(--lg-shadow-rgb) / .08);
 }
-[data-liquid-glass]:not([data-liquid-glass="off"]) .notes-window {
+[data-glass-scope="window"]:not([data-liquid-glass="off"]) .notes-window {
     --sg-opacity: .8;
     -webkit-backdrop-filter: blur(26px) saturate(1.3);
     backdrop-filter: blur(26px) saturate(1.3);
     box-shadow: var(--lg-edge), var(--shadow-float);
 }
-[data-liquid-glass]:not([data-liquid-glass="off"]) .settings-window .settings-nav { background: var(--lg-sheen), var(--fill); }
-[data-liquid-glass]:not([data-liquid-glass="off"]) .settings-window .settings-main { background: transparent; }
-[data-liquid-glass]:not([data-liquid-glass="off"]) .settings-window :is(.settings-group, .settings-panel.is-active:not(:has(.settings-group))) {
+[data-glass-scope="window"]:not([data-liquid-glass="off"]) .settings-window .settings-nav { background: var(--lg-sheen), var(--fill); }
+[data-glass-scope="window"]:not([data-liquid-glass="off"]) .settings-window .settings-main { background: transparent; }
+[data-glass-scope="window"]:not([data-liquid-glass="off"]) .settings-window :is(.settings-group, .settings-panel.is-active:not(:has(.settings-group))) {
     background: color-mix(in srgb, var(--settings-row, var(--card-bg)) calc(38% + var(--sg-opacity) * 58%), transparent);
 }
 
 /* Compact controls share a 32px height. Native selects keep their keyboard handling. */
-[data-liquid-glass]:not([data-liquid-glass="off"]) .settings-window :is(.setting-text, .button-secondary, .nl-search) {
+[data-liquid-glass] .settings-window :is(.setting-text, .button-secondary, .nl-search) {
     min-height: 32px;
     border-radius: 16px;
     padding-inline-start: 13px;
     box-shadow: inset 0 0 0 .5px var(--separator);
 }
-[data-liquid-glass]:not([data-liquid-glass="off"]) .settings-window .setting-text {
+[data-liquid-glass] .settings-window .setting-text {
     background: var(--lg-track);
     border-color: transparent;
 }
-[data-liquid-glass]:not([data-liquid-glass="off"]) .settings-window .button-secondary {
+[data-liquid-glass] .settings-window .button-secondary {
     position: relative;
     background-image: var(--lg-sheen);
 }
-:root[data-theme$="dark"][data-liquid-glass]:not([data-liquid-glass="off"]) .setting-toggle-track::after {
+:root[data-theme$="dark"][data-liquid-glass] .setting-toggle-track::after {
     background: rgb(234 242 244 / .88);
 }
 /* Matching, static reflections for native controls and the low-power path. */
@@ -148,7 +187,7 @@
     top: calc(50% - 30px);
     pointer-events: none;
 }
-.setting-toggle:has(.glass-control-canvas) { width: 50px; overflow: clip; overflow-clip-margin: 10px; }
+.setting-toggle:has(.glass-control-canvas) { overflow: clip; overflow-clip-margin: 10px; }
 .setting-toggle:has(.glass-control-canvas) .setting-toggle-track,
 .glass-range:has(.glass-control-canvas) input { opacity: 0; }
 :is(.glass-range, .setting-toggle):has(.glass-control-canvas):has(:focus-visible) {
@@ -158,7 +197,7 @@
 }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    [data-liquid-glass]:not([data-liquid-glass="off"]) :is(.tool-lens, .settings-window, .theme-menu, .model-menu) { background: var(--card-bg); }
+    :root[data-liquid-glass]:not([data-liquid-glass="off"]) :is(.tool-lens, .settings-window, .theme-menu, .model-menu, .m-pill, .m-view, .m-icon, .settings-main-header .close-modal) { background: var(--card-bg); }
 }
 
 /* WebGL replaces the painted edge only when the first frame is ready. */

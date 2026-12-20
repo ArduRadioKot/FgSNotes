@@ -155,10 +155,8 @@ fgs.addStyle(`
     .exd-dock button, .exd-sw::before { transition: transform .16s var(--ease-out), background-color .16s, color .16s; }
     .exd-dock button:active:enabled { transform: scale(.91); }
 }
-@media (max-width: 720px), (hover: none) and (pointer: coarse) {
-    .workspace:has(.exd-back) .sidebar-toolbar { display: none; }
-    .exd-panel { background: var(--m-shine), var(--m-glass); box-shadow: var(--m-depth); backdrop-filter: blur(18px); }
-}
+:where([data-touch-shell]) .workspace:has(.exd-back) .sidebar-toolbar { display: none; }
+[data-glass-scope="controls"] .exd-panel { background: var(--m-shine), var(--m-glass); box-shadow: var(--m-depth); }
 @container board (max-width: 780px) {
     .exd-dock { --edge-space: 12px; grid-template-columns: 1fr 1fr; }
     .exd-tools, .exd-palette { grid-column: 1 / -1; justify-self: center; }

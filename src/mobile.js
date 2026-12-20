@@ -29,14 +29,14 @@
     // `end` gets the distance and the speed (px per ms) at release. A drag along the other axis is left to scrolling.
     function drag(target, axis, { begin, move, end }) {
         let state = null;
-        const finish = () => {
+        const finish = cancelled => {
             const done = state;
             state = null;
-            if (done && done.locked) end(done.data, done.delta, done.speed);
+            if (done?.locked) end(done.data, cancelled ? 0 : done.delta, cancelled ? 0 : done.speed);
         };
         target.addEventListener('touchstart', event => {
-            if (state) finish();
-            if (event.touches.length !== 1) return;
+            if (state) finish(true);
+            if (!query.matches || event.touches.length !== 1) return;
             const touch = event.touches[0], data = begin(touch, event);
             if (data) state = { data, x: touch.clientX, y: touch.clientY, delta: 0, speed: 0, time: event.timeStamp, locked: false };
         }, { passive: true });
@@ -54,8 +54,8 @@
             state.time = event.timeStamp;
             if (move) move(state.data, delta);
         }, { passive: true });
-        target.addEventListener('touchend', finish, { passive: true });
-        target.addEventListener('touchcancel', finish, { passive: true });
+        target.addEventListener('touchend', () => finish(false), { passive: true });
+        target.addEventListener('touchcancel', () => finish(true), { passive: true });
     }
 
     function build() {
@@ -72,7 +72,8 @@
         const menuButton = el('button', 'm-icon', icon('menu'));
         menuButton.type = 'button';
         menuButton.setAttribute('aria-label', 'Документы');
-        const heading = el('div', 'm-heading', '<h1 class="m-title" data-i18n-skip></h1><span class="m-sub" data-i18n-skip></span>');
+        const heading = el('button', 'm-heading', '<span class="m-title" data-i18n-skip></span><span class="m-sub" data-i18n-skip></span>');
+        heading.type = 'button';
         const title = heading.querySelector('.m-title'), sub = heading.querySelector('.m-sub');
         const moreButton = el('button', 'm-icon', icon('more'));
         moreButton.type = 'button';
@@ -84,9 +85,13 @@
         // --- drawer: the notes ------------------------------------------------------------------
         const backdrop = el('div', 'm-backdrop');
         const drawer = el('aside', 'm-drawer');
+        drawer.id = 'm-drawer';
         drawer.setAttribute('aria-label', 'Документы');
         drawer.innerHTML = `
-            <div class="m-drawer-head"><img src="logo.png" alt="" width="30" height="30"><strong>FgSNotes</strong><span class="m-count" data-i18n-skip></span></div>
+            <div class="m-drawer-head">
+                <strong>Заметки</strong><span class="m-count" data-i18n-skip></span>
+                <button type="button" class="m-drawer-close" aria-label="Закрыть">${icon('close')}</button>
+            </div>
             <div class="m-notes"></div>
             <div class="m-drawer-foot">
                 <button type="button" class="m-drawer-new" data-act="new">${icon('plus')}<span>Новая заметка</span></button>
@@ -96,13 +101,17 @@
         // --- actions sheet: what the "more" button opens ----------------------------------------
         const sheetBackdrop = el('div', 'm-sheet-backdrop');
         const sheet = el('div', 'm-sheet');
+        sheet.id = 'm-sheet';
         sheet.setAttribute('role', 'dialog');
         sheet.setAttribute('aria-label', 'Действия');
-        sheet.setAttribute('aria-hidden', 'true');
         const row = (act, name, label) => `<button type="button" class="m-row" data-sheet="${act}">${icon(name)}<span>${label}</span><i class="m-check" aria-hidden="true">${icon('check')}</i></button>`;
         const tile = (act, name, label) => `<button type="button" class="m-tile" data-sheet="${act}">${icon(name)}<span>${label}</span></button>`;
         sheet.innerHTML = `
-            <div class="m-sheet-head"><div class="m-grabber" aria-hidden="true"></div><button type="button" class="m-sheet-close" data-sheet="close" aria-label="Закрыть">${icon('close')}</button></div>
+            <div class="m-sheet-head">
+                <div class="m-grabber" aria-hidden="true"></div>
+                <strong>Действия</strong>
+                <button type="button" class="m-sheet-close" data-sheet="close" aria-label="Закрыть">${icon('close')}</button>
+            </div>
             <div class="m-tiles">${tile('new', 'plus', 'Новая заметка')}${tile('open', 'folder', 'Открыть файл')}${tile('save', 'save', 'Сохранить файл')}</div>
             <div class="m-group">${row('view', 'eye', 'Режим чтения')}</div>
             <div class="m-group m-group-plugins" hidden></div>
@@ -116,20 +125,25 @@
         docsButton.setAttribute('aria-label', 'Документы');
         const pill = el('div', 'm-pill');
         const viewButton = el('button', 'm-view');
+        viewButton.type = 'button';
         pill.append(docsButton);
         // Borrow the real actions from the rail, in their current order. Keep
         // their exact positions for when the window is widened again.
         const newButton = $('#new-file-button');
         const slots = new Map();
+        const notifyControls = () => document.dispatchEvent(new Event('fgs-mobile-controls'));
         function syncDock() {
             if (!query.matches) {
                 if (!pill.isConnected) return;
+                if (drawerOpen()) setDrawer(false);
+                if (sheetOpen()) setSheet(false);
                 for (const [button, marker] of slots) marker.replaceWith(button);
                 slots.clear();
                 $('.sidebar-bottom-buttons').append($('#settings-button'));
                 newButton.innerHTML = icon(newButton.dataset.icon);
                 pill.remove();
                 viewButton.remove();
+                notifyControls();
                 return;
             }
             if (!pill.isConnected) bar.append(pill, viewButton);
@@ -143,23 +157,42 @@
                 pill.append(button);
             }
             pill.append($('#settings-button'));
+            notifyControls();
         }
-        syncDock();
-        query.addEventListener('change', syncDock);
-        window.addEventListener('fgs-settings', syncDock);
-        const later = act => setTimeout(() => $(TARGETS[act]).click(), 200);     // after the closing animation
+        const later = act => setTimeout(() => $(TARGETS[act]).click(), calm() ? 0 : 200);
+
+        // Keep the offscreen panels out of the tab order while the closing animation plays.
+        function bindPanel(panel, close, ...buttons) {
+            let trigger;
+            panel.inert = true;
+            for (const button of buttons) {
+                button.setAttribute('aria-controls', panel.id);
+                button.setAttribute('aria-expanded', 'false');
+            }
+            return open => {
+                for (const button of buttons) button.setAttribute('aria-expanded', String(open));
+                if (open) trigger = buttons.includes(document.activeElement) ? document.activeElement : buttons[0];
+                else if (panel.contains(document.activeElement)) trigger.focus({ preventScroll: true });
+                panel.inert = !open;
+                if (open) close.focus({ preventScroll: true });
+            };
+        }
 
         // --- drawer behaviour ------------------------------------------------------------------
         const drawerOpen = () => root.classList.contains('m-drawer-open');
+        const drawerClose = drawer.querySelector('.m-drawer-close');
+        const syncDrawerFocus = bindPanel(drawer, drawerClose, menuButton, docsButton);
         const setDrawer = open => {
+            if (open === drawerOpen()) return;
             root.classList.toggle('m-drawer-open', open);
-            drawer.setAttribute('aria-hidden', String(!open));
-            if (open) notesView.refresh();
+            syncDrawerFocus(open);
+            if (open) refreshNotes();
             else notesView.reset();
         };
         menuButton.addEventListener('click', () => setDrawer(true));
         docsButton.addEventListener('click', () => setDrawer(!drawerOpen()));
         backdrop.addEventListener('click', () => setDrawer(false));
+        drawerClose.addEventListener('click', () => setDrawer(false));
         drawer.querySelector('.m-drawer-foot').addEventListener('click', event => {
             const act = event.target.closest('button')?.dataset.act;
             if (!act) return;
@@ -169,12 +202,15 @@
 
         // The list itself is notes.js; here only the title bar and the counter follow the (hidden) tab strip.
         const notesView = window.FgsNotes.mount(drawer.querySelector('.m-notes'), { onOpen: () => setDrawer(false) });
+        drawerClose.before(drawer.querySelector('.nl-sort'));
+        function refreshNotes() {
+            drawer.querySelector('.m-count').textContent = window.FgsActions.notes().length;
+            notesView.refresh();
+        }
         function renderDocs() {
-            const tabs = document.querySelectorAll('.tab-item');
             const active = document.querySelector('.pane-leaf.is-active .tab-item.active .tab-title') || tabBar.querySelector('.tab-item.active .tab-title');
             title.textContent = active ? cleanTitle(active.textContent) : 'FgSNotes';
-            drawer.querySelector('.m-count').textContent = tabs.length;
-            if (drawerOpen() || root.classList.contains('m-dragging')) notesView.refresh();
+            if (drawerOpen()) refreshNotes();
         }
         window.addEventListener('fgs-list-changed', renderDocs);
         new MutationObserver(renderDocs).observe(tabBar, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'disabled'] });
@@ -182,9 +218,11 @@
 
         // --- sheet behaviour -------------------------------------------------------------------
         const sheetOpen = () => root.classList.contains('m-sheet-open');
+        const syncSheetFocus = bindPanel(sheet, sheet.querySelector('.m-sheet-close'), moreButton);
         const syncSheet = () => {
             const reading = workspace.dataset.view === 'preview';
             const viewRow = sheet.querySelector('[data-sheet="view"]');
+            viewRow.parentElement.hidden = 'pluginView' in workspace.dataset;
             viewRow.classList.toggle('is-on', reading);
             viewRow.setAttribute('aria-pressed', String(reading));
             const aiOn = root.dataset.aiAvailable === 'on';
@@ -203,10 +241,13 @@
             }));
         };
         const setSheet = open => {
+            if (open === sheetOpen()) return;
             root.classList.toggle('m-sheet-open', open);
-            sheet.setAttribute('aria-hidden', String(!open));
-            moreButton.setAttribute('aria-expanded', String(open));
-            if (open) syncSheet();
+            if (open) {
+                syncSheet();
+                sheet.scrollTop = 0;
+            }
+            syncSheetFocus(open);
         };
         moreButton.addEventListener('click', () => setSheet(!sheetOpen()));
         sheetBackdrop.addEventListener('click', () => setSheet(false));
@@ -230,7 +271,8 @@
         const reading = () => workspace.dataset.view === 'preview';
         const setReading = on => $(`.view-switch button[data-view="${on ? 'preview' : 'editor'}"]`).click();
         const syncView = () => {
-            viewButton.innerHTML = icon(reading() ? 'edit' : 'eye');
+            viewButton.querySelector('.icon')?.remove();
+            viewButton.insertAdjacentHTML('beforeend', icon(reading() ? 'edit' : 'eye'));
             viewButton.setAttribute('data-i18n-aria', reading() ? 'Редактировать' : 'Режим чтения');
             viewButton.setAttribute('aria-label', t(reading() ? 'Редактировать' : 'Режим чтения'));
             syncSheet();
@@ -284,8 +326,8 @@
         // The drawer follows the finger: in from the left edge, back out from anywhere while it is open.
         const reveal = (data, dx) => clamp(data.from + dx / drawer.offsetWidth, 0, 1);
         drag(document, 'x', {
-            begin(touch) {
-                if (sheetOpen()) return null;
+            begin(touch, event) {
+                if (sheetOpen() || event.target.closest('.nl-tags, .nl-bin-sash, .tool-grip, .setting-toggle')) return null;
                 if (drawerOpen()) return { from: 1 };
                 if (touch.clientX > 24) return null;
                 const back = topLayer();
@@ -293,7 +335,7 @@
             },
             move(data, dx) {
                 if (data.back) return;
-                if (!root.classList.contains('m-dragging')) { root.classList.add('m-dragging'); if (!data.from) notesView.refresh(); }
+                if (!root.classList.contains('m-dragging')) { root.classList.add('m-dragging'); if (!data.from) refreshNotes(); }
                 root.style.setProperty('--m-open', reveal(data, dx));
             },
             end(data, dx, speed) {
@@ -301,13 +343,13 @@
                 root.classList.remove('m-dragging');
                 root.style.removeProperty('--m-open');
                 setDrawer(Math.abs(speed) > .35 ? speed > 0 : reveal(data, dx) > .5);
-                buzz();
+                if (dx) buzz();
             }
         });
 
         // The sheet follows the finger down and closes past a third of the way or on a flick; a swipe up on the dock opens it.
         drag(sheet, 'y', {
-            begin: () => (sheet.scrollTop <= 0 ? {} : null),
+            begin: (touch, event) => (sheet.scrollTop <= 0 || event.target.closest('.m-sheet-head') ? {} : null),
             move(data, dy) { root.classList.add('m-dragging'); sheet.style.transform = `translateY(${Math.max(0, dy)}px)`; },
             end(data, dy, speed) {
                 root.classList.remove('m-dragging');
@@ -377,6 +419,9 @@
         drag(tools, 'y', { begin: () => ({}), end(data, dy) { if (dy > 24 && typing()) document.activeElement.blur(); } });
 
         if (window.FgsI18n) window.FgsI18n.apply(document);
+        query.addEventListener('change', syncDock);
+        window.addEventListener('fgs-settings', syncDock);
+        syncDock();
     }
 
     function sync() { if (query.matches) build(); }

@@ -1,5 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const http = require('node:http');
 const { fromGoogle, toGoogle, isGoogleIcsUrl, createGoogleCalendar } = require('../google-calendar');
 
 test('all-day events: Google ends the day after, the calendar ends on the last day', () => {
@@ -36,6 +37,20 @@ function memoryKeystore(initial = {}) {
     return { has: k => !!data[k], get: k => data[k] || '', set: (k, v) => { data[k] = v; }, clear: k => { delete data[k]; }, data };
 }
 
+test('sign-in: a denied loopback port fails without opening the browser or starting the login timer', async t => {
+    const denied = Object.assign(new Error('listen EPERM'), { code: 'EPERM' });
+    t.mock.method(http.Server.prototype, 'listen', function () {
+        process.nextTick(() => this.emit('error', denied));
+        return this;
+    });
+    const timer = t.mock.method(globalThis, 'setTimeout', () => {});
+    const openBrowser = t.mock.fn();
+    const google = createGoogleCalendar({ keystore: memoryKeystore(), openBrowser });
+    await assert.rejects(google.connect({ clientId: 'cid' }), denied);
+    assert.equal(openBrowser.mock.callCount(), 0);
+    assert.equal(timer.mock.callCount(), 0);
+});
+
 test('sign-in: PKCE in the browser URL, the code comes back to the loopback and is exchanged', async () => {
     const keystore = memoryKeystore();
     const calls = [];
@@ -49,7 +64,9 @@ test('sign-in: PKCE in the browser URL, the code comes back to the loopback and 
         const back = new URL(authUrl.searchParams.get('redirect_uri'));
         back.searchParams.set('state', authUrl.searchParams.get('state'));
         back.searchParams.set('code', 'the-code');
-        setTimeout(() => globalThis.fetch(back).catch(() => {}), 0);
+        const response = await globalThis.fetch(back);
+        assert.equal(response.status, 200);
+        assert.match(await response.text(), /FgSNotes/);
     };
     const google = createGoogleCalendar({ keystore, openBrowser, fetch: fetchMock });
     const status = await google.connect({ clientId: 'cid', clientSecret: 'sec' });

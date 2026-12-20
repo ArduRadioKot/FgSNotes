@@ -3,6 +3,7 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('http');
+const { once } = require('node:events');
 const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
@@ -18,16 +19,23 @@ before(async () => {
         response.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' });
         fs.createReadStream(file).pipe(response);
     });
-    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
     origin = `http://127.0.0.1:${server.address().port}`;
     browser = await chromium.launch();
 });
-after(async () => { await browser.close(); server.close(); });
+after(async () => {
+    try { await browser?.close(); }
+    finally { server?.close(); }
+});
 
 // A fresh profile with the app open and its notes restored.
-async function open(options = {}) {
+async function open({ nativePlatform, ...options } = {}) {
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'ru-RU', ...options });
     const page = await context.newPage();
+    if (nativePlatform) await page.addInitScript(platform => {
+        window.Capacitor = { isNativePlatform: () => true, getPlatform: () => platform, Plugins: {} };
+    }, nativePlatform);
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(`${origin}/MarkDownEditor.html`);
@@ -245,6 +253,43 @@ test('phone: settings open as a list of sections, a section opens its page and B
     assert.equal(await where(), 'list');        // not the section left open last time
     assert.deepEqual(errors, []);
     await context.close();
+});
+
+test('phone: long titles, note filters and action controls fit a narrow screen and a rotated phone', async t => {
+    const { context, page, errors } = await open({ ...phone, viewport: { width: 320, height: 568 }, reducedMotion: 'reduce' });
+    t.after(() => context.close());
+    await page.evaluate(() => window.FgsActions.createDocument('Итоги командной встречи за последний квартал.md', '#проект Протокол встречи'));
+    const menu = page.locator('.m-header .m-icon').first();
+    const fits = el => {
+        const bounds = el.getBoundingClientRect();
+        return bounds.left >= 0 && bounds.right <= innerWidth && el.scrollWidth <= el.clientWidth + 1;
+    };
+    assert.ok(await page.locator('.m-header').evaluate(fits));
+    await menu.tap();
+    const drawer = page.locator('.m-drawer');
+    assert.equal(await menu.getAttribute('aria-expanded'), 'true');
+    await drawer.locator('.nl-sort').tap();
+    await drawer.getByRole('button', { name: '#проект', exact: true }).tap();
+    assert.equal(await drawer.locator('.nl-item').count(), 1);
+    for (const selector of ['.m-drawer-head', '.nl-open', '.m-drawer-foot']) {
+        assert.ok(await drawer.locator(selector).evaluate(fits), selector);
+    }
+    await drawer.locator('.m-drawer-close').tap();
+    assert.equal(await menu.getAttribute('aria-expanded'), 'false');
+    await page.tap('.m-header .m-icon:last-child');
+    await page.setViewportSize({ width: 568, height: 320 });
+    const sheet = page.locator('.m-sheet');
+    assert.ok(await sheet.evaluate(fits));
+    await sheet.locator('[data-sheet="settings"]').tap();
+    await page.tap('[data-settings-section="appearance"]');
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.tap('#glass-disclosure');
+    const summary = page.locator('.glass-summary');
+    assert.ok(await summary.evaluate(fits));
+    const title = await summary.locator('.setting-name').boundingBox();
+    const toggle = await summary.locator('.setting-toggle').boundingBox();
+    assert.ok(toggle.y < title.y + title.height && title.y < toggle.y + toggle.height);
+    assert.deepEqual(errors, []);
 });
 
 test('NotebookLM tab starts empty, then takes a file and a chosen note', async () => {
@@ -631,8 +676,91 @@ test('switching tabs keeps the place in the note and the tab strip', async () =>
         return tab.left >= bounds.left && tab.right <= bounds.right;
     });
     assert.ok(await title.evaluate(el => el.scrollWidth <= el.clientWidth));
+    const tail = await bar.evaluate(el => el.scrollLeft);
+    await page.click('.tab-item.active .close-tab');
+    assert.equal(await title.textContent(), 'Документ 14');
+    await bar.evaluate(el => Promise.all(el.getAnimations({ subtree: true }).map(animation => animation.finished)));
+    assert.ok(await bar.evaluate((el, before) => el.scrollLeft < before && el.scrollLeft > 0 &&
+        Math.abs(el.scrollWidth - el.scrollLeft - el.clientWidth) <= 1 && !el.classList.contains('has-next'), tail));
     assert.deepEqual(errors, []);
     await context.close();
+});
+
+test('closing a tab slides to its left neighbour, keeps background selection and falls back to the right', async t => {
+    const { context, page, errors } = await open({ reducedMotion: 'no-preference' });
+    t.after(() => context.close());
+    const tabs = page.locator('.tab-item');
+    const active = () => page.textContent('.tab-item.active .tab-title');
+    await page.evaluate(() => {
+        for (const title of ['A', 'B', 'C']) window.FgsActions.createDocument(title, title);
+    });
+    await tabs.nth(2).locator('.tab-select').click();
+    await page.locator('.tab-glass').evaluate(lens => Promise.all(lens.getAnimations().map(anim => anim.finished)));
+    const movement = await page.evaluate(() => {
+        const lens = document.querySelector('.tab-glass');
+        const from = lens.getBoundingClientRect().left;
+        document.querySelector('.tab-item.active .close-tab').click();
+        return { from, start: lens.getBoundingClientRect().left, animated: lens.getAnimations().length > 0 };
+    });
+    assert.ok(movement.animated && Math.abs(movement.start - movement.from) < 2);
+    assert.equal(await active(), 'A');
+    assert.equal(await page.inputValue('#markdown-editor'), 'A');
+    await page.waitForFunction(() => !document.querySelector('.tab-glass').getAnimations().length);
+    assert.ok((await page.locator('.tab-glass').boundingBox()).x < movement.from);
+    await reopen(page);
+    assert.equal(await active(), 'A');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await tabs.first().locator('.close-tab').click();
+    assert.equal(await active(), 'A');
+    await page.evaluate(() => window.FgsActions.closeTab());
+    assert.equal(await active(), 'C');
+    assert.equal(await page.locator('.tab-glass').evaluate(el => el.getAnimations().length), 0);
+    assert.deepEqual(errors, []);
+});
+
+test('closing a reordered tab or plugin uses its own pane and preserves other panes', async t => {
+    const { context, page, errors } = await open({ reducedMotion: 'reduce' });
+    t.after(() => context.close());
+    await page.evaluate(() => {
+        for (const title of ['A', 'B', 'C']) window.FgsActions.createDocument(title, title);
+    });
+    const tabs = page.locator('.pane-leaf.is-active .tab-item');
+    const current = () => page.textContent('.pane-leaf.is-active .tab-item.active .tab-title');
+    const close = () => page.evaluate(() => window.FgsActions.closeTab());
+    const drag = async (item, x, y) => {
+        const from = await item.boundingBox();
+        await page.mouse.move(from.x + 60, from.y + 16);
+        await page.mouse.down();
+        await page.mouse.move(x, y, { steps: 4 });
+        await page.mouse.up();
+        await page.waitForSelector('.tab-ghost', { state: 'detached' });
+    };
+    const third = await tabs.nth(2).boundingBox();
+    await drag(tabs.nth(1), third.x + third.width - 15, third.y + 16);
+    assert.deepEqual((await tabs.locator('.tab-title').allTextContents()).slice(1), ['B', 'A', 'C']);
+    await tabs.last().locator('.tab-select').click();
+    await close();
+    assert.equal(await current(), 'A');
+    await page.click('#lm-button');
+    await page.waitForSelector('.lm-board');
+    await close();
+    assert.equal(await current(), 'A');
+    const stage = await page.locator('.pane-body').boundingBox();
+    await drag(tabs.last(), stage.x + stage.width - 20, stage.y + stage.height / 2);
+    assert.equal(await page.locator('.pane-leaf').count(), 2);
+    await page.evaluate(() => {
+        for (const title of ['D', 'E']) window.FgsActions.createDocument(title, title);
+    });
+    await close();
+    assert.equal(await current(), 'D');
+    await page.locator('.pane-leaf:not(.is-active) .tab-item.active .close-tab').click();
+    assert.equal(await current(), 'D');
+    await close();
+    assert.equal(await current(), 'A');
+    await close();
+    assert.equal(await page.locator('.pane-leaf').count(), 1);
+    assert.equal(await tabs.count(), 1);
+    assert.deepEqual(errors, []);
 });
 
 test('tab lenses follow the grab point, cancel cleanly, reorder and travel to another pane', async t => {
@@ -855,6 +983,113 @@ test('desktop glass works immediately, keeps tuning optional and remembers an ex
     assert.equal(await mode(), 'ultraClear');
     assert.deepEqual(errors, []);
     await context.close();
+});
+
+test('switching glass off keeps the same rail, tabs, toolbar and switch geometry', async t => {
+    const { context, page, errors } = await open({ reducedMotion: 'reduce' });
+    t.after(() => context.close());
+    await page.click('#settings-button');
+    const layout = () => page.evaluate(() => [
+        '.sidebar-main-buttons', '.sidebar-bottom-buttons', '.tab-strip', '.view-switch',
+        '.tool-lens', '.settings-window', '.settings-history', '.glass-summary .setting-toggle'
+    ].map(selector => {
+        const el = document.querySelector(selector);
+        const { x, y, width, height } = el.getBoundingClientRect();
+        return [selector, x, y, width, height, getComputedStyle(el).borderRadius];
+    }));
+    const before = await layout();
+    assert.ok(before.every(([, , , width, height]) => width && height));
+    await page.click('#glass-enabled');
+    assert.deepEqual(await layout(), before);
+    assert.equal(await page.locator('.lg, .glass-surface, .glass-control-canvas').count(), 0);
+    for (const selector of ['.sidebar-main-buttons', '.view-glass', '.tab-glass', '.tool-lens']) {
+        const painted = await page.locator(selector).first().evaluate(el => {
+            const style = getComputedStyle(el);
+            const ctx = document.createElement('canvas').getContext('2d');
+            ctx.fillStyle = style.backgroundColor;
+            ctx.fillRect(0, 0, 1, 1);
+            return style.backgroundImage === 'none' && style.backdropFilter === 'none' &&
+                ctx.getImageData(0, 0, 1, 1).data[3] === 255;
+        });
+        assert.ok(painted, selector);
+    }
+    assert.deepEqual(errors, []);
+});
+
+test('phone: glass is confined to the controls and a solid dock survives a restart', async t => {
+    const { context, page, errors } = await open(phone);
+    t.after(() => context.close());
+    const filter = selector => page.locator(selector).first().evaluate(el => getComputedStyle(el).backdropFilter);
+    const dock = page.locator('.m-pill');
+    await dock.waitFor();
+    const size = await dock.boundingBox();
+    assert.equal(await page.getAttribute('html', 'data-glass-scope'), 'controls');
+    for (const selector of ['.m-pill', '.m-view', '.m-header .m-icon']) assert.match(await filter(selector), /blur\(/);
+    await page.tap('#settings-button');
+    await page.tap('[data-settings-section="appearance"]');
+    await page.tap('#glass-disclosure');
+    assert.ok(await page.isVisible('#liquid-glass'));
+    assert.equal(await page.isVisible('#glass-window-transparency'), false);
+    await page.selectOption('#liquid-glass', 'ultraClear');
+    for (const selector of ['.workspace', '.settings-window', '.m-sheet', '.m-drawer']) {
+        assert.equal(await filter(selector), 'none', selector);
+    }
+    assert.equal(await page.locator('[data-glass="dialog"].lg').count(), 0);
+    assert.equal(await page.evaluate(() => document.documentElement.style.getPropertyValue('--sg-opacity')), '1');
+    await page.tap('#glass-enabled');
+    assert.equal(await filter('.m-pill'), 'none');
+    await reopen(page);
+    assert.equal(await filter('.m-pill'), 'none');
+    assert.deepEqual(await dock.boundingBox(), size);
+    await page.tap('#settings-button');
+    await page.tap('[data-settings-section="appearance"]');
+    await page.tap('#glass-enabled');
+    assert.equal(await page.getAttribute('html', 'data-liquid-glass'), 'ultraClear');
+    assert.match(await filter('.m-pill'), /blur\(/);
+    await page.emulateMedia({ contrast: 'more' });
+    await page.waitForFunction(() => document.documentElement.dataset.liquidGlass === 'off');
+    assert.equal(await filter('.m-pill'), 'none');
+    assert.ok(await page.isDisabled('#glass-enabled'));
+    assert.deepEqual(errors, []);
+});
+
+test('an installed tablet with a mouse keeps the touch layout and an opaque settings screen', async t => {
+    const { context, page, errors } = await open({ nativePlatform: 'ios', viewport: { width: 1024, height: 768 } });
+    t.after(() => context.close());
+    await page.waitForSelector('.m-pill.lg');
+    assert.equal(await page.isVisible('.document-bar'), false);
+    await page.click('#settings-button');
+    await page.click('[data-settings-section="appearance"]');
+    await page.click('#glass-disclosure');
+    for (const viewport of [{ width: 1024, height: 768 }, { width: 680, height: 900 }]) {
+        await page.setViewportSize(viewport);
+        await page.waitForSelector('.settings-window .m-set-back');
+        assert.ok(await page.isVisible('#glass-quality'));
+        assert.equal(await page.isVisible('#glass-window-transparency'), false);
+        assert.equal(await page.isVisible('.settings-history'), false);
+        const bounds = await page.locator('.settings-window').evaluate(el =>
+            [el.offsetWidth, el.offsetHeight, getComputedStyle(el).backdropFilter]);
+        assert.deepEqual(bounds, [viewport.width, viewport.height, 'none']);
+    }
+    assert.deepEqual(errors, []);
+});
+
+test('resizing transfers glass from the window to the dock and back', async t => {
+    const { context, page, errors } = await open();
+    t.after(() => context.close());
+    const wide = page.viewportSize();
+    for (let i = 0; i < 2; i++) {
+        await page.setViewportSize(phone.viewport);
+        await page.waitForSelector('.m-pill.lg');
+        assert.equal(await page.locator('.settings-window.lg').count(), 0);
+        await page.setViewportSize(wide);
+        await page.waitForSelector('.settings-window.lg', { state: 'attached' });
+        assert.equal(await page.locator('.m-icon.lg, .m-pill, .m-view').count(), 0);
+    }
+    await page.click('#settings-button');
+    await page.click('#glass-disclosure');
+    assert.ok(await page.isVisible('#glass-window-transparency'));
+    assert.deepEqual(errors, []);
 });
 
 test('dark glass has a quiet idle rim and splits pointer light just inside the edge', async t => {
@@ -1202,10 +1437,11 @@ test('chat: writing tools fit a narrow pane and apply to the selected text', asy
         window.FgsSettings.update({ 'ai-provider': 'openai', 'ai-model-openai': 'test' });
         document.querySelector('#markdown-editor').setSelectionRange(15, 23);
     });
-    await page.click('#ai-button');
+    await page.keyboard.press(await page.evaluate(() => /Mac/i.test(navigator.platform) ? 'Meta+j' : 'Control+j'));
     const panel = page.locator('#ai-panel');
     await panel.evaluate(el => el.style.setProperty('--ai-w', '292px'));
     await panel.locator('.ai-tools').waitFor();
+    assert.match(await panel.locator('.ai-chip-text').textContent(), /Фрагмент/);
     assert.equal(await panel.locator('.ai-shortcut, .ai-privacy').count(), 0);
     assert.match(await panel.locator('.ai-model-name').textContent(), /OpenAI/);
     assert.match(await page.textContent('#ai-privacy'), /OpenAI/);
@@ -1652,8 +1888,10 @@ test('switches follow a drag, commit once on release and cancel without closing 
 test('phone: a finger can slide the calendar switch without the desktop renderer', async t => {
     const { context, page, errors } = await open(phone);
     t.after(() => context.close());
+    await page.evaluate(() => window.FgsSettings.update({ 'glass-quality': 'low' }));
     await page.locator('.plugin-tool[data-plugin="calendar.js"]').evaluate(button => button.click());
     await page.tap('.cal-bar [data-a="new"]');
+    assert.equal(await page.locator('.glass-control-canvas').count(), 0);
     const allDay = page.locator('#cs-all');
     const { x, y, width, height } = await allDay.boundingBox();
     const left = [x + 8, y + height / 2], right = [x + width - 8, y + height / 2];

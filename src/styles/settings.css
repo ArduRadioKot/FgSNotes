@@ -70,22 +70,18 @@
 }
 .tool-announcement { position: absolute; inset: 0 auto auto 0; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
 .tool-reset { display: flex; justify-content: flex-end; margin-top: var(--ui-inset); }
-@media (max-width: 720px), ((hover: none) and (pointer: coarse)) {
-    .tool-options.desktop-only:not([hidden]) { display: none; }
-    .tool-options label { min-height: 44px; font-size: var(--ui-label); }
-    .tool-grip { width: 44px; height: 44px; }
-}
+:where([data-touch-shell]) .tool-options.desktop-only:not([hidden]) { display: none; }
+:where([data-touch-shell]) .tool-options label { min-height: 44px; font-size: var(--ui-label); }
+:where([data-touch-shell]) .tool-grip { width: 44px; height: 44px; }
 .settings-panel:has(.settings-group) > .settings-note { margin-inline: var(--row-inset); }
 .settings-history { display: none; }
 .setting-control input[type="range"] { width: 135px; accent-color: var(--accent-color); margin: 0; }
 #glass-transparency-value { width: 45px; text-align: right; font-variant-numeric: tabular-nums; color: var(--text-muted); }
 .setting-control:has(:disabled) :is(select:disabled, output) { opacity: .55; }
-@media (max-width: 720px), ((hover: none) and (pointer: coarse)) {
-    :is(.settings-group, .settings-heading).desktop-only { display: none; }
-}
+:where([data-touch-shell]) :is(.settings-group, .settings-heading).desktop-only { display: none; }
 /* A wide control (a field with buttons) drops under its label instead of squeezing the description into a column. */
 .setting-item { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-2) var(--ui-inset); padding-block: var(--space-3); border-bottom: 1px solid var(--separator); }
-.setting-item:last-child, .settings-group > .setting-item:not(:has(~ :not([hidden]))) { border-bottom: 0; }
+.setting-item:last-child, :is(.settings-group, #glass-details) > .setting-item:not(:has(~ :not([hidden]))) { border-bottom: 0; }
 .glass-summary .setting-control { gap: var(--space-3); }
 #glass-disclosure { width: var(--ui-control); height: var(--ui-control); border-radius: 50%; }
 #glass-disclosure[aria-expanded="true"] { color: var(--link-color); background: var(--active-bg); }
@@ -96,10 +92,10 @@
 .setting-control select { appearance: none; -webkit-appearance: none; width: 180px; max-width: 42vw; height: var(--ui-control); padding: 0 28px 0 10px; border: 1px solid transparent; border-radius: var(--radius-md); color: var(--text-color); background: var(--fill) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%238c9097' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 6.2 3-3 3 3M5 9.8l3 3 3-3'/%3E%3C/svg%3E") no-repeat right 7px center / 14px; font-size: var(--ui-body); }
 /* Hover the control itself. select:hover also matches while the pointer is on its label. */
 @media (hover: hover) { .setting-control:hover select { background-color: var(--fill-hover); } }
-.setting-toggle { position: relative; display: inline-flex; width: 38px; height: 22px; cursor: pointer; }
+.setting-toggle { position: relative; display: inline-flex; width: 50px; height: 22px; cursor: pointer; }
 .setting-toggle input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: pointer; touch-action: pan-y; }
 .setting-toggle-track { display: block; width: 100%; height: 100%; border-radius: 999px; background: var(--fill-hover); pointer-events: none; }
-.setting-toggle-track::after { content: ''; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 999px; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / .3), 0 0 0 .5px rgb(0 0 0 / .04); }
+.setting-toggle-track::after { content: ''; position: absolute; top: 2px; left: 2px; width: 30px; height: 18px; border-radius: 9px; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / .3), 0 0 0 .5px rgb(0 0 0 / .04); }
 .setting-toggle input:checked + .setting-toggle-track { background: var(--accent-color); }
 .setting-toggle input:checked + .setting-toggle-track::after { translate: 16px; }
 .setting-toggle.is-dragging input { cursor: grabbing; }
@@ -110,10 +106,8 @@
 @media (prefers-reduced-motion: no-preference) {
     .setting-toggle:not(.is-dragging) .setting-toggle-track { transition: background-color .21s var(--ease-out); }
     .setting-toggle-track::after { transition: translate .21s var(--ease-out), scale .155s var(--ease-out); }
-    .setting-toggle.is-dragging .setting-toggle-track::after { scale: 1.32 1.24; transition-property: scale; }
+    .setting-toggle.is-dragging .setting-toggle-track::after { scale: 1.12 1.18; transition-property: scale; }
 }
-.glass-summary .setting-toggle { width: 50px; }
-.glass-summary .setting-toggle-track::after { width: 30px; border-radius: 9px; }
 .setting-toggle:has(input:disabled), .setting-toggle input:disabled { cursor: default; }
 .setting-toggle input:disabled + .setting-toggle-track { opacity: .6; }
 .setting-toggle input:focus-visible + .setting-toggle-track { outline: 2px solid var(--accent-color); outline-offset: 2px; }
@@ -137,7 +131,7 @@
     .theme-choices input:focus-visible ~ span { text-decoration: underline; text-underline-offset: 2px; }
 }
 /* The settings sidebar and toolbar stay in place while the inset rows scroll. */
-@media (min-width: 721px) and (hover: hover) {
+:where(html:not([data-touch-shell])) {
     #settings-modal .settings-window {
         --settings-pane: color-mix(in srgb, var(--text-color) 2%, var(--card-bg));
         --settings-row: color-mix(in srgb, var(--text-color) 5.5%, var(--card-bg));
@@ -147,7 +141,7 @@
         border-radius: 20px;
         background: var(--settings-pane);
     }
-    :root[data-theme$="light"] #settings-modal .settings-window {
+    &[data-theme$="light"] #settings-modal .settings-window {
         --settings-pane: color-mix(in srgb, var(--window-bg) 62%, var(--card-bg));
         --settings-row: var(--card-bg);
     }
@@ -202,7 +196,7 @@
         text-align-last: end;
         background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='10' fill='%23888' fill-opacity='.21'/%3E%3Cpath d='m7 8.5 3-3 3 3m-6 3 3 3 3-3' fill='none' stroke='%23e4e4e5' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") right center / 20px no-repeat;
     }
-    :root[data-theme$="light"] #settings-modal .setting-control select {
+    &[data-theme$="light"] #settings-modal .setting-control select {
         background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='10' fill='%23888' fill-opacity='.17'/%3E%3Cpath d='m7 8.5 3-3 3 3m-6 3 3 3 3-3' fill='none' stroke='%23434345' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
     }
     #settings-modal .setting-control select:hover { background-color: var(--fill); }
@@ -225,9 +219,7 @@
     .setting-item { flex-direction: column; align-items: flex-start; gap: 10px; }
     .setting-control select { width: 100%; max-width: none; }
 }
-@media (max-width: 720px), ((hover: none) and (pointer: coarse)) {
-    .setting-item:has(.setting-toggle) .setting-info { min-width: 0; }
-}
+:where([data-touch-shell]) .setting-item:has(.setting-toggle) .setting-info { min-width: 0; }
 
 @media (max-width: 900px) {
     .panel-hint { display: none; }

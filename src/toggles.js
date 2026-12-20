@@ -21,7 +21,7 @@
         try { input.setPointerCapture(pointerId); } catch { return; }
         suppress.delete(input);
         const start = Number(input.checked);
-        // The 50px glass track and the compact CSS switch use different thumb widths.
+        // The renderer and CSS track have slightly different end insets.
         const travel = host.querySelector('.glass-control-canvas') ? 17 : 16;
         const listeners = new AbortController();
         const options = { signal: listeners.signal, capture: true };

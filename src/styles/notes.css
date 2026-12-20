@@ -322,9 +322,7 @@ button.nl-open:hover { background: var(--hover-color); }
     .lm-studio .lm-go { min-height: 45px; }
     .lm-studio:not(.is-empty) .lm-studio-privacy { display: block; }
 }
-@media (max-width: 720px), (hover: none) and (pointer: coarse) {
-    .workspace:has(.lm-board) .sidebar-toolbar { display: none; }
-}
+:where([data-touch-shell]) .workspace:has(.lm-board) .sidebar-toolbar { display: none; }
 @media (prefers-reduced-motion: no-preference) {
     .lm-papers i { transition: transform .2s var(--ease-out); }
     .lm-drop:is(:hover, .is-over) .lm-papers i:first-child { transform: translateX(-6px) rotate(-22deg); }

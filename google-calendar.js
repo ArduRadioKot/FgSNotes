@@ -3,6 +3,7 @@
 // only ever sees calendars and events.
 const http = require('http');
 const crypto = require('crypto');
+const { once } = require('events');
 
 const SCOPE = 'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly';
 const AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
@@ -69,9 +70,8 @@ function createGoogleCalendar({ keystore, openBrowser, fetch: fetchImpl = fetch,
     function remember(data) { access = { token: data.access_token, until: Date.now() + (Number(data.expires_in) || 3600) * 1000 - 60000 }; }
 
     // A one-shot server on a free local port: Google sends the browser back here with the sign-in code.
-    function listenForCode(state) {
+    async function listenForCode(state) {
         let settle;
-        const code = new Promise((resolve, reject) => { settle = { resolve, reject }; });
         const server = http.createServer((request, response) => {
             const url = new URL(request.url, 'http://127.0.0.1');
             if (url.pathname !== '/') { response.writeHead(404); response.end(); return; }
@@ -80,12 +80,13 @@ function createGoogleCalendar({ keystore, openBrowser, fetch: fetchImpl = fetch,
             response.end(`<!doctype html><meta charset="utf-8"><title>FgSNotes</title><body style="font:16px system-ui;padding:48px;text-align:center">${ok ? 'Готово. Можно вернуться в FgSNotes.' : 'Вход не выполнен. Можно закрыть эту страницу.'}</body>`);
             if (ok) settle.resolve(ok); else settle.reject(new Error(url.searchParams.get('error') || 'Вход отменён'));
         });
+        server.listen(0, '127.0.0.1');
+        await once(server, 'listening');
+        const code = new Promise((resolve, reject) => { settle = { resolve, reject }; });
+        server.once('error', settle.reject);
         const timer = setTimeout(() => settle.reject(new Error('Время на вход истекло')), SIGN_IN_TIMEOUT);
         code.catch(() => {}).finally(() => { clearTimeout(timer); server.close(); });
-        return new Promise((ready, fail) => {
-            server.once('error', fail);
-            server.listen(0, '127.0.0.1', () => ready({ port: server.address().port, code }));
-        });
+        return { port: server.address().port, code };
     }
 
     async function connect({ clientId, clientSecret } = {}) {

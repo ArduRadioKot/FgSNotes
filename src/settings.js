@@ -515,17 +515,44 @@ function glassPreset(value) {
     const name = legacy[value] || value;
     return window.LiquidGlass && Object.hasOwn(window.LiquidGlass.presets, name) ? name : 'off';
 }
+// The dock is created lazily and moves out of the DOM when the window widens.
+// Retain the mounted nodes so their filters can be released even after removal.
+const mobileGlass = new Set();
+function syncMobileGlass() {
+    const glass = window.LiquidGlass;
+    if (!glass) return;
+    const { glassScope, liquidGlass } = document.documentElement.dataset;
+    const active = glassScope === 'controls' && liquidGlass !== 'off';
+    const hosts = active ? document.querySelectorAll('.m-pill, .m-view, .m-icon, .settings-main-header .close-modal') : [];
+    for (const host of mobileGlass) {
+        if (active && host.isConnected) continue;
+        glass.destroy(host);
+        mobileGlass.delete(host);
+    }
+    for (const host of hosts) {
+        if (mobileGlass.has(host)) continue;
+        glass.attach(host, {
+            overrides: { refraction: .36, displacement: 9, edgeWidth: 7, specular: .32,
+                highlight: .14, press: 0, distortionAnimation: 0 }
+        });
+        mobileGlass.add(host);
+    }
+}
+document.addEventListener('fgs-mobile-controls', syncMobileGlass);
+
 function applyGlass(settings) {
     const root = document.documentElement;
     const glass = window.LiquidGlass;
     const requested = glassPreset(settings['liquid-glass']);
-    const available = !!glass && !window.fgsPlatform.touchShell.matches && !solidSurfaces.matches;
+    const mobile = window.fgsPlatform.touchShell.matches;
+    const scope = mobile ? 'controls' : 'window';
+    const available = !!glass && !solidSurfaces.matches;
     const enabled = available && requested !== 'off';
     const preset = enabled ? requested : 'off';
     const quality = settings['glass-quality'] || 'auto';
     const value = Number(settings['glass-window-transparency']);
     const transparency = Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : 30;
-    root.style.setProperty('--sg-opacity', String(1 - 0.6 * transparency / 100));
+    root.style.setProperty('--sg-opacity', mobile ? '1' : String(1 - 0.6 * transparency / 100));
     glassToggle.checked = enabled;
     glassToggle.disabled = !available;
     glassDisclosure.disabled = !enabled;
@@ -539,19 +566,24 @@ function applyGlass(settings) {
     slider.value = transparency;
     slider.setAttribute('aria-valuetext', transparency + '%');
     document.getElementById('glass-transparency-value').value = transparency + '%';
-    slider.disabled = !enabled;
+    slider.closest('.setting-item').hidden = mobile;
+    slider.disabled = mobile || !enabled;
     document.getElementById('glass-quality').disabled = !enabled;
     // A transparency change only needs a new tint. Keep the existing refraction maps.
-    if (root.dataset.liquidGlass === preset && (!enabled || glass.getState().quality === quality)) return;
+    if (root.dataset.glassScope === scope && root.dataset.liquidGlass === preset &&
+        (!enabled || glass.getState().quality === quality)) return;
+    root.dataset.glassScope = scope;
     root.dataset.liquidGlass = preset;
     if (!glass) return;
+    if (mobile || !enabled) glass.detachAll('[data-glass="dialog"]');
+    if (enabled) glass.configure({ preset, quality }, { persist: false });
+    syncMobileGlass();
     if (!enabled) {
         glass.destroy(formattingLens);
-        glass.detachAll('[data-glass="dialog"]');
         return;
     }
-    glass.configure({ preset, quality }, { persist: false });
     glass.attach(formattingLens);
+    if (mobile) return;
     glass.attachAll('[data-glass="dialog"]', {
         // Only move the edge reflection. The fields and their backdrop stay still.
         overrides: { refraction: 0.4, displacement: 16, edgeWidth: 14, blur: 22, highlight: 0,

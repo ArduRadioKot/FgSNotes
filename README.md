@@ -200,7 +200,9 @@ npm run ios        # sync and open Xcode
 npm run android    # sync and open Android Studio
 ```
 
-Phones use a one-pane layout with a bottom action bar. Saving opens the system share sheet (Save to Files); Liquid Glass and the theme store are desktop-only. Building for iOS needs Xcode, for Android needs Android Studio with the SDK.
+Phones and tablets use a single pane with a bottom action bar. Liquid Glass applies to the controls while the window stays opaque. Turn it off in **Settings → Appearance** to keep the same layout with solid colors. Saving opens the system share sheet (Save to Files). The theme store is available on desktop.
+
+Building for iOS requires Xcode. For Android, use Android Studio with the Android SDK.
 
 ### Install on an iPhone over a cable
 

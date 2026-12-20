@@ -451,29 +451,49 @@ document.addEventListener('DOMContentLoaded', () => {
         loadDocument(index);
         persistWorkspace();
     }
+    // At the end of a scrolled strip the preceding tab slides under the
+    // selection. In the middle, the lens travels left and the gap closes.
+    function captureTabPositions() {
+        if (!tabBar.offsetWidth || !tabBar.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        const from = tabLens.current();
+        const positions = new Map([...tabBar.querySelectorAll('.tab-item')].map(tab => [tab.dataset.doc, tab.getBoundingClientRect().left]));
+        return () => {
+            tabLens.place(from);
+            for (const tab of tabBar.querySelectorAll('.tab-item')) {
+                const delta = positions.get(tab.dataset.doc) - tab.getBoundingClientRect().left;
+                if (Math.abs(delta) > 1) tab.animate([
+                    { transform: `translateX(${delta}px)` }, { transform: 'none' }
+                ], { duration: 210, easing: 'cubic-bezier(.2, 0, 0, 1)' });
+            }
+        };
+    }
     function closeTab(index) {
         if (documents.length === 1) return;
         saveCurrentDocument();
         const closing = documents[index];
+        const wasCurrent = index === activeDocumentIndex;
+        const panes = window.FgsPanes;
+        // The layout owns visual order. The documents array only records creation order.
+        const source = panes.leafOf(layout, closing.id);
+        const next = panes.removeTab(layout, closing.id);
+        const selected = wasCurrent ? panes.findLeaf(next.tree, next.paneId).active : documents[activeDocumentIndex].id;
+        const animate = source?.id === activePane && source.tabs.length > 1 ? captureTabPositions() : null;
         if (isView(closing)) { closing.element.remove(); if (closing.onClose) try { closing.onClose(); } catch (error) { console.error(error); } }
         else {
             if (window.FgsNotebook) window.FgsNotebook.forget(closing.id);
             toTrash(closing);
             removedNotes = removedNotes.filter(note => note.uid !== closing.uid).concat({ uid: closing.uid, deleted: true, updatedAt: Date.now(), ver: nextVersion(closing.ver) });
         }
-        const wasCurrent = index === activeDocumentIndex;
-        const group = layout && window.FgsPanes.leafOf(layout, closing.id);
-        const neighbor = wasCurrent && group ? group.tabs.find(id => id !== closing.id) : null;
         documents.splice(index, 1);
-        if (neighbor && documents.some(doc => doc.id === neighbor)) activeDocumentIndex = documents.findIndex(doc => doc.id === neighbor);
-        else if (wasCurrent) activeDocumentIndex = Math.min(index, documents.length - 1);
-        else if (index < activeDocumentIndex) activeDocumentIndex--;
+        layout = next.tree;
+        activeDocumentIndex = documents.findIndex(doc => doc.id === selected);
         renderTabs();
-        loadDocument(activeDocumentIndex);
+        if (wasCurrent) loadDocument(activeDocumentIndex);
+        animate?.();
         persistWorkspace();
         if (!isView(closing)) { noteChanged(); listChanged(); }
         const focusTab = document.querySelector('.pane-leaf.is-active .tab-item.active .tab-select');
-        if (focusTab) focusTab.focus();
+        if (focusTab) focusTab.focus({ preventScroll: true });
     }
     const editorContainer = document.querySelector('.editor-container');
     // These nodes leave the document while a plugin tab is open. A fresh query would miss them, so the note editor would not come back.
