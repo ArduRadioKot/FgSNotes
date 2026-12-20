@@ -595,7 +595,6 @@ document.addEventListener('DOMContentLoaded', () => {
         const focusTab = document.querySelector('.pane-leaf.is-active .tab-item.active .tab-select');
         if (focusTab) focusTab.focus();
     }
-    let ignoreTabClick = false;
     const editorContainer = document.querySelector('.editor-container');
     // These nodes leave the document while a plugin tab is open. A fresh query would miss them, so the note editor would not come back.
     const editorWrap = document.querySelector('.editor-wrapper');
@@ -631,7 +630,6 @@ document.addEventListener('DOMContentLoaded', () => {
         title.textContent = doc.title;
         select.append(title);
         select.addEventListener('click', event => {
-            if (ignoreTabClick) { ignoreTabClick = false; return; }
             switchTab(index);
             if (event.detail && !isView(doc) && workspace.dataset.view !== 'preview' && !window.fgsPlatform.touchShell.matches) {
                 editor.focus({ preventScroll: true });
@@ -759,10 +757,8 @@ document.addEventListener('DOMContentLoaded', () => {
             paneGrid.className = 'pane-grid';
             editorContainer.insertBefore(paneGrid, document.querySelector('.status-bar'));
             window.FgsPanes.bindDrag(editorContainer, {
-                title: id => { const doc = documents.find(item => item.id === id); return doc ? doc.title : ''; },
                 tabs: paneId => { const group = window.FgsPanes.findLeaf(layout, paneId); return group ? group.tabs : []; },
                 canSplit: (docId, paneId) => window.FgsPanes.canSplit(layout, docId, paneId),
-                suppressClick: () => { ignoreTabClick = true; setTimeout(() => { ignoreTabClick = false; }, 0); },
                 drop: dropTab,
                 // A note tab dropped on Notebook LM becomes a source. Dropping it on that tab opens the notebook.
                 foreignAt: (x, y, docId) => {

@@ -325,50 +325,135 @@
         return node;
     }
 
+    // The tab strip clips horizontally. Carry the label above it in viewport
+    // coordinates so the same lens can travel between panes and over a notebook.
+    function liftTab(tab, down) {
+        const rect = tab.getBoundingClientRect();
+        const ghost = el('div', 'tab-ghost is-dragging');
+        ghost.setAttribute('aria-hidden', 'true');
+        ghost.dataset.i18nSkip = '';
+        const lens = el('span', 'drag-lens');
+        const label = el('span', 'tab-drag-label');
+        label.append(tab.querySelector('.tab-title').textContent);
+        ghost.append(lens, tab.querySelector('.tab-select .icon').cloneNode(true), label);
+        const translate = (x, y) => `translate(${x}px, ${y}px)`;
+        Object.assign(ghost.style, { width: rect.width + 'px', height: rect.height + 'px', transform: translate(rect.left, rect.top) });
+        document.body.append(ghost);
+        tab.classList.add('is-dragging');
+        const sync = () => lens.dispatchEvent(new Event('lensmove'));
+        const resize = new ResizeObserver(sync);
+        resize.observe(lens);
+        const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches && document.documentElement.dataset.liquidGlass !== 'off';
+        const easing = 'cubic-bezier(.2, 0, 0, 1)';
+        if (motion) lens.animate([{ inset: '0px' }, { inset: '-6px -7px' }], { duration: 155, easing, fill: 'forwards' });
+        sync();
+
+        let landing;
+        function remove() {
+            resize.disconnect();
+            tab.classList.remove('is-dragging');
+            landing?.classList.remove('is-dragging');
+            ghost.classList.remove('is-dragging');
+            sync();
+            ghost.remove();
+        }
+        function move({ clientX, clientY }) {
+            ghost.style.transform = translate(rect.left + clientX - down.clientX, rect.top + clientY - down.clientY);
+            sync();
+        }
+        function settle(destination) {
+            landing = destination;
+            if (!motion || !landing?.offsetWidth) return remove();
+            landing.classList.add('is-dragging');
+            const to = landing.getBoundingClientRect();
+            const timing = { duration: 210, easing, fill: 'forwards' };
+            lens.animate([{ inset: '0px' }], timing);
+            const travel = ghost.animate([{ transform: translate(to.left, to.top), width: to.width + 'px' }], timing);
+            travel.onfinish = remove;
+            return () => { travel.onfinish = null; remove(); };
+        }
+        return { move, settle };
+    }
+
     function bindDrag(scope, api) {
+        let held = false, suppressClick, endLanding;
+        // Cancelling with Escape can precede the synthetic click by any amount.
+        scope.addEventListener('click', event => {
+            if (event.detail && suppressClick?.contains(event.target)) event.stopPropagation();
+            suppressClick = null;
+        }, true);
         scope.addEventListener('pointerdown', event => {
+            if (held || event.button !== 0 || !event.isPrimary) return;
+            suppressClick = null;
+            endLanding?.();
+            endLanding = null;
             const tab = event.target.closest('.tab-item');
-            if (!tab || event.button !== 0 || event.target.closest('.close-tab') || !scope.contains(tab)) return;
+            if (!tab || event.target.closest('.close-tab') || !scope.contains(tab)) return;
             const docId = Number(tab.dataset.doc);
-            const startX = event.clientX, startY = event.clientY;
-            let dragging = false, ghost = null, foreign = null;
-            const onMove = move => {
-                if (!dragging) {
-                    if (Math.hypot(move.clientX - startX, move.clientY - startY) < 6) return;
-                    dragging = true;
-                    tab.classList.add('is-dragging');
-                    document.body.classList.add('is-pane-drag');
-                    ghost = document.createElement('div');
-                    ghost.className = 'tab-ghost';
-                    ghost.textContent = api.title(docId);
-                    document.body.append(ghost);
-                    try { tab.setPointerCapture(move.pointerId); } catch { /* already released */ }
-                }
-                ghost.style.left = (move.clientX + 12) + 'px';
-                ghost.style.top = (move.clientY + 14) + 'px';
-                foreign = api.foreignAt ? api.foreignAt(move.clientX, move.clientY, docId) : null;
-                if (api.foreignShow) api.foreignShow(foreign);
-                if (foreign) { clearMarks(); return; }
-                showTarget(move.clientX, move.clientY, docId, api);
-            };
-            const finish = up => {
-                tab.removeEventListener('pointermove', onMove);
-                tab.removeEventListener('pointerup', finish);
-                tab.removeEventListener('pointercancel', finish);
+            const { pointerId, clientX, clientY } = event;
+            const select = tab.querySelector('.tab-select');
+            try { select.setPointerCapture(pointerId); } catch { return; }
+            const listeners = new AbortController();
+            const options = { capture: true, signal: listeners.signal };
+            held = true;
+            let ghost, moved = false;
+            const timer = setTimeout(lift, 100);
+            function lift() {
+                if (ghost || !tab.isConnected) return;
+                clearTimeout(timer);
+                document.body.classList.add('is-pane-drag');
+                ghost = liftTab(tab, event);
+            }
+            function onMove(move) {
+                if (move.pointerId !== pointerId || !tab.isConnected) return;
+                const x = move.clientX, y = move.clientY;
+                if (!moved && Math.hypot(x - clientX, y - clientY) < 4) return;
+                moved = true;
+                lift();
+                ghost.move(move);
+                const foreign = api.foreignAt?.(x, y, docId);
+                api.foreignShow?.(foreign);
+                if (foreign) clearMarks();
+                else showTarget(x, y, docId, api);
+            }
+            function finish(up) {
+                held = false;
+                clearTimeout(timer);
+                listeners.abort();
+                if (select.hasPointerCapture(pointerId)) select.releasePointerCapture(pointerId);
+                const commit = up?.type === 'pointerup' && tab.isConnected;
+                if (!commit || moved) suppressClick = tab;
+                if (!ghost) return;
                 clearMarks();
-                if (api.foreignShow) api.foreignShow(null);
-                tab.classList.remove('is-dragging');
+                api.foreignShow?.(null);
                 document.body.classList.remove('is-pane-drag');
-                if (ghost) ghost.remove();
-                if (!dragging) return;
-                api.suppressClick();
-                if (foreign && api.foreignDrop) { api.foreignDrop(docId, foreign); return; }
-                const hit = targetAt(up.clientX, up.clientY, docId, api);
-                if (hit) api.drop(docId, hit);
-            };
-            tab.addEventListener('pointermove', onMove);
-            tab.addEventListener('pointerup', finish);
-            tab.addEventListener('pointercancel', finish);
+                if (commit && moved) {
+                    const x = up.clientX, y = up.clientY;
+                    const foreign = api.foreignAt?.(x, y, docId);
+                    if (foreign) api.foreignDrop(docId, foreign);
+                    else {
+                        const hit = targetAt(x, y, docId, api);
+                        if (hit) api.drop(docId, hit);
+                    }
+                }
+                // A hold without a move still activates via the native click.
+                // Re-read after that click or a drop has rebuilt the entire grid.
+                const frame = requestAnimationFrame(() => {
+                    endLanding = ghost.settle(scope.querySelector(`.tab-item[data-doc="${docId}"]`));
+                });
+                endLanding = () => { cancelAnimationFrame(frame); ghost.settle(null); };
+            }
+            window.addEventListener('pointermove', onMove, options);
+            for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+                window.addEventListener(type, e => { if (e.pointerId === pointerId) finish(e); }, options);
+            }
+            window.addEventListener('blur', () => finish(), options);
+            window.addEventListener('keydown', e => {
+                if (e.key !== 'Escape') return;
+                e.preventDefault();
+                e.stopPropagation();
+                finish();
+            }, options);
         });
     }
     function clearMarks() {
