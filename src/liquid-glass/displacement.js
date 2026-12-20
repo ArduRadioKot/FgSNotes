@@ -8,7 +8,7 @@
 
     // Maps are cached by shape and lens parameters; many identical buttons share one bitmap.
     function mapKey(width, height, radius, lens) {
-        return [width, height, Math.round(radius), lens.bezel.toFixed(1), lens.curve.toFixed(2), lens.thickness.toFixed(2), lens.resolution].join('|');
+        return [width, height, Math.round(radius), lens.bezel.toFixed(1), lens.curve.toFixed(2), lens.thickness.toFixed(2), lens.resolution, lens.inset || 0].join('|');
     }
     function buildMap(width, height, radius, lens) {
         const key = mapKey(width, height, radius, lens);
@@ -22,14 +22,16 @@
         const data = image.data;
         const profile = optics.refractionProfile({ curve: lens.curve, thickness: lens.thickness });
         const bezel = lens.bezel * scale, radiusPx = radius * scale;
+        const inset = (lens.inset || 0) * scale;
         for (let y = 0; y < h; y++) {
             for (let x = 0; x < w; x++) {
                 const offset = (y * w + x) * 4;
                 let red = 128, green = 128;
                 const field = optics.roundedRectField(x + 0.5, y + 0.5, w, h, radiusPx);
-                if (field.inside < bezel) {
+                if (field.inside < bezel + inset) {
                     // Displacement encoded as 0.5 + shift / (2 * maxShift); the filter scale restores the pixels.
-                    const f = optics.sampleProfile(profile, Math.max(field.inside, 0) / bezel);
+                    const fade = inset ? optics.clamp(field.inside / inset, 0, 1) : 1;
+                    const f = fade * optics.sampleProfile(profile, Math.max(field.inside - inset, 0) / bezel);
                     // The SVG input ends at the element bounds. Sample inward so the rim
                     // bends the page instead of pulling transparent pixels into the lens.
                     red = 128 - field.nx * f * 127;

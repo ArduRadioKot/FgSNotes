@@ -104,6 +104,43 @@
         instance.element.style.removeProperty('--lg-bf');
     }
 
+    // The lifted selector sits above the real labels. Sample them through a
+    // clear lens so dispersion appears only where the rim crosses contrast.
+    // Stretch a single small map during the gesture instead of encoding a PNG per frame.
+    function bindSelector(element) {
+        let selector, width, height;
+        function sync() {
+            if (!animated() || document.documentElement.dataset.liquidGlass === 'off' ||
+                !element.parentElement?.classList.contains('is-dragging')) {
+                if (selector) {
+                    selector.filter.remove();
+                    element.style.removeProperty('--lg-selector');
+                    selector = null;
+                }
+                return;
+            }
+            const w = element.offsetWidth, h = element.offsetHeight;
+            if (!w || !h || (selector && w === width && h === height)) return;
+            width = w;
+            height = h;
+            if (!selector) {
+                const id = 'lg-' + nextId++;
+                const map = displacement.buildMap(w, h, h / 2, { bezel: 8, inset: 1.6, thickness: 1, curve: 2.5, resolution: 2 });
+                const split = mode === 'high' ? 0.21 : 0.15;
+                selector = displacement.createFilter(id, w, h, map, split);
+                displacement.setScale(selector.displace, 5, split);
+                ensureDefs().appendChild(selector.filter);
+                element.style.setProperty('--lg-selector', `blur(.32px) url(#${id})`);
+            } else {
+                for (const node of [selector.filter, selector.filter.firstElementChild]) {
+                    node.setAttribute('width', w);
+                    node.setAttribute('height', h);
+                }
+            }
+        }
+        element.addEventListener('lensmove', sync);
+    }
+
     // --- lens build ---------------------------------------------------------------------------
     function effectiveConfig(instance) {
         return instance.overrides ? presets.resolve(state.preset, theme(), { ...state.overrides, ...instance.overrides }) : config;
@@ -254,6 +291,7 @@
     function init() {
         load();
         recompute();
+        document.querySelectorAll('.view-glass').forEach(bindSelector);
         media.motion.addEventListener('change', recompute);
         media.transparency.addEventListener('change', recompute);
         new MutationObserver(recompute).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });

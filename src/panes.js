@@ -258,9 +258,11 @@
     }
     function barFor(node, ctx) {
         const bar = el('div', 'document-bar');
+        const strip = el('div', 'tab-strip');
         const tabs = el('div', 'tab-bar');
         tabs.setAttribute('aria-label', ctx.tabsLabel);
-        bar.append(tabs);
+        strip.append(tabs);
+        bar.append(strip);
         return bar;
     }
     function sash(node, ctx) {

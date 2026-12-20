@@ -33,11 +33,14 @@ const iconPaths = {
 
     // Formatting and notebook actions
     'heading': '<path d="M2.5 4v12m8-12v12m-8-6h8m3.5.6 2.6-1.7V16" stroke-width="1.9"/>',
+    'proofread': '<path d="M2 4.5h9M2 9h6M2 13.5h3.5" opacity=".8"/><path d="m8 13 3.2 3.1L18 8.3" stroke-width="2"/>',
+    'translate': '<path d="M2 4.5h10M7 2v2.5m3 0c-.5 4.2-3.3 7.3-7.6 9.2M4.6 7.5a15 15 0 0 0 4.5 4"/><path d="m10.5 17.5 3.8-10 3.8 10m-6.3-3.1h5" stroke-width="1.7"/>',
     'bold': '<path d="M5.4 10V3.5h5.3a3.1 3.1 0 0 1 0 6.2H5.4h5.9a3.4 3.4 0 0 1-.2 6.8H5.4V10"/>',
     'italic': '<path d="M8 3.7h7.2M4.8 16.3H12M12.1 4 7.9 16"/>',
     'strike': '<path d="M14.2 6.1c-.4-1.9-2-2.9-4.2-2.9-2.4 0-4.3 1.1-4.3 3.1 0 1.5.8 2.3 2.5 2.9m4.3 1.6c1.3.6 1.9 1.5 1.9 2.7 0 2.1-1.9 3.3-4.4 3.3-2.6 0-4.3-1.1-4.7-3.1M2 10h16"/>',
     'underline': '<path d="M5.2 3v6a4.8 4.8 0 0 0 9.6 0V3M4 17h12"/>',
     'list': '<path d="M7.7 4.5H18m-10.3 5.5H18m-10.3 5.5H18"/><path d="M2.9 4.5H3M2.9 10H3m-.1 5.5H3" stroke-width="3"/>',
+    'sort': '<path d="M2 4.5h9.5M2 9h6.5M2 13.5h3.5M14.7 3v14m-3.6-3.7 3.6 3.7 3.6-3.7"/>',
     'check-square': '<rect x="2.3" y="2.3" width="15.4" height="15.4" rx="4" fill="currentColor" fill-opacity=".08"/><path d="m6 10.1 2.6 2.8 5.5-6" stroke-width="1.9"/>',
     'quote': '<path d="M2.2 10.7q0-5.2 6-7l.5 1.8Q5 7 5 9.5h3.5v6H2.2Zm9 0q0-5.2 6-7l.5 1.8Q14 7 14 9.5h3.5v6h-6.3Z" fill="currentColor" stroke="none"/>',
     'link': '<path d="m9.4 5.1 1.8-1.8a4 4 0 0 1 5.6 5.6L14 11.7a4 4 0 0 1-5.6 0m3.2-3.4a4 4 0 0 0-5.6 0l-2.8 2.8a4 4 0 0 0 5.6 5.6l1.8-1.8"/>',

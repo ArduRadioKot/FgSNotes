@@ -1,14 +1,14 @@
 // Move the selection from its visible position, even if a previous switch is still in flight.
-function createLens(container, lens, itemSelector, onPlace) {
+function createLens(container, lens, itemSelector) {
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     let motion;
     function place(from) {
+        if (container.classList.contains('is-dragging')) return;
         const active = container.querySelector(itemSelector);
         const shown = !!active?.offsetWidth;
         lens.classList.toggle('is-on', shown);
         if (!shown) {
             motion?.cancel();
-            if (onPlace) onPlace();
             return;
         }
         // Layout follows the new button immediately. Animate only the highlight's transform.
@@ -26,11 +26,130 @@ function createLens(container, lens, itemSelector, onPlace) {
                 ], { duration: 310, easing: 'cubic-bezier(.22, .82, .25, 1)' });
             }
         }
-        if (onPlace) onPlace();
     }
     new ResizeObserver(() => place()).observe(container);
     new MutationObserver(() => place()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-liquid-glass'] });
     return { place, current: () => lens.getBoundingClientRect() };
+}
+
+// Scrub the view switch without changing the document layout under a held pointer.
+// The pointer owns the lens until release. A tap still uses the native button click.
+function bindViewSwitch(group, lens, selection, select) {
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const measure = button => ({ button, x: button.offsetLeft + button.offsetWidth / 2, width: button.offsetWidth });
+    const current = () => group.querySelector('button[aria-pressed="true"]');
+    let frame, target, held = false, suppressClick = false;
+    function highlight(button) {
+        if (button === target) return;
+        target?.removeAttribute('data-target');
+        target = button;
+        if (target) target.dataset.target = '';
+    }
+    function rest() {
+        cancelAnimationFrame(frame);
+        highlight(null);
+        group.classList.remove('is-dragging');
+        selection.place();
+        lens.dispatchEvent(new Event('lensmove'));
+    }
+    group.addEventListener('click', event => {
+        if (suppressClick && event.detail) return;
+        const button = event.target.closest('button[data-view]');
+        if (button) select(button);
+    });
+    group.addEventListener('pointerdown', event => {
+        const pressed = event.target.closest('button[data-view]');
+        if (!pressed || held || event.button !== 0 || !event.isPrimary) return;
+        if (target) rest();
+        suppressClick = false;
+        const { pointerId, clientX } = event;
+        const items = [...group.querySelectorAll('button[data-view]')].filter(button => button.offsetWidth).map(measure);
+        const origin = items.find(item => item.button === pressed);
+        if (!origin) return;
+        const height = pressed.offsetHeight, middle = pressed.offsetTop + height / 2;
+        const lift = !reduced.matches && document.documentElement.dataset.liquidGlass !== 'off';
+        const listeners = new AbortController();
+        const options = { signal: listeners.signal };
+        let x = origin.x, width = origin.width, rise = 0;
+        try { pressed.setPointerCapture(pointerId); } catch { return; }
+        held = true;
+        const timer = setTimeout(() => move(clientX), 100);
+
+        function paint() {
+            const w = width + rise * 14, h = height + rise * 12;
+            Object.assign(lens.style, { left: (x - w / 2) + 'px', top: (middle - h / 2) + 'px', width: w + 'px', height: h + 'px' });
+            lens.dispatchEvent(new Event('lensmove'));
+        }
+        function animate(duration, draw) {
+            cancelAnimationFrame(frame);
+            const start = performance.now();
+            function tick(now) {
+                const t = Math.max(0, Math.min(1, (now - start) / duration));
+                draw(1 - (1 - t) ** 3);
+                if (t < 1) frame = requestAnimationFrame(tick);
+            }
+            frame = requestAnimationFrame(tick);
+        }
+        function move(client) {
+            if (!target) {
+                clearTimeout(timer);
+                suppressClick = true;
+                lens.getAnimations().forEach(animation => animation.cancel());
+                group.classList.add('is-dragging');
+                if (lift) animate(155, amount => { rise = amount; paint(); });
+            }
+            // Blend adjacent widths at the grab point. Beyond the end segments,
+            // compress extra travel instead of letting the lens leave the track.
+            const raw = origin.x + client - clientX;
+            const clamped = Math.max(items[0].x, Math.min(items.at(-1).x, raw));
+            const right = items.findIndex(item => item.x >= clamped);
+            const b = items[right], a = items[right - 1] || b;
+            const fraction = a === b ? 0 : (clamped - a.x) / (b.x - a.x);
+            const nearest = fraction < .5 ? a : b;
+            highlight(nearest.button);
+            x = lift ? clamped + 7 * Math.tanh((raw - clamped) / 35) : nearest.x;
+            width = lift ? a.width + (b.width - a.width) * fraction : nearest.width;
+            paint();
+        }
+        function finish(commit) {
+            held = false;
+            listeners.abort();
+            clearTimeout(timer);
+            if (pressed.hasPointerCapture(pointerId)) pressed.releasePointerCapture(pointerId);
+            if (!commit) suppressClick = true;
+            if (!target) return;
+            if (commit && target !== current() && target.offsetWidth) {
+                if (document.activeElement === pressed) target.focus({ preventScroll: true });
+                select(target);
+            }
+            if (!lift || !group.offsetWidth) return rest();
+            highlight(current());
+            const end = measure(target), start = { x, width, rise };
+            animate(210, amount => {
+                x = start.x + (end.x - start.x) * amount;
+                width = start.width + (end.width - start.width) * amount;
+                rise = start.rise * (1 - amount);
+                if (amount === 1) rest();
+                else paint();
+            });
+        }
+        window.addEventListener('pointermove', e => {
+            if (e.pointerId === pointerId && (target || Math.abs(e.clientX - clientX) >= 4)) move(e.clientX);
+        }, options);
+        for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+            // A pane rebuild can detach the original button before release.
+            window.addEventListener(type, e => {
+                if (e.pointerId === pointerId) finish(type === 'pointerup');
+            }, { ...options, capture: true });
+        }
+        window.addEventListener('blur', () => finish(false), options);
+        window.addEventListener('keydown', e => {
+            if (e.key !== 'Escape') return;
+            e.preventDefault();
+            e.stopPropagation();
+            finish(false);
+        }, { ...options, capture: true });
+    });
 }
 
 const markdownFormats = {
@@ -439,39 +558,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const tabGlass = document.createElement('span');
     tabGlass.className = 'tab-glass';
     tabGlass.setAttribute('aria-hidden', 'true');
-    // Only a tab that sits across the gap between two cards becomes a capsule.
-    function fitTabShape() {
-        const active = tabBar.querySelector('.tab-item.active');
-        if (!active || !tabGlass.classList.contains('is-on')) {
-            if (!tabGlass.dataset.shape) return;
-            delete tabGlass.dataset.shape;
-            tabGlass.classList.remove('is-capsule');
-            return;
-        }
-        const tab = active.getBoundingClientRect();
-        const shown = selector => [...document.querySelectorAll(selector)].filter(el => {
-            if (getComputedStyle(el).display === 'none') return false;
-            const box = el.getBoundingClientRect();
-            return box.width > 8 && box.height > 8;
-        });
-        const columns = shown('.editor-column, .preview-column');
-        const cards = (columns.length >= 2 ? columns : shown('.pane-leaf').length >= 2 ? shown('.pane-leaf') : columns)
-            .map(el => el.getBoundingClientRect()).sort((a, b) => a.left - b.left);
-        const overCenter = cards.some((a, i) => {
-            const b = cards[i + 1];
-            if (!b) return false;
-            const share = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
-            return share >= Math.min(a.height, b.height) * .5 && Math.min(tab.right, b.left) - Math.max(tab.left, a.right) > 1;
-        });
-        const shape = overCenter ? 'capsule' : 'cap';
-        if (tabGlass.dataset.shape === shape) return;
-        tabGlass.dataset.shape = shape;
-        tabGlass.classList.toggle('is-capsule', shape === 'capsule');
-    }
-    const tabLens = createLens(tabBar, tabGlass, '.tab-item.active', fitTabShape);
-    tabBar.addEventListener('scroll', () => fitTabShape(), { passive: true });
-    const cardObserver = new ResizeObserver(() => fitTabShape());
-    document.querySelectorAll('.editor-column, .preview-column').forEach(el => cardObserver.observe(el));
+    // Mount before the asynchronous document restore so the glass renderer can bind once.
+    tabBar.prepend(tabGlass);
+    const tabLens = createLens(tabBar, tabGlass, '.tab-item.active');
     function switchTab(index) {
         if (index === activeDocumentIndex) return;
         saveCurrentDocument();
@@ -578,18 +667,32 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     // Keep the tab strip where it was; only nudge when the active tab sits outside the visible range.
     // replaceChildren resets scrollLeft, and scrollIntoView would jump the whole page/bar from that reset.
-    function ensureTabVisible(bar, tab) {
-        const inset = Math.min(9, Math.max(0, (bar.clientWidth - tab.offsetWidth) / 2));
+    function ensureTabVisible(bar) {
+        const tab = bar.querySelector('.tab-item.active');
+        if (!tab || !bar.clientWidth) return;
+        const inset = Math.min(18, Math.max(0, (bar.clientWidth - tab.offsetWidth) / 2));
         const left = tab.offsetLeft - inset;
         const right = tab.offsetLeft + tab.offsetWidth + inset;
         const viewLeft = bar.scrollLeft;
         const viewRight = viewLeft + bar.clientWidth;
         if (left < viewLeft) bar.scrollLeft = Math.max(0, left);
         else if (right > viewRight) bar.scrollLeft = right - bar.clientWidth;
+        markTabEdges(bar);
     }
+    // Soften only the edges that actually clip a title. Scrolling by hand must
+    // not pull the reader back to the selected document.
+    function markTabEdges(bar) {
+        const left = bar.scrollLeft;
+        const remaining = bar.scrollWidth - bar.clientWidth - left;
+        bar.classList.toggle('has-previous', left > 1);
+        bar.classList.toggle('has-next', remaining > 1);
+    }
+    const tabSizes = new ResizeObserver(entries => entries.forEach(entry => ensureTabVisible(entry.target)));
     function fillTabs(bar, group) {
         const primary = bar === tabBar;
         bar.onwheel = scrollTabs;
+        bar.onscroll = () => markTabEdges(bar);
+        tabSizes.observe(bar);
         const keep = tabScroll.has(group.id) ? tabScroll.get(group.id) : 0;
         pendingScroll.push({ bar, keep });
         if (primary) bar.replaceChildren(tabGlass);
@@ -617,8 +720,7 @@ document.addEventListener('DOMContentLoaded', () => {
         pendingScroll.splice(0).forEach(({ bar, keep }) => {
             if (!bar.isConnected) return;
             if (keep > 0) { void bar.offsetWidth; bar.scrollLeft = keep; }
-            const current = bar.querySelector('.tab-item.active');
-            if (current && bar.clientWidth) ensureTabVisible(bar, current);
+            ensureTabVisible(bar);
         });
     }
     function snapshotOf(doc) {
@@ -689,6 +791,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         const documentBar = document.querySelector('.document-bar:has(.view-switch)');
         captureTabScroll();
+        tabSizes.disconnect();
         window.FgsPanes.paint(paneGrid, layout, {
             activePane,
             documentBar,
@@ -772,7 +875,6 @@ document.addEventListener('DOMContentLoaded', () => {
         workspace.dataset.view = view;
         document.querySelectorAll('.view-switch button').forEach(button => button.setAttribute('aria-pressed', button.dataset.view === view));
         viewLens.place(from);
-        fitTabShape();
         document.querySelectorAll('[data-format]').forEach(button => { button.disabled = view === 'preview'; });
         localStorage.setItem('editorView', view);
         // Preview was skipped while hidden; rebuild when the pane becomes visible again.
@@ -780,10 +882,10 @@ document.addEventListener('DOMContentLoaded', () => {
         if (position) restoreScroll(position);
         else if (view === 'split') syncSplitScroll(activeEditor(), preview);
     }
-    document.querySelectorAll('.view-switch button').forEach(button => button.addEventListener('click', () => {
+    bindViewSwitch(viewSwitch, viewGlass, viewLens, button => {
         setView(button.dataset.view);
         if (workspace.dataset.view !== 'preview' && !window.fgsPlatform.touchShell.matches) editor.focus({ preventScroll: true });
-    }));
+    });
     document.querySelectorAll('[data-format]').forEach(button => {
         button.addEventListener('mousedown', event => event.preventDefault());
         button.addEventListener('click', () => applyFormat(button.dataset.format));
@@ -938,7 +1040,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let dragDepth = 0;
     const setDropping = on => {
         if (!on) { delete workspace.dataset.dropping; return; }
-        document.querySelector('.editor-wrapper').dataset.dropLabel = t('Отпустите, чтобы открыть файл');
+        editorWrap.dataset.dropLabel = t('Отпустите, чтобы открыть файл');
         workspace.dataset.dropping = '';
     };
     window.addEventListener('dragenter', event => { if (hasFiles(event) && !workspace.inert) { dragDepth++; setDropping(true); } });

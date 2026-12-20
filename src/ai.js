@@ -13,14 +13,14 @@
     const STORE = 'fgsnotes.chats.v1';
     const SYSTEM = 'Ты встроенный помощник Markdown-редактора FgSNotes. Отвечай по-русски, если пользователь не пишет на другом языке. Когда просят изменить, исправить, перевести или продолжить текст, верни только готовый результат в Markdown, без вступлений и пояснений. Когда задают вопрос, отвечай кратко и по делу. Текст заметки передаётся между тегами <текст>.';
     const ACTIONS = [
-        { id: 'continue', label: 'Продолжить', before: true, prompt: 'Продолжи этот текст в том же стиле и формате. Верни только продолжение, без повтора исходного текста.' },
-        { id: 'improve', label: 'Улучшить', prompt: 'Улучши стиль и ясность текста, сохрани смысл, язык и Markdown-разметку.' },
-        { id: 'fix', label: 'Исправить ошибки', prompt: 'Исправь орфографию, пунктуацию и грамматику. Не меняй смысл и не добавляй ничего нового.' },
-        { id: 'shorten', label: 'Сократить', prompt: 'Сократи текст вдвое, сохранив главное и Markdown-разметку.' },
-        { id: 'translate', label: 'Перевести', prompt: 'Переведи текст: если он на русском, на английский, иначе на русский. Сохрани Markdown-разметку.' },
-        { id: 'summary', label: 'Резюме', prompt: 'Сделай краткое резюме текста: 3-5 пунктов списка Markdown.' },
-        { id: 'tasks', label: 'В задачи', prompt: 'Преврати текст в список задач Markdown (строки вида «- [ ] задача»).' },
-        { id: 'title', label: 'Озаглавить', prompt: 'Придумай 5 коротких заголовков для этого текста, списком.' }
+        { id: 'continue', icon: 'edit', label: 'Продолжить', before: true, prompt: 'Продолжи этот текст в том же стиле и формате. Верни только продолжение, без повтора исходного текста.' },
+        { id: 'improve', icon: 'sparkles', label: 'Улучшить', prompt: 'Улучши стиль и ясность текста, сохрани смысл, язык и Markdown-разметку.' },
+        { id: 'fix', icon: 'proofread', label: 'Исправить ошибки', prompt: 'Исправь орфографию, пунктуацию и грамматику. Не меняй смысл и не добавляй ничего нового.' },
+        { id: 'shorten', icon: 'collapse', label: 'Сократить', prompt: 'Сократи текст вдвое, сохранив главное и Markdown-разметку.' },
+        { id: 'summary', icon: 'list', label: 'Резюме', prompt: 'Сделай краткое резюме текста: 3-5 пунктов списка Markdown.' },
+        { id: 'tasks', icon: 'check-square', label: 'В задачи', prompt: 'Преврати текст в список задач Markdown (строки вида «- [ ] задача»).' },
+        { id: 'title', icon: 'heading', label: 'Озаглавить', prompt: 'Придумай 5 коротких заголовков для этого текста, списком.' },
+        { id: 'translate', icon: 'translate', label: 'Перевести', prompt: 'Переведи текст: если он на русском, на английский, иначе на русский. Сохрани Markdown-разметку.' }
     ];
 
     const $ = (selector, root = document) => root.querySelector(selector);
@@ -58,18 +58,21 @@
     let keyStatus = { keys: {}, secure: true };
     const refreshKeys = () => api.aiKeyStatus().then(status => { keyStatus = status; return status; }).catch(() => keyStatus);
     const hasKey = () => !!keyStatus.keys[providerId()];
-    function sourcePrivacy() {
+    function sourcePrivacy(scope = 'sources') {
         const info = cfg();
-        if (info.device) return tr('Источники обрабатываются на телефоне.');
+        const chat = scope === 'chat';
+        if (info.device) return tr(chat ? 'Обработка на этом телефоне' : 'Источники обрабатываются на телефоне.');
         if (info.url) {
             if (!serverUrl()) return tr('Укажите адрес сервера в настройках.');
             try {
                 const { hostname, host } = new URL(serverUrl());
-                if (info.local && ['localhost', '127.0.0.1', '[::1]'].includes(hostname)) return tr('Источники обрабатываются на этом компьютере.');
-                return tr('Текст источников будет отправлен на {host}.', { host });
+                if (info.local && ['localhost', '127.0.0.1', '[::1]'].includes(hostname)) {
+                    return tr(chat ? 'Обработка на этом компьютере' : 'Источники обрабатываются на этом компьютере.');
+                }
+                return tr(chat ? 'Текст будет отправлен на {host}.' : 'Текст источников будет отправлен на {host}.', { host });
             } catch { return tr('Укажите адрес сервера в настройках.'); }
         }
-        return tr('Текст источников будет отправлен в {name}.', { name: tr(info.name) });
+        return tr(chat ? 'Текст будет отправлен в {name}.' : 'Текст источников будет отправлен в {name}.', { name: tr(info.name) });
     }
     const privacy = () => cfg().device ? tr('Текст не покидает телефон: модель работает прямо на устройстве, интернет не нужен.') : cfg().subscription ? tr('Текст уходит в {name} через программу на этом компьютере и вашу подписку. Ключ API не нужен. Не прикрепляйте то, что не хотите отправлять.', { name: tr(cfg().name) }) : cfg().local ? tr('Текст остаётся на этом компьютере: работает {name}.', { name: tr(cfg().name) }) : tr('Текст заметки отправляется в {name}. Не прикрепляйте то, что не хотите отдавать провайдеру.', { name: tr(cfg().name) });
     const format = number => number.toLocaleString('ru-RU');
@@ -287,6 +290,10 @@ const md = text => parseMarkdown(text).replace(/<img [^>]*?alt="([^"]*)"[^>]*>/g
         panel.addEventListener('keydown', event => { if (event.key === 'Escape') { event.stopPropagation(); close(); } });
 
         $('.ai-scroll', panel).addEventListener('click', event => {
+            if (event.target.closest('[data-edit-actions]')) {
+                if (window.fgsPlatform.touchShell.matches) close();
+                return window.FgsSettings.open('tools');
+            }
             const quick = event.target.closest('[data-action]');
             if (quick) return quickAction(ACTIONS.find(action => action.id === quick.dataset.action));
             const button = event.target.closest('[data-msg]');
@@ -383,19 +390,42 @@ const md = text => parseMarkdown(text).replace(/<img [^>]*?alt="([^"]*)"[^>]*>/g
         const bubble = body || waiting || !message.thinking ? `<div class="ai-bubble md${waiting}">${waiting ? WAITING : body}</div>` : '';
         return `<div class="ai-msg is-ai">${thoughts}${bubble}${error}${actions}</div>`;
     }
+    function chatStart() {
+        const hint = desktop
+            ? `<span>${tr('Прикрепить выделение')}</span><kbd>${isMac() ? '⌘' : 'Ctrl'} J</kbd>`
+            : tr('Выделите текст в заметке, чтобы прикрепить его к сообщению.');
+        return `<div class="ai-start">
+            <section class="ai-writing">
+                <header><h3>${tr('Быстрые действия')}</h3>
+                    <button class="icon-button" data-edit-actions type="button" aria-label="${tr('Настроить действия')}" title="${tr('Настроить действия')}">${icon('sliders')}</button>
+                </header>
+                <div class="ai-tools"></div>
+                <div class="ai-shortcut">${hint}</div>
+            </section>
+            <h3 class="ai-greeting">${icon('assistant')}${tr('Чем помочь?')}</h3>
+        </div>
+        <p class="ai-privacy" data-i18n-skip></p>`;
+    }
+    function renderQuickActions() {
+        const holder = $('.ai-tools', panel);
+        if (!holder) return;
+        const saved = settings()['quick-actions'];
+        const selected = Array.isArray(saved) ? saved : defaultSettings['quick-actions'];
+        const actions = ACTIONS.filter(action => selected.includes(action.id));
+        holder.innerHTML = actions.map(action => `<button type="button" data-action="${action.id}">${icon(action.icon)}<span>${tr(action.label)}</span></button>`).join('');
+        holder.previousElementSibling.hidden = !actions.length;
+    }
+    function updateChatPrivacy() {
+        const notice = $('.ai-privacy', panel);
+        if (notice) notice.textContent = sourcePrivacy('chat');
+    }
     function render() {
         const scroll = $('.ai-scroll', panel);
         $('.ai-title', panel).textContent = chat.messages.length ? chat.title : tr('Чат');
         if (!chat.messages.length) {
-            const hint = desktop ? tr('Выделите текст и нажмите {key} J, чтобы прикрепить его к сообщению.', { key: isMac() ? '⌘' : 'Ctrl' }) : tr('Выделите текст в заметке, чтобы прикрепить его к сообщению.');
-            const symbols = { continue: 'edit', improve: 'sparkles', fix: 'check', shorten: 'collapse', translate: 'book', summary: 'list', tasks: 'check-square', title: 'heading' };
-            const chips = ACTIONS.map(action => `<button type="button" class="ai-chip" data-action="${action.id}">${icon(symbols[action.id])}${tr(action.label)}</button>`).join('');
-            scroll.innerHTML = `<div class="ai-empty">
-                <span class="ai-emblem">${icon('sparkles')}</span><h3>${tr('Чем помочь?')}</h3>
-                <p>${hint}</p>
-                <div class="ai-chips">${chips}</div>
-                <p class="ai-privacy${cfg().local ? '' : ' is-cloud'}">${escapeHtml(privacy())}</p>
-            </div>`;
+            scroll.innerHTML = chatStart();
+            renderQuickActions();
+            updateChatPrivacy();
         } else {
             scroll.innerHTML = chat.messages.map(messageHtml).join('');
             decorateChat(scroll);
@@ -683,7 +713,7 @@ const md = text => parseMarkdown(text).replace(/<img [^>]*?alt="([^"]*)"[^>]*>/g
             (options.querySelector('[aria-selected=true]') || options.querySelector('.model-option') || modelList.querySelector('select')).focus();
         }
     }
-    window.FgsAi = { privacy, sourcePrivacy, modelLabel: modelCaption, openModelList, complete, abortNote: () => { if (noteRun && running) api.aiAbort(running); } };
+    window.FgsAi = { quickActions: ACTIONS.map(({ id, icon, label }) => ({ id, icon, label })), privacy, sourcePrivacy, modelLabel: modelCaption, openModelList, complete, abortNote: () => { if (noteRun && running) api.aiAbort(running); } };
 
     // --- messages -----------------------------------------------------------------------------------
     function modelMessages() {
@@ -1028,6 +1058,8 @@ const md = text => parseMarkdown(text).replace(/<img [^>]*?alt="([^"]*)"[^>]*>/g
         window.addEventListener('fgs-settings', () => {
             if (panel) {
                 renderAttach();
+                updateChatPrivacy();
+                renderQuickActions();
                 $('.ai-model-name', panel).textContent = modelCaption();
             }
             if (document.documentElement.dataset.ai !== 'on') close();

@@ -350,7 +350,7 @@
                 <section class="lm-col lm-sources-pane" data-pane="sources">
                     <header class="lm-col-head"><h3 class="lm-col-title" data-col="sources"></h3><span class="lm-source-count" data-i18n-skip>0</span></header>
                     <button class="lm-drop" type="button" data-lm="files">
-                        <span class="lm-papers" aria-hidden="true"><i>${icon('book')}</i><i>${icon('link')}</i><i>${icon('file')}</i></span>
+                        <span class="lm-papers" aria-hidden="true">${icon('folder')}</span>
                         <strong class="lm-btn-label"></strong><span class="lm-drop-label"></span>
                     </button>
                     <div class="lm-actions">${iconButton('notes', 'book')}${iconButton('web', 'link')}</div>
@@ -467,6 +467,7 @@
                     box.append(row);
                 });
                 const n = state.sources.length;
+                element.classList.toggle('has-sources', n > 0);
                 element.querySelector('.lm-source-count').textContent = String(n);
                 element.querySelector('[data-lm-pane="sources"] .lm-tab-count').textContent = n ? String(n) : '';
                 element.querySelector('.lm-studio-note').textContent = n
@@ -479,6 +480,7 @@
                 const node = element.querySelector('[data-lm="attach"]');
                 if (!node) return;
                 const n = state.sources.length;
+                node.hidden = !n;
                 node.innerHTML = `<span class="ai-chip-ctx"><span class="ai-chip-text"><b>${tr('Источники')}</b> ${n}</span></span>`;
             }
             function paint() {
@@ -717,7 +719,13 @@
                 if (!state.messages.length) {
                     const chips = [['bulb', 'Объясни простыми словами'], ['columns', 'В чём источники расходятся'], ['info', 'Какие вопросы остаются']]
                         .map(([symbol, q]) => `<button type="button" class="ai-chip" data-lm="chip" data-q="${q}">${icon(symbol)}${tr(q)}${icon('chevron')}</button>`).join('');
-                    log.innerHTML = `<div class="ai-empty"><span class="ai-emblem">${icon('sparkles')}</span><h3>${tr('Чат по источникам')}</h3><p class="lm-chat-lead">${tr('Ответы опираются только на материалы этой подборки.')}</p><div class="ai-chips lm-chips">${chips}</div></div>`;
+                    log.innerHTML = `<div class="ai-empty">
+                        <span class="lm-chat-mark">${icon('documents')}</span>
+                        <h3>${tr('Чат по источникам')}</h3>
+                        <p class="lm-chat-intro">${tr('Добавьте файл, заметку или сайт.')}</p>
+                        <p class="lm-chat-lead">${tr('Ответы опираются только на материалы этой подборки.')}</p>
+                        <div class="ai-chips lm-chips">${chips}</div>
+                    </div>`;
                     return;
                 }
                 const last = state.messages[state.messages.length - 1];

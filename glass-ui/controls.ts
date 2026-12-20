@@ -32,7 +32,7 @@ async function mount(input: HTMLInputElement, runtime: Runtime): Promise<Mounted
             const swelling = stepSpring(press, Number(held), PRESS.omega, PRESS.zeta, dt)
             return moving || swelling
         },
-        draw(bg, _fg, tokens) {
+        draw(bg, _fg, tokens, theme) {
             const fraction = saturate(pos.x)
             drawTrack(bg, {
                 x: 24, y: 30, length: width, height: toggle ? 22 : 8,
@@ -40,14 +40,16 @@ async function mount(input: HTMLInputElement, runtime: Runtime): Promise<Mounted
                 track: tokens.track, accent: accent || tokens.accent,
                 fillOpacity: toggle ? fraction : 1,
             })
-            const lens = pressedLens(press.x, knob, expanded, 1, optics)
+            const dark = theme === 'dark'
+            const lens = pressedLens(press.x, knob, expanded, dark ? .86 : .94, optics)
             const length = width / unit
             const margin = toggle ? inset + knob.w / 2 : lens.hx * (1 - .44 * saturate(press.x))
             const x = toggle ? margin + pos.x * (length - 2 * margin) : Math.max(margin, Math.min(length - margin, fraction * length))
             return {
                 ...lens, x: 24 / unit + x, y: 30 / unit,
                 stretchX: 1, stretchY: 1, shiftX: 0,
-                frostCenter: '#ffffff', frostEdge: '#e9ebef',
+                frostCenter: dark ? '#eaf2f4' : tokens.frostCenter,
+                frostEdge: dark ? '#bfd0d5' : tokens.frostEdge,
             }
         },
     }
@@ -88,7 +90,7 @@ async function mount(input: HTMLInputElement, runtime: Runtime): Promise<Mounted
 export function bindSettings(modal: HTMLElement) {
     // Keep references while the formatting toolbar moves in and out of panes.
     bindSurfaces(document.querySelectorAll<HTMLElement>(
-        '.sidebar-main-buttons, .sidebar-bottom-buttons, .tool-lens, .view-glass, #settings-modal .close-modal, #glass-disclosure'
+        '.sidebar-main-buttons, .sidebar-bottom-buttons, .tool-lens, .view-glass, .tab-glass'
     ))
     const root = document.documentElement
     const motion = matchMedia('(prefers-reduced-motion: reduce)')

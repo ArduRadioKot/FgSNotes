@@ -16,6 +16,10 @@
         return node;
     }
     const $ = selector => document.querySelector(selector);
+    // Notebook and plugin tabs detach the editor. Keep the same nodes when a
+    // narrow window first enables the phone UI with one of those tabs active.
+    const wrapper = $('.editor-wrapper');
+    const tools = $('.editor-tools');
     const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
     const cleanTitle = text => text.replace(/\.(md|markdown|txt)$/i, '');
     const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -59,10 +63,9 @@
         built = true;
         const root = document.documentElement;
         const workspace = $('.workspace');
-        const wrapper = $('.editor-wrapper');
-        const tabBar = $('.tab-bar');
-        const editor = $('#markdown-editor');
-        const preview = $('.preview-content');
+        const tabBar = $('.pane-leaf.is-active .tab-bar') || $('.tab-bar');
+        const editor = wrapper.querySelector('#markdown-editor');
+        const preview = wrapper.querySelector('#preview');
 
         // --- title bar -------------------------------------------------------------------------
         const header = el('header', 'm-header');
@@ -217,11 +220,11 @@
 
         // formatting tools only while typing; tapping them keeps the keyboard
         // (the caret is in the textarea or, on a phone, in the live editor that stands in for it)
-        const surface = $('.editor-surface');
+        const surface = wrapper.querySelector('.editor-surface');
         const typing = () => surface.contains(document.activeElement);
         surface.addEventListener('focusin', () => root.classList.add('editing'));
         surface.addEventListener('focusout', () => setTimeout(() => { if (!typing()) root.classList.remove('editing'); }, 120));
-        $('.editor-tools').addEventListener('pointerdown', event => event.preventDefault());
+        tools.addEventListener('pointerdown', event => event.preventDefault());
 
         // --- settings: a page of sections first, then one section at a time ---------------------
         const settingsWindow = $('.settings-window'), closeSettings = $('.close-modal');
@@ -350,7 +353,7 @@
         wrapper.addEventListener('gesturestart', event => event.preventDefault());      // iOS: no page zoom under the pinch
 
         // A swipe down on the formatting bar puts the keyboard away.
-        drag($('.editor-tools'), 'y', { begin: () => ({}), end(data, dy) { if (dy > 24 && typing()) document.activeElement.blur(); } });
+        drag(tools, 'y', { begin: () => ({}), end(data, dy) { if (dy > 24 && typing()) document.activeElement.blur(); } });
 
         if (window.FgsI18n) window.FgsI18n.apply(document);
     }

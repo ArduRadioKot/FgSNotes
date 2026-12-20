@@ -244,34 +244,37 @@
         return { refresh, reset() { search.value = ''; tag = ''; search.blur(); } };
     }
 
-    // Computer: open notes and the trash in one window shaped like the settings. Both sections are the same list beside the same preview.
+    // Both collections share a list and a preview. Each keeps its own search and selection.
     function library(content, { onOpen = () => {}, onClose = () => {} } = {}) {
         let section = 'notes', sort = 'manual', tag = '', pending = null;
         const selected = { notes: null, trash: null }, queries = { notes: '', trash: '' };
         try { if (localStorage.getItem(SORT_KEY) === 'recent') sort = 'recent'; } catch { /* the default order */ }
-        const navItem = (id, name) => `<button type="button" class="settings-nav-item nl-nav" role="tab" data-section="${id}">${icon(id === 'trash' ? 'trash' : 'documents')}<span>${name}</span><i class="nl-count" data-i18n-skip></i></button>`;
+        const navItem = (id, name) => `<button type="button" class="nl-nav" data-section="${id}"><span>${name}</span><span class="nl-count" data-i18n-skip></span></button>`;
         content.innerHTML = `
-            <nav class="settings-nav" aria-label="Заметки">
-                <div class="settings-nav-header">Заметки</div>
-                <div class="settings-nav-list" role="tablist" aria-orientation="vertical">${navItem('notes', 'Все заметки')}${navItem('trash', 'Корзина')}</div>
-                <p class="nl-nav-note">Закрытые заметки хранятся 30 дней</p>
-            </nav>
-            <div class="settings-main">
-                <div class="settings-main-header"><h2 data-i18n-skip></h2><button type="button" class="icon-button" data-close aria-label="Закрыть">${icon('close')}</button></div>
-                <div class="nl nl-lib">
-                    <div class="nl-lib-tools">
-                        <label class="nl-search">${icon('search')}<input type="search" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-                        <button type="button" class="button-secondary nl-sort"></button>
-                        <button type="button" class="button-secondary nl-clear"></button>
-                    </div>
-                    <div class="nl-tags" role="group" aria-label="Теги"></div>
-                    <div class="nl-bin">
-                        <div class="nl-bin-side nl-scroll"><ul class="nl-list"></ul><p class="nl-bin-empty" hidden></p></div>
-                        <div class="nl-bin-sash" role="separator" aria-orientation="vertical" aria-label="Граница панелей" tabindex="0"></div>
-                        <div class="nl-bin-view">
-                            <div class="nl-bin-body preview-content"></div>
-                            <div class="nl-bin-actions" hidden></div>
+            <div class="nl nl-lib">
+                <div class="nl-bin">
+                    <div class="nl-bin-side nl-scroll">
+                        <div class="nl-sections" role="group" aria-label="Заметки">${navItem('notes', 'Заметки')}${navItem('trash', 'Корзина')}</div>
+                        <div class="nl-lib-tools">
+                            <label class="nl-search">${icon('search')}<input type="search" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+                            <button type="button" class="icon-button nl-sort">${icon('sort')}</button>
                         </div>
+                        <div class="nl-tags" role="group" aria-label="Теги"></div>
+                        <ul class="nl-list"></ul>
+                        <p class="nl-bin-empty" hidden></p>
+                        <div class="nl-bin-foot" hidden>
+                            <p class="nl-note">Закрытые заметки хранятся 30 дней</p>
+                            <button type="button" class="button-secondary nl-clear">Очистить</button>
+                        </div>
+                    </div>
+                    <div class="nl-bin-sash" role="separator" aria-orientation="vertical" aria-label="Граница панелей" tabindex="0"></div>
+                    <div class="nl-bin-view">
+                        <header class="nl-view-head">
+                            <h2 data-i18n-skip></h2>
+                            <div class="nl-bin-actions" hidden></div>
+                            <button type="button" class="icon-button" data-close aria-label="Закрыть" title="Закрыть">${icon('close')}</button>
+                        </header>
+                        <div class="nl-bin-body preview-content"></div>
                     </div>
                 </div>
             </div>`;
@@ -294,15 +297,37 @@
         function row(item, words, on) {
             const notes = section === 'notes';
             const node = el('li', 'nl-item' + (on ? ' is-on' : '') + (item.pinned ? ' is-pinned' : ''));
-            const open = el('button', 'nl-open', '<span class="nl-title"></span><span class="nl-snippet" data-i18n-skip></span><small class="nl-bin-date" data-i18n-skip></small>');
+            const open = el('button', 'nl-open', '<span class="nl-title" data-i18n-skip></span><span class="nl-snippet" data-i18n-skip></span><small class="nl-bin-date" data-i18n-skip></small>');
             open.type = 'button';
             open.setAttribute('aria-pressed', String(on));
             open.querySelector('.nl-title').textContent = cleanTitle(item.title);
             open.querySelector('.nl-snippet').textContent = snippet(item.content, words) || t('Пустой документ');
             const when = notes ? item.updatedAt : item.closedAt;
-            open.querySelector('.nl-bin-date').textContent = when ? closedLabel(when) : '';
-            open.addEventListener('click', () => { selected[section] = keyOf(item); pending = null; paint(); });
-            if (notes) open.addEventListener('dblclick', () => { actions().openDocument(item.id); onOpen(); });
+            if (when) {
+                const date = open.querySelector('.nl-bin-date');
+                const time = new Date(when);
+                const today = time.toDateString() === new Date().toDateString();
+                date.textContent = time.toLocaleString(window.FgsI18n?.language, today ? { hour: '2-digit', minute: '2-digit' } : { day: 'numeric', month: 'short' });
+                date.title = closedLabel(when);
+            }
+            open.addEventListener('click', () => {
+                list.querySelector('.is-on')?.classList.remove('is-on');
+                list.querySelector('.nl-open[aria-pressed=true]')?.setAttribute('aria-pressed', 'false');
+                node.classList.add('is-on');
+                open.setAttribute('aria-pressed', 'true');
+                selected[section] = keyOf(item);
+                pending = null;
+                preview(item);
+            });
+            if (notes) {
+                const activate = () => { actions().openDocument(item.id); onOpen(); };
+                open.addEventListener('dblclick', activate);
+                open.addEventListener('keydown', event => {
+                    if (event.key !== 'Enter') return;
+                    event.preventDefault();
+                    activate();
+                });
+            }
             node.append(open);
             if (notes) {
                 const pin = el('button', 'nl-pin', icon('pin'));
@@ -328,7 +353,16 @@
                 }), cancel());
             } else if (current && notes) {
                 actionsRow.append(button('button-primary nl-go', t('Открыть'), () => { actions().openDocument(current.id); onOpen(); }));
-                if (actions().canClose()) actionsRow.append(button('button-secondary nl-close-note', t('Закрыть'), () => actions().closeDocument(current.id)));
+                if (actions().canClose()) {
+                    const close = button('icon-button nl-close-note', '', () => {
+                        actions().closeDocument(current.id);
+                        search.focus();
+                    });
+                    close.innerHTML = icon('trash');
+                    close.title = t('Переместить в корзину');
+                    close.setAttribute('aria-label', close.title);
+                    actionsRow.prepend(close);
+                }
             } else if (current) {
                 const confirming = pending === current.uid;
                 if (confirming) actionsRow.append(ask(t('Удалить без возможности вернуть?')));
@@ -344,6 +378,13 @@
             }
             actionsRow.hidden = !actionsRow.children.length;
         }
+        function preview(current) {
+            $('.nl-view-head h2').textContent = current ? cleanTitle(current.title) : '';
+            if (current) showNote(body, current.content);
+            else body.replaceChildren();
+            body.scrollTop = 0;
+            paintActions(current);
+        }
         function paint() {
             if (!actions() || !actions().notes) return;
             const all = actions().notes(), closed = actions().trash();
@@ -351,10 +392,9 @@
             content.querySelectorAll('.nl-nav').forEach(item => {
                 const on = item.dataset.section === section;
                 item.classList.toggle('is-active', on);
-                item.setAttribute('aria-selected', String(on));
+                item.setAttribute('aria-pressed', String(on));
                 item.querySelector('.nl-count').textContent = String(item.dataset.section === 'notes' ? all.length : closed.length);
             });
-            $('.settings-main-header h2').textContent = t(notes ? 'Все заметки' : 'Корзина');
             search.placeholder = t(notes ? 'Поиск по заметкам' : 'Поиск по удалённым');
             search.setAttribute('aria-label', search.placeholder);
             const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
@@ -364,21 +404,21 @@
                 if (tag && !known.includes(tag)) tag = '';
                 items = arrange(all, { query: search.value, tag, sort }).notes;
                 tags.replaceChildren(...(known.length ? [chip('', t('Все')), ...known.map(name => chip(name, '#' + name))] : []));
-                sortButton.textContent = t(sort === 'recent' ? 'Сначала новые' : 'По порядку');
+                sortButton.title = t(sort === 'recent' ? 'Сначала новые' : 'По порядку');
+                sortButton.setAttribute('aria-label', t('Сначала новые'));
+                sortButton.setAttribute('aria-pressed', String(sort === 'recent'));
             } else items = closed.filter(note => words.every(word => (note.title + '\n' + note.content).toLowerCase().includes(word)));
             tags.hidden = !notes || !tags.children.length;
             sortButton.hidden = !notes;
-            clear.hidden = notes || !closed.length;
-            clear.textContent = t('Очистить');
+            $('.nl-bin-foot').hidden = notes;
+            clear.hidden = !closed.length;
             if (!items.some(item => keyOf(item) === selected[section])) selected[section] = items[0] ? keyOf(items[0]) : null;
             const current = items.find(item => keyOf(item) === selected[section]) || null;
             list.replaceChildren(...items.map(item => row(item, words, keyOf(item) === selected[section])));
             list.hidden = !items.length;
             empty.hidden = items.length > 0;
             empty.textContent = words.length || tag ? t('Ничего не найдено') : t(notes ? 'Открытых заметок нет.' : 'Корзина пуста');
-            if (current) showNote(body, current.content);
-            else body.innerHTML = `<p class="nl-bin-muted">${words.length || tag ? t('Ничего не найдено') : t(notes ? 'Выберите заметку' : 'Закрытые заметки появятся здесь.')}</p>`;
-            paintActions(current);
+            preview(current);
         }
         function show(next) {
             if (next !== section) { queries[section] = search.value; section = next; search.value = queries[section]; }
@@ -394,8 +434,22 @@
         });
         clear.addEventListener('click', () => { pending = pending === 'all' ? null : 'all'; paint(); });
         $('[data-close]').addEventListener('click', onClose);
+        list.addEventListener('keydown', event => {
+            const row = event.target.closest('.nl-open')?.parentElement;
+            if (!row) return;
+            if (!['ArrowDown', 'ArrowUp'].includes(event.key)) return;
+            event.preventDefault();
+            const next = event.key === 'ArrowDown' ? row.nextElementSibling : row.previousElementSibling;
+            const target = next?.querySelector('.nl-open');
+            target?.focus();
+            target?.click();
+        });
         search.addEventListener('keydown', event => {
-            if (event.key !== 'Enter' || section !== 'notes' || !selected.notes) return;
+            if (event.key === 'ArrowDown' && list.firstChild) {
+                event.preventDefault();
+                list.querySelector('.is-on .nl-open')?.focus();
+            }
+            if (event.key !== 'Enter' || section !== 'notes' || selected.notes === null) return;
             actions().openDocument(selected.notes);
             onOpen();
         });

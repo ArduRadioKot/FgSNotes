@@ -60,6 +60,7 @@
     const buttons = [];                 // { file, title, icon, run } in the order plugins registered them
     const phone = window.fgsPlatform.touchShell;
     const rail = document.querySelector('.sidebar-plugin-buttons');
+    const bar = document.querySelector('.editor-tools');
     const footer = document.querySelector('.sidebar-bottom-buttons');
     let menu = null, layoutFrame = 0;
     // Every plugin icon ends up the same size: a custom SVG loses its own width/height, gets the app's icon class and a 16x16 grid if it has none.
@@ -123,16 +124,17 @@
 
     function doLayout() {
         layoutFrame = 0;
-        document.querySelectorAll('.plugin-tool').forEach(node => node.remove());
+        rail.replaceChildren();
         closeMenu();
-        const bar = document.querySelector('.editor-tools');
+        // A plugin view may currently own the pane, leaving the tools detached.
+        bar.querySelectorAll('.plugin-tool').forEach(node => node.remove());
         rail.hidden = true;
         if (!buttons.length) return;
         // Keep Calendar and Exildraw first in the group on both form factors.
         const pinned = buttons.filter(entry => entry.file === 'calendar.js' || entry.file === 'exildraw.js');
         const ordered = [...pinned, ...buttons.filter(entry => !pinned.includes(entry))];
         if (phone.matches) {          // the rail is a bottom pill on a phone: plugin buttons go to the formatting bar
-            if (bar) ordered.forEach(entry => bar.appendChild(railButton(entry, 'tool-button')));
+            ordered.forEach(entry => bar.appendChild(railButton(entry, 'tool-button')));
             return;
         }
         // With the plugin rows hidden, the footer's auto margin is exactly the spare height.
@@ -157,7 +159,7 @@
     function layout() { if (!layoutFrame) layoutFrame = setTimeout(doLayout, 16); }
     const railResize = new ResizeObserver(layout);
     railResize.observe(rail.closest('.sidebar-toolbar'));
-    rail.parentElement.querySelectorAll('.ai-only').forEach(button => railResize.observe(button));
+    document.querySelectorAll('.sidebar-toolbar > div > .sidebar-button').forEach(button => railResize.observe(button));
     phone.addEventListener('change', layout);
 
     // --- API handed to a plugin ----------------------------------------------------------------------------------------------

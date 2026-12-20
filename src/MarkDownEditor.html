@@ -100,13 +100,15 @@
       </aside>
       <div class="editor-container">
         <div class="document-bar">
-          <div class="tab-bar" aria-label="Открытые документы"></div>
-          <button
-            class="new-tab-button icon-button"
-            title="Новый документ (Ctrl / ⌘ N)"
-            aria-label="Новая вкладка"
-            data-icon="plus"
-          ></button>
+          <div class="tab-strip">
+            <div class="tab-bar" aria-label="Открытые документы"></div>
+            <button
+              class="new-tab-button icon-button"
+              title="Новый документ (Ctrl / ⌘ N)"
+              aria-label="Новая вкладка"
+              data-icon="plus"
+            ></button>
+          </div>
           <div class="view-switch" role="group" aria-label="Режим отображения">
             <button
               data-view="editor"
@@ -330,6 +332,9 @@
             >
               <span>Редактор</span>
             </button>
+            <button type="button" class="settings-nav-item" role="tab" aria-selected="false" data-settings-section="tools">
+              <span>Инструменты</span>
+            </button>
             <button
               type="button"
               class="settings-nav-item"
@@ -500,11 +505,8 @@
                     <div class="setting-control">
                       <select id="liquid-glass">
                         <option value="off" hidden>Выключен</option>
-                        <option value="subtle">Тонкое</option>
                         <option value="regular" selected>Обычное</option>
-                        <option value="clear">Прозрачное</option>
                         <option value="frosted">Матовое</option>
-                        <option value="vivid">Яркое</option>
                         <option value="ultraClear">Ультрапрозрачное</option>
                       </select>
                     </div>
@@ -645,6 +647,16 @@
                 Черновики открытых вкладок сохраняются автоматически на этом
                 устройстве.
               </p>
+            </section>
+
+            <section class="settings-panel" data-settings-panel="tools" role="tabpanel" hidden>
+              <h3 class="settings-heading" id="quick-heading">Быстрые действия чата</h3>
+              <div class="settings-group tool-options" data-tools="quick-actions" role="group" aria-labelledby="quick-heading"></div>
+              <h3 class="settings-heading" id="format-heading">Панель форматирования</h3>
+              <div class="settings-group tool-options" data-tools="format-tools" role="group" aria-labelledby="format-heading"></div>
+              <h3 class="settings-heading desktop-only" id="sidebar-heading">Боковая панель</h3>
+              <div class="settings-group tool-options desktop-only" data-tools="sidebar-tools" role="group" aria-labelledby="sidebar-heading"></div>
+              <div class="tool-reset"><button type="button" class="button-secondary" id="restore-tools">Вернуть стандартный набор</button></div>
             </section>
 
             <section

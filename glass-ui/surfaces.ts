@@ -10,7 +10,7 @@ function mountSurface(host: HTMLElement, engine: GlassEngine) {
     canvas.setAttribute('aria-hidden', 'true')
     host.prepend(canvas)
 
-    const thumb = host.classList.contains('view-glass')
+    const thumb = host.matches('.view-glass, .tab-glass')
     const toolbar = host.classList.contains('tool-lens')
     const target = thumb ? host.parentElement! : host
     const vertical = !!host.closest('.sidebar-toolbar')
@@ -35,17 +35,23 @@ function mountSurface(host: HTMLElement, engine: GlassEngine) {
                 const base = rgb(style.getPropertyValue('--card-bg'))
                 const ink = rgb(style.getPropertyValue('--text-color'))
                 light = style.colorScheme.includes('light')
-                color = mixRgb(base, ink, light ? 0 : thumb ? .185 : .115)
+                // Mostly reflect the panel under the glass. Only a trace of the
+                // accent reaches the face, so dark controls don't turn silver.
+                const accent = rgb(style.getPropertyValue('--accent-color'))
+                const tint = mixRgb(base, accent, light ? .012 : thumb ? .045 : .025)
+                color = mixRgb(tint, ink, light ? 0 : thumb ? .083 : .043)
                 // Use the same theme and preset as the live Chromium backdrop.
-                glint = .48 + Number(style.getPropertyValue('--lg-specular'))
+                glint = .33 + Number(style.getPropertyValue('--lg-specular')) * .82
                 const opacity = Number(style.getPropertyValue('--lg-opacity'))
-                transmission = thumb ? .08 : Math.max(.08, (toolbar ? .59 : .44) - opacity)
+                transmission = Math.max(.12, (thumb ? .39 : toolbar ? .64 : .55) - opacity)
             }
             if (!w || !h) return null
             const rect = host.getBoundingClientRect()
             const size = Math.min(w, h)
             const unit = size / DESIGN_HEIGHT
-            const swell = hover.x * .7
+            // The selector geometry already follows the hand during a drag.
+            // Hovering a neighbouring label must not expand the active segment.
+            const swell = thumb ? 0 : hover.x * .5
             const hx = w / 2 + swell * (vertical ? 1 : 1.45)
             const hy = h / 2 + swell * (vertical ? 1.45 : 1)
             const padding = 12
@@ -57,8 +63,8 @@ function mountSurface(host: HTMLElement, engine: GlassEngine) {
                 shadow: light ? .095 : .21, shadowSoftness: 23, shadowOffset: 11,
                 strength: 1, edgeClear: .25, cursorLight: true, pointerLight: false,
                 tune: {
-                    glint: glint + .12 * hover.x, transmission, rim: .52, rimWidth: .75,
-                    fresnel: 1.8, inner: light ? 1.18 : .85, reflection: light ? .64 : .55, caustic: .72,
+                    glint: glint + .06 * hover.x, transmission, rim: .39, rimWidth: .66,
+                    fresnel: 1.5, inner: light ? 1.05 : .8, reflection: light ? .48 : .45, caustic: .52,
                 },
                 screenX: rect.left + rect.width / 2, screenY: rect.top + rect.height / 2, scale: rect.width / w,
             }
@@ -71,7 +77,7 @@ function mountSurface(host: HTMLElement, engine: GlassEngine) {
     target.addEventListener('pointerenter', () => { inside = true; engine.wake() }, options)
     target.addEventListener('pointerleave', () => { inside = false; engine.wake() }, options)
 
-    // The pane switch moves these two controls to a new parent. Chromium can
+    // The pane switch moves these controls to a new parent. Chromium can
     // report the detach without reporting the reattach to IntersectionObserver.
     // They stay in the viewport whenever laid out, so use their actual size.
     const paneControl = thumb || toolbar

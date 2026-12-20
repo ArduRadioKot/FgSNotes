@@ -576,8 +576,10 @@ test('switching tabs keeps the place in the note and the tab strip', async () =>
     await tab.waitFor();
     const bounds = await tab.boundingBox();
     const editor = await page.locator('.editor-column').boundingBox();
-    assert.ok(Math.abs(bounds.y + bounds.height - editor.y) <= 1);
-    assert.equal(await tab.evaluate(el => getComputedStyle(el).borderBottomLeftRadius), '0px');
+    const mode = await page.locator('.view-glass.is-on').boundingBox();
+    assert.ok(Math.abs(bounds.y - mode.y) <= 1 && bounds.height === mode.height);
+    assert.ok(bounds.y + bounds.height < editor.y);
+    assert.ok(await tab.evaluate(el => parseFloat(getComputedStyle(el).borderBottomLeftRadius) >= el.offsetHeight / 2));
     assert.equal(await page.locator('.editor-column').evaluate(el => getComputedStyle(el).boxShadow), 'none');
     const lines = ['START', ...Array.from({ length: 60 }, (_, index) => 'line ' + index), 'END'];
     await page.fill('#markdown-editor', lines.join('\n\n'));
@@ -596,6 +598,11 @@ test('switching tabs keeps the place in the note and the tab strip', async () =>
     assert.equal(back.back, back.top);
     assert.equal(back.start, 120);
     assert.equal(back.end, 140);
+    const title = page.locator('.tab-item.active .tab-title');
+    const initial = await title.boundingBox();
+    await title.hover();
+    assert.deepEqual(await title.boundingBox(), initial);
+    assert.equal(await page.locator('.tab-item.active .close-tab').evaluate(el => getComputedStyle(el).opacity), '1');
     for (let i = 0; i < 12; i++) await page.click('.new-tab-button');
     const strip = await page.evaluate(() => {
         const bar = document.querySelector('.pane-leaf.is-active .tab-bar');
@@ -616,6 +623,14 @@ test('switching tabs keeps the place in the note and the tab strip', async () =>
     await page.waitForFunction(left => document.querySelector('.tab-bar').scrollLeft < left, strip.after);
     await plus.click();
     assert.equal(await page.locator('.tab-item.active .tab-title').textContent(), 'Документ 15');
+    await page.setViewportSize({ width: 800, height: 640 });
+    await page.waitForFunction(() => {
+        const bar = document.querySelector('.pane-leaf.is-active .tab-bar');
+        const tab = bar.querySelector('.tab-item.active').getBoundingClientRect();
+        const bounds = bar.getBoundingClientRect();
+        return tab.left >= bounds.left && tab.right <= bounds.right;
+    });
+    assert.ok(await title.evaluate(el => el.scrollWidth <= el.clientWidth));
     assert.deepEqual(errors, []);
     await context.close();
 });
@@ -644,6 +659,29 @@ test('FrogeeSoft is the default dark and light theme, the previous palettes stay
     assert.equal(await page.locator('.theme-menu [data-kind="mode"]').count(), 4);
     assert.deepEqual(errors, []);
     await context.close();
+});
+
+test('settings menu follows the theme and manual accent without recolouring labels', async t => {
+    const { context, page, errors } = await open({ reducedMotion: 'reduce' });
+    t.after(() => context.close());
+    await page.click('#settings-button');
+    const colours = () => page.locator('#settings-modal .settings-nav-item.is-active').evaluate(row => ({
+        icon: getComputedStyle(row.querySelector('.icon')).color,
+        fill: getComputedStyle(row).backgroundColor,
+        label: getComputedStyle(row).color
+    }));
+    const theme = await colours();
+    // Choosing the same teal explicitly must not change the default menu.
+    await page.click('[data-accent="#21aabe"]');
+    assert.deepEqual(await colours(), theme);
+    await page.click('[data-accent="#4cb35f"]');
+    const green = await colours();
+    assert.notEqual(green.icon, theme.icon);
+    assert.notEqual(green.fill, theme.fill);
+    assert.equal(green.label, theme.label);
+    await page.click('[data-accent="default"]');
+    assert.deepEqual(await colours(), theme);
+    assert.deepEqual(errors, []);
 });
 
 test('settings navigation keeps its icons and translates with the panel title', async () => {
@@ -700,7 +738,12 @@ test('desktop glass works immediately, keeps tuning optional and remembers an ex
     assert.equal(await page.isVisible('#glass-details'), false);
     await page.click('#glass-disclosure');
     assert.equal(await page.getAttribute('#glass-disclosure', 'aria-expanded'), 'true');
-    await page.selectOption('#liquid-glass', 'clear');
+    const materials = page.locator('#liquid-glass option:not([hidden])');
+    assert.deepEqual(await materials.evaluateAll(options => options.map(o => o.value)), ['regular', 'frosted', 'ultraClear']);
+    await page.selectOption('#liquid-glass', 'frosted');
+    assert.equal(await mode(), 'frosted');
+    await page.selectOption('#liquid-glass', 'ultraClear');
+    assert.equal(await mode(), 'ultraClear');
     await page.selectOption('#glass-quality', 'high');
     await page.waitForFunction(() => getComputedStyle(document.querySelector('.settings-window')).backdropFilter.includes('url('));
     await page.locator('#glass-window-transparency').fill('65');
@@ -719,11 +762,105 @@ test('desktop glass works immediately, keeps tuning optional and remembers an ex
     assert.equal(await filter('.tool-lens'), 'none');
     await page.click('#settings-button');
     await page.locator('#glass-enabled').press('Space');
-    assert.equal(await mode(), 'clear');
+    assert.equal(await mode(), 'ultraClear');
     assert.equal(await page.inputValue('#glass-window-transparency'), '65');
     assert.equal(await page.isVisible('#glass-details'), false);
+    for (const [old, current] of [['subtle', 'regular'], ['vivid', 'regular'], ['clear', 'ultraClear']]) {
+        await page.evaluate(id => window.FgsSettings.update({ 'liquid-glass': id }), old);
+        assert.equal(await mode(), current);
+        assert.equal(await page.inputValue('#liquid-glass'), current);
+    }
+    // An older installation may have been closed with glass off and a retired material remembered.
+    await page.click('#glass-enabled');
+    await reopen(page);
+    assert.equal(await mode(), 'off');
+    await page.click('#settings-button');
+    await page.click('#glass-enabled');
+    assert.equal(await mode(), 'ultraClear');
     assert.deepEqual(errors, []);
     await context.close();
+});
+
+test('dark glass has a quiet idle rim and splits pointer light just inside the edge', async t => {
+    const { context, page, errors } = await open({ deviceScaleFactor: 2 });
+    t.after(() => context.close());
+    if (!await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'))) return t.skip('WebGL2 unavailable');
+    await page.mouse.move(600, 400);
+    const sample = () => page.locator('.tab-glass[data-glass-ready] > canvas').evaluate(canvas => {
+        const { width, height } = canvas;
+        const ctx = canvas.getContext('2d');
+        const center = Array.from(ctx.getImageData(width / 2, height / 2, 1, 1).data);
+        // Inspect the upper-left arc of the rendered glass without its label or icon.
+        const scale = height / canvas.offsetHeight;
+        const radius = canvas.parentElement.offsetHeight / 2;
+        const size = Math.round(height / 2);
+        const pixels = ctx.getImageData(0, 0, size, size).data;
+        let rim = 0, inside = 0, outside = 0;
+        for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+            const depth = radius - Math.hypot(size - x - .5, size - y - .5) / scale;
+            if (depth < 0) continue;
+            const i = (y * size + x) * 4;
+            const spread = Math.max(pixels[i], pixels[i + 1], pixels[i + 2]) - Math.min(pixels[i], pixels[i + 1], pixels[i + 2]);
+            if (depth < .7) outside = Math.max(outside, spread);
+            else if (depth < 3.2) rim = Math.max(rim, spread);
+            else inside = Math.max(inside, spread);
+        }
+        return { center, rim, inside, outside };
+    });
+    const idle = await sample();
+    assert.ok(Math.max(...idle.center.slice(0, 3)) <= 55 && idle.center[3] <= 200, JSON.stringify(idle));
+    assert.ok(idle.rim < 16 && idle.inside < 16, JSON.stringify(idle));
+    const rect = await page.locator('.tab-glass').boundingBox();
+    await page.mouse.move(rect.x + 7, rect.y + 6);
+    await page.waitForTimeout(420);
+    const lit = await sample();
+    assert.ok(lit.rim > 45 && lit.inside < 16 && lit.outside < 16, JSON.stringify(lit));
+    assert.deepEqual(errors, []);
+});
+
+test('dragging the mode lens previews a segment and commits only on release', async t => {
+    const { context, page, errors } = await open();
+    t.after(() => context.close());
+    const group = page.locator('.view-switch');
+    const lens = group.locator('.view-glass');
+    const view = () => page.getAttribute('.workspace', 'data-view');
+    const point = async mode => {
+        const { x, y, width, height } = await group.locator(`[data-view="${mode}"]`).boundingBox();
+        await page.mouse.move(x + width / 2, y + height / 2, { steps: 4 });
+    };
+    const settled = () => page.waitForSelector('.view-switch:not(.is-dragging) .view-glass');
+    await point('split');
+    const base = await lens.boundingBox();
+    await page.mouse.down();
+    await page.waitForFunction(h => document.querySelector('.view-glass').offsetHeight > h + 8, base.height);
+    if (await page.evaluate(() => window.LiquidGlass.getState().mode !== 'low')) {
+        assert.match(await lens.evaluate(el => getComputedStyle(el).backdropFilter), /url\(/);
+    }
+    await point('preview');
+    assert.equal(await group.locator('[data-target]').getAttribute('data-view'), 'preview');
+    assert.equal(await view(), 'split');
+    await page.mouse.up();
+    await settled();
+    assert.equal(await view(), 'preview');
+    assert.equal(await lens.evaluate(el => getComputedStyle(el).backdropFilter), 'none');
+    assert.equal((await lens.boundingBox()).height, base.height);
+    await page.mouse.down();
+    await point('editor');
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+    await settled();
+    assert.equal(await view(), 'preview');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await point('preview');
+    await page.mouse.down();
+    await point('editor');
+    assert.equal((await lens.boundingBox()).height, base.height);
+    await page.mouse.up();
+    assert.equal(await view(), 'editor');
+    assert.equal(await group.locator('[data-target]').count(), 0);
+    await group.locator('[data-view="split"]').press('Enter');
+    assert.equal(await view(), 'split');
+    assert.deepEqual(errors, []);
 });
 
 test('the toolbar glint follows the pointer while both scrollports extend behind it', async t => {
@@ -743,6 +880,7 @@ test('the toolbar glint follows the pointer while both scrollports extend behind
         assert.equal(await page.locator('.glass-surface').count(), 0);
         return;
     }
+    await page.waitForSelector('.tab-glass[data-glass-ready]');
     await page.waitForSelector('.view-glass[data-glass-ready]');
     await page.waitForSelector('.sidebar-main-buttons[data-glass-ready]');
     await page.waitForSelector('.tool-lens[data-glass-ready]');
@@ -776,7 +914,7 @@ test('the toolbar glint follows the pointer while both scrollports extend behind
     assert.ok(Math.abs((await midTone()) - resting) < 10);
     await page.mouse.move(0, 0);
     await page.mouse.up();
-    // Both pieces of glass move to the new pane when tabs are rebuilt. Check
+    // The glass controls move to the new pane when tabs are rebuilt. Check
     // the rendered pixels as well as CSS, which can change under a stale canvas.
     await page.evaluate(() => {
         window.FgsActions.newDocument();
@@ -784,7 +922,7 @@ test('the toolbar glint follows the pointer while both scrollports extend behind
     });
     for (const theme of ['light', 'dark']) {
         await page.evaluate(theme => window.FgsSettings.update({ theme }), theme);
-        await page.waitForFunction(light => ['.tool-lens', '.view-glass'].every(selector => {
+        await page.waitForFunction(light => ['.tool-lens', '.view-glass', '.tab-glass'].every(selector => {
             const canvas = document.querySelector(selector + ' > .glass-surface');
             if (!canvas) return false;
             const [red, , , alpha] = canvas.getContext('2d').getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data;
@@ -975,6 +1113,87 @@ test('phone drawing: the dock yields to the palette and cancelling close keeps t
     assert.deepEqual(errors, []);
 });
 
+test('chat: writing tools fit a narrow pane and apply to the selected text', async t => {
+    const { context, page, errors } = await open({ viewport: { width: 960, height: 620 } });
+    t.after(() => context.close());
+    await page.fill('#markdown-editor', 'Перед началом. Фрагмент. После.');
+    await page.evaluate(() => {
+        window.FgsAiWeb.aiKeyStatus = async () => ({ keys: { openai: true } });
+        window.FgsAiWeb.aiChat = async ({ messages }) => {
+            window.promptSent = messages.at(-1).content;
+            return { ok: true };
+        };
+        window.FgsSettings.update({ 'ai-provider': 'openai', 'ai-model-openai': 'test' });
+        document.querySelector('#markdown-editor').setSelectionRange(15, 23);
+    });
+    await page.click('#ai-button');
+    const panel = page.locator('#ai-panel');
+    await panel.evaluate(el => el.style.setProperty('--ai-w', '292px'));
+    await panel.locator('.ai-tools').waitFor();
+    assert.match(await panel.locator('.ai-privacy').textContent(), /OpenAI/);
+    for (const language of ['ru', 'en']) {
+        await page.evaluate(lang => window.FgsI18n.setLanguage(lang), language);
+        await panel.getByRole('heading', { name: language === 'ru' ? 'Быстрые действия' : 'Quick actions' }).waitFor();
+        const actions = panel.locator('.ai-tools [data-action]');
+        assert.deepEqual(await actions.evaluateAll(buttons => buttons.map(b => b.dataset.action)), ['continue', 'fix', 'summary']);
+        assert.ok(await actions.evaluateAll(buttons => buttons.every(button => {
+            const label = button.querySelector('span');
+            return button.offsetWidth && button.scrollWidth <= button.clientWidth &&
+                label.scrollWidth <= label.clientWidth && label.offsetHeight <= Math.ceil(parseFloat(getComputedStyle(label).lineHeight));
+        })));
+    }
+    await panel.locator('[data-action="fix"]').press('Enter');
+    await page.waitForFunction(() => window.promptSent);
+    assert.match(await page.evaluate(() => window.promptSent), /<текст>\nФрагмент\n<\/текст>$/);
+    await panel.locator('[data-head="new"]').click();
+    assert.ok(await panel.locator('.ai-tools').isVisible());
+    assert.deepEqual(errors, []);
+});
+
+test('tools: chat, formatting and sidebar choices persist and reset together', async t => {
+    const { context, page, errors } = await open({ reducedMotion: 'reduce' });
+    t.after(() => context.close());
+    const openChat = async () => {
+        await page.evaluate(() => { window.FgsAiWeb.aiKeyStatus = async () => ({ keys: { openai: true } }); });
+        await page.click('#ai-button');
+        await page.waitForSelector('#ai-panel .ai-tools');
+    };
+    const option = (group, id) => page.locator(`[data-tools="${group}"] input[value="${id}"]`);
+    const actions = () => page.locator('#ai-panel .ai-tools [data-action]:visible').evaluateAll(nodes => nodes.map(n => n.dataset.action));
+    const verify = async customized => {
+        assert.deepEqual(await actions(), customized ? ['fix', 'summary', 'translate'] : ['continue', 'fix', 'summary']);
+        assert.equal(await page.isVisible('.tool-group:has([data-format="list"])'), !customized);
+        assert.equal(await page.isVisible('#save-file-button'), !customized);
+        assert.ok(await page.isVisible('[data-format="bold"]'));
+        assert.ok(await page.isVisible('#settings-button'));
+    };
+    await openChat();
+    await verify(false);
+    await page.click('#ai-panel [data-edit-actions]');
+    assert.ok(await page.isVisible('[data-settings-panel="tools"]'));
+    assert.deepEqual(await page.locator('[data-tools="quick-actions"] input').evaluateAll(nodes => nodes.map(n => n.value).sort()),
+        ['continue', 'fix', 'improve', 'shorten', 'summary', 'tasks', 'title', 'translate']);
+    assert.equal(await option('sidebar-tools', 'settings-button').count(), 0);
+    await option('quick-actions', 'continue').uncheck();
+    await option('quick-actions', 'translate').check();
+    for (const id of ['list', 'task', 'quote']) await option('format-tools', id).uncheck();
+    await option('sidebar-tools', 'save-file-button').uncheck();
+    await page.keyboard.press('Escape');
+    await verify(true);
+    await reopen(page);
+    await openChat();
+    await verify(true);
+    await page.click('#settings-button');
+    await page.click('[data-settings-section="tools"]');
+    assert.ok(await option('quick-actions', 'translate').isChecked());
+    assert.equal(await option('format-tools', 'list').isChecked(), false);
+    assert.equal(await option('sidebar-tools', 'save-file-button').isChecked(), false);
+    await page.click('#restore-tools');
+    await page.keyboard.press('Escape');
+    await verify(false);
+    assert.deepEqual(errors, []);
+});
+
 test('chat: first open in a drawing, then move the same draft between plugins and a note', async t => {
     const { context, page, errors } = await open();
     t.after(() => context.close());
@@ -987,6 +1206,8 @@ test('chat: first open in a drawing, then move the same draft between plugins an
     await page.click('.plugin-tool[data-plugin="exildraw.js"]');
     await page.click('#ai-button');
     assert.ok(await input.isVisible());
+    assert.equal(await page.isVisible('#ai-panel [data-action]'), false);
+    assert.ok(await page.isVisible('#ai-panel .ai-greeting'));
     await page.keyboard.type('draft text');
     assert.equal(await input.inputValue(), 'draft text');
     await page.keyboard.press('Escape');
@@ -1002,6 +1223,7 @@ test('chat: first open in a drawing, then move the same draft between plugins an
     assert.equal(await page.inputValue('.lm-board [data-lm="ask"]'), '');
     await page.locator('.tab-item .tab-select').first().click();
     assert.ok(await page.isVisible('#ai-panel .ai-chip-ctx'));
+    assert.ok(await page.isVisible('#ai-panel [data-action="continue"]'));
     assert.equal(await input.inputValue(), 'draft text');
     await page.click('#ai-panel [data-head="close"]');
     assert.equal(await page.isVisible('.chat-divider'), false);
@@ -1151,6 +1373,17 @@ test('NotebookLM keeps the active section, selected sources and question when th
     await board.locator('[data-kind="study"]').click();
     const panes = board.locator('.lm-col:visible');
     assert.equal(await panes.count(), 3);
+    await page.setViewportSize({ width: 1100, height: 600 });
+    const geometry = await panes.evaluateAll(cols => cols.map(col => {
+        const bounds = col.getBoundingClientRect();
+        return [bounds.top, bounds.bottom, getComputedStyle(col).backgroundColor];
+    }));
+    assert.deepEqual(geometry[0], geometry[1]);
+    assert.deepEqual(geometry[1], geometry[2]);
+    assert.ok(geometry[0][1] < (await board.boundingBox()).y + (await board.boundingBox()).height);
+    await question.focus();
+    assert.equal(await board.locator('.lm-ask').evaluate(form => getComputedStyle(form).boxShadow), 'none');
+    await page.setViewportSize({ width: 1280, height: 800 });
     await page.click('#ai-button');
     await page.waitForSelector('.lm-tabs');
     assert.equal(await panes.count(), 1);
@@ -1162,6 +1395,10 @@ test('NotebookLM keeps the active section, selected sources and question when th
     await page.click('#ai-button');
     await page.waitForSelector('.lm-tabs', { state: 'hidden' });
     assert.equal(await panes.count(), 3);
+    await page.setViewportSize({ width: 390, height: 720 });
+    await page.waitForSelector('.m-header');
+    await board.locator('[data-lm-pane="chat"]').click();
+    assert.equal(await question.inputValue(), 'Какие выводы можно сделать?');
     assert.deepEqual(errors, []);
 });
 

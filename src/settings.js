@@ -11,6 +11,9 @@ const defaultSettings = {
     'glass-window-transparency': '30',
     'tab-size': '4',
     'word-wrap': 'on',
+    'format-tools': null,
+    'sidebar-tools': null,
+    'quick-actions': ['continue', 'fix', 'summary'],
     'preview-theme': 'default',
     'math-support': 'on',
     'table-of-contents': 'on',
@@ -216,6 +219,61 @@ function applySettings(settings) {
 
 // A plugin tab temporarily detaches the toolbar. Keep its material in sync even then.
 const formattingLens = document.querySelector('.tool-lens');
+
+// Keep the actual toolbar buttons as the source for labels, icons and keyboard
+// shortcuts. A null preference follows the built-in set, [] hides the whole set.
+function bindToolPreferences() {
+    const format = [...formattingLens.querySelectorAll('[data-format]')];
+    const sidebar = [...document.querySelectorAll('.sidebar-toolbar > div > button[data-icon]:not(#settings-button)')];
+    const describe = button => ({ id: button.dataset.format || button.id, icon: button.dataset.icon, button });
+    const groups = {
+        'quick-actions': window.FgsAi?.quickActions.map(action => ({ ...action })) || [],
+        'format-tools': format.map(describe),
+        'sidebar-tools': sidebar.map(describe)
+    };
+    for (const [key, items] of Object.entries(groups)) {
+        const group = document.querySelector(`[data-tools="${key}"]`);
+        if (!items.length) {
+            group.hidden = group.previousElementSibling.hidden = true;
+            continue;
+        }
+        for (const item of items) {
+            const label = document.createElement('label');
+            label.innerHTML = `<input type="checkbox">${icon(item.icon)}<span></span>`;
+            item.input = label.querySelector('input');
+            item.input.value = item.id;
+            item.caption = label.querySelector('span');
+            group.append(label);
+        }
+        group.addEventListener('change', () => {
+            const selected = items.filter(item => item.input.checked).map(item => item.id);
+            window.FgsSettings.update({ [key]: selected });
+        });
+    }
+    function translate() {
+        for (const items of Object.values(groups)) {
+            for (const item of items) item.caption.textContent = item.button?.getAttribute('aria-label') || t(item.label);
+        }
+    }
+    translate();
+    window.addEventListener('fgs-language', translate);
+    window.addEventListener('fgs-settings', ({ detail }) => {
+        for (const [key, items] of Object.entries(groups)) {
+            const enabled = Array.isArray(detail[key]) ? detail[key] : defaultSettings[key];
+            for (const item of items) {
+                item.input.checked = !enabled || enabled.includes(item.id);
+                if (item.button) item.button.hidden = !item.input.checked;
+            }
+        }
+        for (const group of formattingLens.querySelectorAll('.tool-group')) {
+            group.hidden = !group.querySelector('button:not([hidden])');
+        }
+        formattingLens.closest('.tools-dock').hidden = format.every(button => button.hidden);
+    });
+    document.getElementById('restore-tools').addEventListener('click', () => {
+        window.FgsSettings.update(Object.fromEntries(Object.keys(groups).map(key => [key, defaultSettings[key]])));
+    });
+}
 const solidSurfaces = matchMedia('(prefers-reduced-transparency: reduce), (prefers-contrast: more)');
 const glassToggle = document.getElementById('glass-enabled');
 const glassDisclosure = document.getElementById('glass-disclosure');
@@ -225,7 +283,8 @@ function expandGlassDetails(expanded) {
     glassDisclosure.setAttribute('aria-expanded', String(expanded));
 }
 function glassPreset(value) {
-    const legacy = { medium: 'regular', strong: 'frosted', dark: 'regular' };
+    // Both the current selection and the last enabled material can come from older versions.
+    const legacy = { medium: 'regular', strong: 'frosted', dark: 'regular', subtle: 'regular', vivid: 'regular', clear: 'ultraClear' };
     const name = legacy[value] || value;
     return window.LiquidGlass && Object.hasOwn(window.LiquidGlass.presets, name) ? name : 'off';
 }
@@ -281,7 +340,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const resetSettingsButton = document.getElementById('reset-settings');
     const panelTitle = document.getElementById('settings-panel-title');
     const navItems = [...document.querySelectorAll('.settings-nav-item')];
-    const SECTION_ICONS = { appearance: 'palette', editor: 'edit', preview: 'eye', plugins: 'extensions', sync: 'refresh', mcp: 'link', shortcuts: 'keyboard', ai: 'sparkles', about: 'info' };
+    const SECTION_ICONS = { appearance: 'palette', editor: 'edit', tools: 'sliders', preview: 'eye', plugins: 'extensions', sync: 'refresh', mcp: 'link', shortcuts: 'keyboard', ai: 'sparkles', about: 'info' };
     navItems.forEach(item => { if (!item.querySelector('.icon')) item.insertAdjacentHTML('afterbegin', icon(SECTION_ICONS[item.dataset.settingsSection] || 'settings')); });
     resetSettingsButton.insertAdjacentHTML('afterbegin', icon('history'));
     // The section list is a tablist: arrow keys, Home and End move between sections and open them.
@@ -505,6 +564,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
     }
 
+    bindToolPreferences();
     // Electron keeps the window's original launch arguments across reloads.
     // Read the latest settings from the main process on a subsequent load.
     const reload = performance.getEntriesByType('navigation')[0]?.type === 'reload';

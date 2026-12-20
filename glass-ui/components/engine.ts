@@ -964,8 +964,22 @@ void main() {
 }
 `
 
+// Shift hue along the curve, with very little change across its thickness.
+// Adjacent samples then keep their colour when averaged at normal zoom.
+const rimSpectrum = `
+vec3 rimSpectrum(float inset, vec2 dir) {
+  float band = 1.0 - smoothstep(0.34, 1.15, abs(inset - 1.95));
+  if (band <= 0.0) return vec3(0.0);
+  float phase = dot(dir, vec2(0.76, -0.65)) * 5.6 + (inset - 1.95) * 0.75;
+  vec3 wave = cos(phase + vec3(0.0, 2.0944, 4.1888));
+  // Split the reflected light without adding luma to it.
+  return band * (wave - dot(wave, vec3(0.2126, 0.7152, 0.0722)));
+}
+`
+
 const FRAGMENT = `#version 300 es
 precision highp float;
+${rimSpectrum}
 uniform vec2 uSize, uCenter, uHalf, uLightDir, uRoom;
 uniform float uUnit, uDevicePx, uRadius, uBevel, uBodyX, uBand, uFieldRadius;
 // The body's four corners, where they differ (GlassLens.corners): top left, top right, bottom
@@ -1684,15 +1698,19 @@ void main() {
                    + max(-key, 0.0) * 0.76 * smoothstep(-0.38, 0.82, along);
     vec2 delta = (local / uCssPx - uGlint.xy) / 42.0;
     float spot = exp(-dot(delta, delta)) * uLightMix;
-    float glint = (endLight * endLight + 0.86 * spot) * uGlint.z * lit;
-    float line = 1.0 - smoothstep(0.16, 1.13, abs(inset - 0.62));
-    float soft = exp(-inset * 0.34);
-    float shine = glint * (0.78 * line + 0.15 * soft) + 0.042 * spot;
+    float glint = (0.23 * endLight * endLight + 0.60 * spot) * uGlint.z * lit;
+    float line = 1.0 - smoothstep(0.1, 0.94, abs(inset - 0.56));
+    float soft = exp(-inset * 0.54);
+    float shine = glint * (0.78 * line + 0.105 * soft) + 0.016 * spot;
     // A brighter surface needs a little shade just below the reflection.
     glass *= 1.0 - 0.12 * glint * smoothstep(1.0, 2.4, inset) * (1.0 - smoothstep(2.4, 6.8, inset));
     glass = mix(glass, vec3(0.98, 0.995, 1.0), min(1.0, shine));
+    // A passing point light separates just inside the bevel. There is no
+    // permanent spectrum painted on the two ends of an idle control.
+    float prism = spot * spot * spot * smoothstep(0.3, 0.95, abs(key));
+    glass += rimSpectrum(inset, dir) * prism * min(1.0, glint) * 0.26;
     // Keep the bevel reflective even on a very transparent toolbar.
-    face -= uGlint.w * smoothstep(0.5, 5.0, inset) * (1.0 - spot * 0.35);
+    face -= uGlint.w * smoothstep(0.5, 4.0, inset) * (1.0 - spot * 0.15);
   }
 
   // Bordered body (outline buttons): a flat line just inside the edge.

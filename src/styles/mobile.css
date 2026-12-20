@@ -6,6 +6,10 @@
 @media (max-width: 720px), ((hover: none) and (pointer: coarse)) {
     :root { --m-gap: 6px; --m-radius: 20px; --m-sheet: 28px; --m-open: 0; --m-edge: inset 0 0 0 .5px rgb(255 255 255 / .14); --m-ease: cubic-bezier(.2, .9, .3, 1); }
     :root {
+        --m-row-label: 16px;
+        --m-row-height: 52px;
+        --m-row-icon: 22px;
+        --m-row-text-start: calc(var(--ui-inset) + var(--m-row-icon) + var(--space-4));
         --m-glass: color-mix(in srgb, var(--raised) 70%, transparent);
         --m-depth: inset 0 1px 0 rgb(255 255 255 / .26), inset 0 -1px 0 rgb(255 255 255 / .09), var(--m-edge), 0 5px 16px rgb(4 5 10 / .2);
         --m-shine: linear-gradient(155deg, rgb(255 255 255 / .1), transparent 55%, rgb(255 255 255 / .04));
@@ -31,8 +35,8 @@
     .m-icon .icon { width: 22px; height: 22px; }
     .m-icon:active { background: var(--hover-color); transform: scale(.92); }
     .m-heading { display: grid; justify-items: center; min-width: 0; line-height: 1.2; }
-    .m-title { margin: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 600; letter-spacing: -.015em; }
-    .m-sub { font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+    .m-title { margin: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--ui-heading); font-weight: 600; letter-spacing: -.015em; }
+    .m-sub { font-size: var(--ui-caption); color: var(--text-muted); font-variant-numeric: tabular-nums; }
 
     /* the note is the page: no island behind it. --m-font follows a pinch (mobile.js) */
     .editor-wrapper { gap: 0; border-radius: 0; background: transparent; }
@@ -79,10 +83,10 @@
     html:is(.m-drawer-open, .m-dragging) :is(.m-backdrop, .m-drawer) { visibility: visible; transition-delay: 0s; }
     html.m-dragging :is(.m-backdrop, .m-drawer, .m-sheet) { transition: none; }
     html.m-drawer-open body { overflow: hidden; }
-    .m-drawer-head { display: flex; align-items: center; gap: 10px; padding: 18px 20px 10px; }
+    .m-drawer-head { display: flex; align-items: center; gap: var(--space-2); padding: var(--ui-inset) var(--ui-inset) var(--space-3); }
     .m-drawer-head img { flex: none; width: 36px; height: 26px; object-fit: contain; }
-    .m-drawer-head strong { font-size: 20px; font-weight: 700; letter-spacing: -.02em; }
-    .m-count { margin-left: auto; padding: 2px 9px; border-radius: 999px; background: var(--hover-color); color: var(--text-muted); font-size: 12px; font-weight: 500; }
+    .m-drawer-head strong { font-size: var(--ui-title); font-weight: 650; letter-spacing: -.025em; }
+    .m-count { margin-left: auto; padding: 2px var(--space-2); border-radius: 999px; background: var(--hover-color); color: var(--text-muted); font-size: var(--ui-caption); font-weight: 500; }
     /* the notes list in the drawer: finger-sized rows; the pin button shows on pinned notes, a long press pins the rest */
     .m-notes { margin: 0 12px; }
     .nl { --nl-surface: var(--card-bg); }
@@ -102,10 +106,10 @@
     .nl-trash > summary { min-height: 48px; font-size: 15px; }
     .nl-trash-mark { width: 28px; height: 28px; border-radius: 9px; }
     .nl-trash-mark .icon { width: 15px; height: 15px; }
-    .m-drawer-foot { display: flex; align-items: center; gap: 8px; margin-top: auto; padding: 12px; }
-    .m-drawer-new, .m-drawer-round { height: 52px; border-radius: 26px; background: var(--card-bg); color: var(--text-color); box-shadow: var(--m-edge); }
-    .m-drawer-new { flex: 1; justify-content: flex-start; gap: 10px; padding: 0 18px; font-size: 15px; font-weight: 500; }
-    .m-drawer-round { flex: none; width: 52px; }
+    .m-drawer-foot { display: flex; align-items: center; gap: var(--space-2); margin-top: auto; padding: var(--space-3); }
+    .m-drawer-new, .m-drawer-round { height: var(--m-row-height); border-radius: 26px; background: var(--card-bg); color: var(--text-color); box-shadow: var(--m-edge); }
+    .m-drawer-new { flex: 1; justify-content: flex-start; gap: var(--space-2); padding-inline: var(--ui-inset); font-size: var(--ui-heading); font-weight: 500; }
+    .m-drawer-round { flex: none; width: var(--m-row-height); }
     :is(.m-drawer-new, .m-drawer-round) .icon { width: 21px; height: 21px; }
     :is(.m-drawer-new, .m-drawer-round):active { background: var(--hover-color); }
 
@@ -118,16 +122,16 @@
     .m-grabber { width: 38px; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--text-color) 28%, transparent); }
     .m-sheet-close { position: absolute; right: 0; top: 6px; width: 30px; height: 30px; border-radius: 50%; background: var(--card-bg); color: var(--text-muted); }
     .m-sheet-close .icon { width: 13px; height: 13px; }
-    .m-tiles { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-    .m-tile { flex-direction: column; justify-content: flex-start; gap: 8px; min-height: 76px; padding: 12px 6px 10px; border-radius: var(--m-radius); background: var(--card-bg); color: var(--text-color); font-size: 13px; line-height: 1.2; text-align: center; }
+    .m-tiles { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+    .m-tile { flex-direction: column; justify-content: flex-start; gap: var(--space-2); min-height: 76px; padding: var(--space-3) var(--space-1); border-radius: var(--m-radius); background: var(--card-bg); color: var(--text-color); font-size: var(--ui-body); line-height: 1.2; text-align: center; }
     .m-tile .icon { width: 23px; height: 23px; color: var(--accent-color); }
     .m-tile:active, .m-sheet-close:active { background: var(--hover-color); }
     .m-group { flex: none; overflow: hidden; border-radius: var(--m-radius); background: var(--card-bg); }
-    .m-row { position: relative; width: 100%; justify-content: flex-start; gap: 16px; min-height: 52px; padding: 0 18px; background: transparent; color: var(--text-color); font-size: 16px; text-align: left; }
-    .m-row > .icon { flex: none; width: 22px; height: 22px; color: var(--text-muted); }
+    .m-row { position: relative; width: 100%; justify-content: flex-start; gap: var(--space-4); min-height: var(--m-row-height); padding: 0 var(--ui-inset); background: transparent; color: var(--text-color); font-size: var(--m-row-label); text-align: start; }
+    .m-row > .icon { flex: none; width: var(--m-row-icon); height: var(--m-row-icon); color: var(--text-muted); }
     .m-row[data-sheet="ai"] > .icon { width: 26px; height: 26px; margin: -2px; }
     .m-row span { flex: 1; min-width: 0; }
-    .m-row:not([hidden]) ~ .m-row::before { content: ''; position: absolute; top: 0; left: 56px; right: 0; height: 1px; background: var(--border-color); }
+    .m-row:not([hidden]) ~ .m-row::before { content: ''; position: absolute; top: 0; left: var(--m-row-text-start); right: 0; height: 1px; background: var(--separator); }
     .m-row:active { background: var(--hover-color); }
     .m-check { display: none; }
     .m-check .icon { width: 20px; height: 20px; color: var(--accent-color); }
@@ -146,19 +150,19 @@
     .settings-nav-header { flex: none; display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding: 0 0 2px 10px; font-size: 28px; font-weight: 700; letter-spacing: -.03em; }
     .settings-nav-list, .settings-nav-reset { flex: none; overflow: hidden; border-radius: var(--m-radius); background: var(--card-bg); }
     .settings-nav-list { gap: 0; }
-    .settings-nav-item, .settings-nav-reset { position: relative; width: 100%; gap: 14px; min-height: 52px; margin: 0; padding: 0 40px 0 16px; color: var(--text-color); font-size: 16px; }
+    .settings-nav-item, .settings-nav-reset { position: relative; width: 100%; gap: var(--space-4); min-height: var(--m-row-height); margin: 0; padding: 0 40px 0 var(--ui-inset); color: var(--text-color); font-size: var(--m-row-label); }
     .settings-nav-item { border-radius: 0; }
     /* The open section stays a plain row. Hover and press fill exactly that row, and the hairlines above and below it step aside so the fill is not sliced. */
     .settings-nav-item.is-active { background: transparent; color: var(--text-color); }
     .settings-nav-item:hover,
     :is(.settings-nav-item, .settings-nav-reset):active { background: var(--hover-color); }
-    .settings-nav-item[data-settings-section] > .icon { width: 22px; height: 22px; }
+    .settings-nav-item[data-settings-section] > .icon { width: var(--m-row-icon); height: var(--m-row-icon); }
     .settings-nav-item.is-active { font-weight: 400; }
     .settings-reset-confirm { margin: 0; padding: 14px 16px; border-radius: var(--m-radius); background: var(--card-bg); }
     .settings-reset-confirm p { font-size: 15px; }
     .settings-reset-actions button { min-height: 44px; font-size: 15px; }
     .settings-nav-item::after { content: ''; position: absolute; right: 18px; top: 50%; width: 7px; height: 7px; margin-top: -4px; border: solid var(--text-muted); border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); opacity: .7; }
-    .settings-nav-item:not([hidden]) ~ .settings-nav-item::before { content: ''; position: absolute; top: 0; left: 50px; right: 0; height: 1px; background: var(--separator); }
+    .settings-nav-item:not([hidden]) ~ .settings-nav-item::before { content: ''; position: absolute; top: 0; left: var(--m-row-text-start); right: 0; height: 1px; background: var(--separator); }
     .settings-nav-item:is(:hover, :active)::before,
     .settings-nav-item:is(:hover, :active) + .settings-nav-item::before { opacity: 0; }
     @media (hover: none) {
@@ -166,7 +170,8 @@
         .settings-nav-item:hover:not(:active)::before,
         .settings-nav-item:hover:not(:active) + .settings-nav-item::before { opacity: 1; }
     }
-    .settings-nav-reset { padding-right: 16px; color: var(--text-muted); }
+    .settings-nav-reset { padding-right: var(--ui-inset); color: var(--text-muted); }
+    .settings-nav-reset .icon { width: var(--m-row-icon); height: var(--m-row-icon); margin-inline: 0; }
 
     .settings-main { flex: 1; min-height: 0; border-radius: 0; background: transparent; }
     .settings-window[data-m-page="detail"] .settings-main { animation: m-set-in .22s var(--m-ease); }
@@ -175,17 +180,16 @@
     .settings-main-header h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; font-size: 17px; font-weight: 600; letter-spacing: -.015em; }
     .settings-main-header .close-modal { width: 44px; height: 44px; border-radius: 50%; color: var(--text-color); background: var(--m-shine), var(--m-glass); box-shadow: var(--m-depth); }
     .settings-main-header .close-modal .icon { width: 18px; height: 18px; }
-    .settings-main-body { padding: 4px 6px calc(24px + env(safe-area-inset-bottom)); }
-    .settings-panel.is-active:not(:has(.settings-group)), .settings-group { padding: 2px 16px; border-radius: var(--m-radius); background: var(--card-bg); box-shadow: none; }
-    .setting-item { flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px 0; }
-    .setting-name { font-size: 16px; }
-    .setting-desc { font-size: 13px; }
-    .settings-note { margin: 14px 0; font-size: 13px; }
+    .settings-main-body { --row-inset: var(--ui-inset); padding: var(--space-1) var(--m-gap) calc(var(--space-6) + env(safe-area-inset-bottom)); }
+    .settings-panel.is-active:not(:has(.settings-group)), .settings-group { padding: 2px var(--row-inset); border-radius: var(--m-radius); background: var(--card-bg); box-shadow: none; }
+    .setting-item { flex-direction: column; align-items: flex-start; gap: var(--space-3); padding: var(--ui-inset) 0; }
+    .setting-name { font-size: var(--m-row-label); }
+    .setting-desc, .settings-note { font-size: var(--ui-body); }
     /* every field takes the full width of its row; a switch stays to the right of its label */
     .setting-control { width: 100%; }
-    .setting-control select, .setting-control .setting-text { width: 100%; max-width: none; height: 40px; font-size: 16px; }
-    .setting-control .button-secondary { min-height: 40px; font-size: 14px; }
-    .setting-control > .button-secondary:only-child { width: 100%; }
+    .setting-control select, .setting-control .setting-text { width: 100%; max-width: none; height: 40px; font-size: var(--m-row-label); }
+    .setting-control .button-secondary { min-height: 40px; font-size: var(--ui-label); }
+    .setting-control > .button-secondary:only-child, .plugin-actions:has([data-act="install"]) > button { width: 100%; }
     .setting-control input[type="range"] { width: 100%; }
     .setting-item:has(.setting-toggle) { flex-direction: row; align-items: center; gap: 16px; }
     .setting-item:has(.setting-toggle) .setting-control { width: auto; flex: none; }
